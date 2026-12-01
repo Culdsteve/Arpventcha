@@ -1,0 +1,12 @@
+| # | Generated name | Demo | Instrument | Mode / Style | Key & scale | BPM |
+|---|---|---|---|---|---|---|
+| 1 | **Stair of the Starlit Willowmere** | [Elven harp arpeggio](docs/audio/01-Stair-of-the-Starlit-Willowmere.mp3) · [MIDI](docs/audio/01-Stair-of-the-Starlit-Willowmere.mid) | Elven Harp | Arp / Harp Sweep | D Lydian | 84 |
+| 2 | **Oath of the Ashen Ashfall** | [Fantasy pad motif](docs/audio/02-Oath-of-the-Ashen-Ashfall.mp3) · [MIDI](docs/audio/02-Oath-of-the-Ashen-Ashfall.mid) | Moonwell | Motif / Arch | D Dorian | 70 |
+| 3 | **Willowmere Lights** | [Music-box lullaby](docs/audio/03-Willowmere-Lights.mp3) · [MIDI](docs/audio/03-Willowmere-Lights.mid) | Music Box | Arp / Up-Down | G Major Pentatonic | 96 |
+| 4 | **Requiem of the Withered Grimhold** | [Monastery choir lament](docs/audio/04-Requiem-of-the-Withered-Grimhold.mp3) · [MIDI](docs/audio/04-Requiem-of-the-Withered-Grimhold.mid) | Monastery Ahh | Motif / Falling Lament | E Harmonic Minor | 64 |
+| 5 | **Procession of the Hollow Deepkeep** | [Dreamy piano question & answer](docs/audio/05-Procession-of-the-Hollow-Deepkeep.mp3) · [MIDI](docs/audio/05-Procession-of-the-Hollow-Deepkeep.mid) | Dream Keys | Motif / Question & Answer | A Natural Minor | 78 |
+| 6 | **Elderglade Glissade** | [Chord-play: octave crystal arp](docs/audio/06-Elderglade-Glissade.mp3) · [MIDI](docs/audio/06-Elderglade-Glissade.mid) | Crystal Chime | Arp / Broken (chord: Octave) | C Major (Ionian) | 100 |
+| 7 | **Spectral Lantern Road Chime** | [Chord-play: sus4 harp](docs/audio/07-Spectral-Lantern-Road-Chime.mp3) · [MIDI](docs/audio/07-Spectral-Lantern-Road-Chime.mid) | Silver Dulcimer | Arp / Pendulum (chord: Sus4) | F Mixolydian | 92 |
+| 8 | **Orbit of the Nightbound Deepkeep** | [Dragon's lair cascade](docs/audio/08-Orbit-of-the-Nightbound-Deepkeep.mp3) · [MIDI](docs/audio/08-Orbit-of-the-Nightbound-Deepkeep.mid) | Dragon's Breath | Arp / Cascade | E Phrygian Dominant | 88 |
+| 9 | **Lattice of the Blooming Elderglade** | [Starlight bells (half speed)](docs/audio/09-Lattice-of-the-Blooming-Elderglade.mp3) · [MIDI](docs/audio/09-Lattice-of-the-Blooming-Elderglade.mid) | Starlight Bells | Arp / Sparkle | B Elven (Lydian b7) | 110 |
+| 10 | **Omen of the Sunken Throne** | [Wanderer's flute in 6/8](docs/audio/10-Omen-of-the-Sunken-Throne.mp3) · [MIDI](docs/audio/10-Omen-of-the-Sunken-Throne.mid) | Shepherd Flute | Motif / Wanderer | D Celtic (Hexatonic) | 100 |

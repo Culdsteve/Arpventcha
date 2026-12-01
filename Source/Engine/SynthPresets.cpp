@@ -1,0 +1,180 @@
+#include "SynthPresets.h"
+#include "Clip.h"
+
+namespace arp::SynthPresets
+{
+namespace
+{
+    using KV = std::initializer_list<std::pair<const char*, float>>;
+
+    SynthPreset make (const char* cat, const char* name, KV kv)
+    {
+        SynthPreset p;
+        p.category = cat;
+        p.name = name;
+        p.values = collectValues (defaultsOf (SynthParams::descriptors()), SynthParams::descriptors());
+        for (auto& e : kv) p.values[e.first] = e.second;
+        return p;
+    }
+
+    // shorthands for layers that start from silence
+    #define NO_OSC { "s_osc1Level", 0.0f }, { "s_osc2Level", 0.0f }
+}
+
+juce::StringArray categories()
+{
+    return { "Pad", "Fantasy Pad", "Bell", "Dreamy Piano", "Choir", "Ambience", "Harp & Pluck",
+             "Mallet & Music Box", "Flute & Lead", "Strings", "Drone & Bass" };
+}
+
+const std::vector<SynthPreset>& factory()
+{
+    static const std::vector<SynthPreset> p {
+        // ---------------- Pads
+        make ("Pad", "Warm Hearth Pad", { { "s_uniVoices", 5 }, { "s_uniDetune", 14 }, { "s_cutoff", 1400 }, { "s_aA", 1.2f }, { "s_aR", 4 }, { "s_fEnv", 0.25f } }),
+        make ("Pad", "Velvet Dusk", { { "s_osc1Wave", 1 }, { "s_osc2Wave", 2 }, { "s_osc2Semi", 12 }, { "s_osc2Level", 0.25f }, { "s_cutoff", 900 }, { "s_aA", 2 }, { "s_aR", 5 }, { "s_lfoFilter", 0.3f } }),
+        make ("Pad", "Glass Horizon", { { "s_osc1Wave", 4 }, { "s_osc2Wave", 0 }, { "s_osc2Semi", 19 }, { "s_cutoff", 2600 }, { "s_reso", 0.45f }, { "s_aA", 1.6f }, { "s_aR", 5 }, { "s_uniVoices", 4 } }),
+        make ("Pad", "Slow Tide", { { "s_uniVoices", 7 }, { "s_uniDetune", 22 }, { "s_cutoff", 700 }, { "s_fEnv", 0.6f }, { "s_fA", 4 }, { "s_aA", 3.5f }, { "s_aR", 7 }, { "s_lfoRate", 0.08f } }),
+        make ("Pad", "Soft Square Haze", { { "s_osc1Wave", 3 }, { "s_osc2Wave", 3 }, { "s_osc2Detune", -9 }, { "s_cutoff", 1100 }, { "s_aA", 1.0f }, { "s_aR", 4 }, { "s_noise", 0.05f } }),
+        // ---------------- Fantasy pads
+        make ("Fantasy Pad", "Elven Aurora", { { "s_uniVoices", 7 }, { "s_uniDetune", 18 }, { "s_osc2Semi", 7 }, { "s_cutoff", 2200 }, { "s_reso", 0.35f }, { "s_aA", 2.5f }, { "s_aR", 6 }, { "s_fmLevel", 0.15f }, { "s_fmRatio", 4 }, { "s_fmIndex", 0.2f }, { "s_fmDecay", 4 } }),
+        make ("Fantasy Pad", "Fae Shimmer", { { "s_osc1Wave", 0 }, { "s_osc2Wave", 2 }, { "s_osc2Semi", 24 }, { "s_osc2Level", 0.2f }, { "s_fmLevel", 0.35f }, { "s_fmRatio", 7 }, { "s_fmIndex", 0.25f }, { "s_fmDecay", 6 }, { "s_aA", 1.5f }, { "s_aR", 6 }, { "s_lfoPitch", 6 }, { "s_cutoff", 6000 } }),
+        make ("Fantasy Pad", "Dragon's Breath", { { "s_osc2Semi", -12 }, { "s_subLevel", 0.4f }, { "s_noise", 0.12f }, { "s_cutoff", 500 }, { "s_reso", 0.55f }, { "s_fEnv", 0.7f }, { "s_fA", 3 }, { "s_aA", 2 }, { "s_aR", 5 } }),
+        make ("Fantasy Pad", "Crystal Cavern", { { "s_osc1Wave", 1 }, { "s_osc2Wave", 4 }, { "s_osc2Semi", 12 }, { "s_choirLevel", 0.25f }, { "s_choirVowel", 0.5f }, { "s_cutoff", 3500 }, { "s_aA", 2 }, { "s_aR", 7 }, { "s_lfoAmp", 0.15f }, { "s_lfoRate", 0.2f } }),
+        make ("Fantasy Pad", "Wizard Tower", { { "s_uniVoices", 5 }, { "s_osc2Semi", 5 }, { "s_cutoff", 1800 }, { "s_reso", 0.5f }, { "s_lfoFilter", 0.5f }, { "s_lfoRate", 0.15f }, { "s_aA", 1.8f }, { "s_aR", 5 } }),
+        make ("Fantasy Pad", "Moonwell", { { "s_osc1Wave", 0 }, { "s_osc2Wave", 1 }, { "s_osc2Semi", 12 }, { "s_choirLevel", 0.35f }, { "s_choirVowel", 0.85f }, { "s_aA", 2.5f }, { "s_aR", 8 }, { "s_cutoff", 2500 }, { "s_lfoPitch", 4 } }),
+        // ---------------- Bells
+        make ("Bell", "Temple Bell", { NO_OSC, { "s_fmLevel", 0.9f }, { "s_fmRatio", 3.5f }, { "s_fmIndex", 0.6f }, { "s_fmDecay", 3 }, { "s_aA", 0.002f }, { "s_aD", 6 }, { "s_aS", 0 }, { "s_aR", 6 }, { "s_cutoff", 12000 }, { "s_fEnv", 0 }, { "s_uniVoices", 1 } }),
+        make ("Bell", "Crystal Chime", { NO_OSC, { "s_fmLevel", 0.8f }, { "s_fmRatio", 7 }, { "s_fmIndex", 0.4f }, { "s_fmDecay", 1.2f }, { "s_aA", 0.001f }, { "s_aD", 3 }, { "s_aS", 0 }, { "s_aR", 4 }, { "s_cutoff", 15000 }, { "s_fEnv", 0 } }),
+        make ("Bell", "Starlight Bells", { NO_OSC, { "s_fmLevel", 0.7f }, { "s_fmRatio", 5.19f }, { "s_fmIndex", 0.5f }, { "s_fmDecay", 2 }, { "s_pluckLevel", 0.3f }, { "s_pluckBody", 0.8f }, { "s_aA", 0.001f }, { "s_aD", 5 }, { "s_aS", 0.0f }, { "s_aR", 5 }, { "s_cutoff", 14000 }, { "s_fEnv", 0 } }),
+        make ("Bell", "Frozen Tines", { NO_OSC, { "s_fmLevel", 0.8f }, { "s_fmRatio", 11.0f }, { "s_fmIndex", 0.3f }, { "s_fmDecay", 0.5f }, { "s_aA", 0.001f }, { "s_aD", 2.5f }, { "s_aS", 0.1f }, { "s_aR", 3 }, { "s_cutoff", 9000 }, { "s_fEnv", 0 } }),
+        make ("Bell", "Cathedral Toll", { NO_OSC, { "s_fmLevel", 0.9f }, { "s_fmRatio", 1.41f }, { "s_fmIndex", 0.8f }, { "s_fmDecay", 5 }, { "s_subLevel", 0.2f }, { "s_aA", 0.003f }, { "s_aD", 8 }, { "s_aS", 0 }, { "s_aR", 8 }, { "s_cutoff", 7000 }, { "s_fEnv", 0 } }),
+        // ---------------- Dreamy piano
+        make ("Dreamy Piano", "Dream Keys", { NO_OSC, { "s_fmLevel", 0.8f }, { "s_fmRatio", 1 }, { "s_fmIndex", 0.35f }, { "s_fmDecay", 1.0f }, { "s_pluckLevel", 0.35f }, { "s_pluckBright", 0.5f }, { "s_aA", 0.003f }, { "s_aD", 4 }, { "s_aS", 0.15f }, { "s_aR", 2.5f }, { "s_cutoff", 5000 }, { "s_fEnv", 0.2f }, { "s_fA", 0.001f }, { "s_fD", 2 }, { "s_fS", 0.2f } }),
+        make ("Dreamy Piano", "Felt Lullaby Piano", { NO_OSC, { "s_pluckLevel", 0.7f }, { "s_pluckBright", 0.3f }, { "s_pluckDecay", 0.6f }, { "s_fmLevel", 0.4f }, { "s_fmRatio", 2 }, { "s_fmIndex", 0.1f }, { "s_aA", 0.004f }, { "s_aD", 3 }, { "s_aS", 0.1f }, { "s_aR", 1.5f }, { "s_cutoff", 2200 }, { "s_fEnv", 0 } }),
+        make ("Dreamy Piano", "Rhodes of Rivendale", { NO_OSC, { "s_fmLevel", 0.9f }, { "s_fmRatio", 1 }, { "s_fmIndex", 0.5f }, { "s_fmDecay", 0.6f }, { "s_aA", 0.002f }, { "s_aD", 3 }, { "s_aS", 0.3f }, { "s_aR", 1.5f }, { "s_lfoAmp", 0.25f }, { "s_lfoRate", 4.5f }, { "s_cutoff", 6000 }, { "s_fEnv", 0 } }),
+        make ("Dreamy Piano", "Memory Piano", { NO_OSC, { "s_pluckLevel", 0.6f }, { "s_pluckBright", 0.55f }, { "s_pluckBody", 0.25f }, { "s_osc1Level", 0.15f }, { "s_osc1Wave", 1 }, { "s_aA", 0.003f }, { "s_aD", 5 }, { "s_aS", 0.0f }, { "s_aR", 3 }, { "s_lfoPitch", 5 }, { "s_lfoRate", 0.4f }, { "s_cutoff", 4000 }, { "s_fEnv", 0 } }),
+        // ---------------- Choir
+        make ("Choir", "Monastery Ahh", { NO_OSC, { "s_choirLevel", 0.9f }, { "s_choirVowel", 0.0f }, { "s_choirBreath", 0.15f }, { "s_uniVoices", 1 }, { "s_aA", 1.2f }, { "s_aR", 3 }, { "s_cutoff", 6000 }, { "s_lfoPitch", 8 }, { "s_lfoRate", 5 } }),
+        make ("Choir", "Angelic Ooh", { NO_OSC, { "s_choirLevel", 0.9f }, { "s_choirVowel", 1.0f }, { "s_choirBreath", 0.25f }, { "s_aA", 1.5f }, { "s_aR", 4 }, { "s_cutoff", 5000 }, { "s_lfoPitch", 6 }, { "s_lfoRate", 4.5f } }),
+        make ("Choir", "Spirit Choir", { { "s_osc1Level", 0.15f }, { "s_osc2Level", 0 }, { "s_uniVoices", 5 }, { "s_choirLevel", 0.8f }, { "s_choirVowel", 0.75f }, { "s_choirBreath", 0.35f }, { "s_aA", 2.0f }, { "s_aR", 5 }, { "s_cutoff", 3500 } }),
+        make ("Choir", "Eeh Seraphs", { NO_OSC, { "s_choirLevel", 0.85f }, { "s_choirVowel", 0.5f }, { "s_choirBreath", 0.1f }, { "s_aA", 1.0f }, { "s_aR", 4 }, { "s_cutoff", 8000 }, { "s_lfoPitch", 7 }, { "s_lfoRate", 5.5f } }),
+        // ---------------- Ambience
+        make ("Ambience", "Wind Over Ruins", { NO_OSC, { "s_noise", 0.8f }, { "s_cutoff", 900 }, { "s_reso", 0.75f }, { "s_lfoFilter", 0.8f }, { "s_lfoRate", 0.07f }, { "s_aA", 3 }, { "s_aR", 6 }, { "s_keyTrack", 1 } }),
+        make ("Ambience", "Enchanted Forest Air", { { "s_osc1Wave", 0 }, { "s_osc1Level", 0.3f }, { "s_osc2Level", 0 }, { "s_noise", 0.3f }, { "s_choirLevel", 0.3f }, { "s_choirVowel", 0.3f }, { "s_cutoff", 2000 }, { "s_lfoFilter", 0.6f }, { "s_lfoRate", 0.12f }, { "s_aA", 4 }, { "s_aR", 8 } }),
+        make ("Ambience", "Underwater Temple", { { "s_osc1Wave", 1 }, { "s_osc2Wave", 0 }, { "s_osc2Semi", -12 }, { "s_cutoff", 500 }, { "s_reso", 0.6f }, { "s_lfoFilter", 0.7f }, { "s_lfoRate", 0.1f }, { "s_lfoPitch", 12 }, { "s_aA", 4 }, { "s_aR", 9 } }),
+        make ("Ambience", "Starfield Drift", { { "s_uniVoices", 7 }, { "s_uniDetune", 35 }, { "s_osc1Wave", 0 }, { "s_osc2Wave", 1 }, { "s_osc2Semi", 19 }, { "s_fmLevel", 0.2f }, { "s_fmRatio", 9 }, { "s_fmIndex", 0.15f }, { "s_fmDecay", 8 }, { "s_aA", 5 }, { "s_aR", 10 }, { "s_cutoff", 4000 } }),
+        // ---------------- Harp & pluck
+        make ("Harp & Pluck", "Elven Harp", { NO_OSC, { "s_pluckLevel", 0.9f }, { "s_pluckBright", 0.65f }, { "s_pluckDecay", 0.75f }, { "s_aA", 0.001f }, { "s_aD", 5 }, { "s_aS", 0.6f }, { "s_aR", 3 }, { "s_cutoff", 9000 }, { "s_fEnv", 0 } }),
+        make ("Harp & Pluck", "Lute of the Bard", { NO_OSC, { "s_pluckLevel", 0.9f }, { "s_pluckBright", 0.45f }, { "s_pluckDecay", 0.45f }, { "s_pluckBody", 0.15f }, { "s_aA", 0.001f }, { "s_aD", 3 }, { "s_aS", 0.5f }, { "s_aR", 1 }, { "s_cutoff", 5000 }, { "s_fEnv", 0 } }),
+        make ("Harp & Pluck", "Silver Dulcimer", { NO_OSC, { "s_pluckLevel", 0.8f }, { "s_pluckBright", 0.85f }, { "s_pluckDecay", 0.65f }, { "s_uniVoices", 1 }, { "s_fmLevel", 0.2f }, { "s_fmRatio", 3 }, { "s_fmIndex", 0.25f }, { "s_fmDecay", 0.4f }, { "s_aA", 0.001f }, { "s_aD", 4 }, { "s_aS", 0.4f }, { "s_aR", 2 }, { "s_cutoff", 12000 }, { "s_fEnv", 0 } }),
+        make ("Harp & Pluck", "Koto Mist", { NO_OSC, { "s_pluckLevel", 0.9f }, { "s_pluckBright", 0.75f }, { "s_pluckDecay", 0.5f }, { "s_lfoPitch", 10 }, { "s_lfoRate", 5 }, { "s_aA", 0.001f }, { "s_aD", 3 }, { "s_aS", 0.3f }, { "s_aR", 1.5f }, { "s_cutoff", 7000 }, { "s_fEnv", 0 } }),
+        // ---------------- Mallet & music box
+        make ("Mallet & Music Box", "Music Box", { NO_OSC, { "s_fmLevel", 0.8f }, { "s_fmRatio", 5 }, { "s_fmIndex", 0.25f }, { "s_fmDecay", 0.3f }, { "s_pluckLevel", 0.3f }, { "s_pluckBody", 1 }, { "s_pluckBright", 0.9f }, { "s_aA", 0.001f }, { "s_aD", 2.5f }, { "s_aS", 0 }, { "s_aR", 2.5f }, { "s_cutoff", 14000 }, { "s_fEnv", 0 } }),
+        make ("Mallet & Music Box", "Celesta of Dreams", { NO_OSC, { "s_fmLevel", 0.85f }, { "s_fmRatio", 4 }, { "s_fmIndex", 0.2f }, { "s_fmDecay", 0.5f }, { "s_aA", 0.001f }, { "s_aD", 2 }, { "s_aS", 0.05f }, { "s_aR", 2 }, { "s_cutoff", 12000 }, { "s_fEnv", 0 } }),
+        make ("Mallet & Music Box", "Woodland Marimba", { NO_OSC, { "s_pluckLevel", 0.9f }, { "s_pluckBody", 0.9f }, { "s_pluckBright", 0.35f }, { "s_pluckDecay", 0.25f }, { "s_aA", 0.001f }, { "s_aD", 1.2f }, { "s_aS", 0.0f }, { "s_aR", 1 }, { "s_cutoff", 4000 }, { "s_fEnv", 0 } }),
+        make ("Mallet & Music Box", "Glass Vibes", { NO_OSC, { "s_fmLevel", 0.7f }, { "s_fmRatio", 4 }, { "s_fmIndex", 0.15f }, { "s_fmDecay", 1 }, { "s_lfoAmp", 0.4f }, { "s_lfoRate", 5 }, { "s_aA", 0.002f }, { "s_aD", 4 }, { "s_aS", 0.2f }, { "s_aR", 3 }, { "s_cutoff", 10000 }, { "s_fEnv", 0 } }),
+        // ---------------- Flute & lead
+        make ("Flute & Lead", "Shepherd Flute", { { "s_osc1Wave", 0 }, { "s_osc1Level", 0.8f }, { "s_osc2Wave", 1 }, { "s_osc2Level", 0.2f }, { "s_osc2Semi", 12 }, { "s_uniVoices", 1 }, { "s_noise", 0.12f }, { "s_cutoff", 3000 }, { "s_aA", 0.12f }, { "s_aS", 0.9f }, { "s_aR", 0.6f }, { "s_lfoPitch", 9 }, { "s_lfoRate", 5 }, { "s_fEnv", 0.1f } }),
+        make ("Flute & Lead", "Ocarina Glade", { { "s_osc1Wave", 0 }, { "s_osc1Level", 0.9f }, { "s_osc2Level", 0 }, { "s_uniVoices", 1 }, { "s_noise", 0.05f }, { "s_aA", 0.05f }, { "s_aS", 0.85f }, { "s_aR", 0.4f }, { "s_lfoPitch", 6 }, { "s_lfoRate", 5.5f }, { "s_cutoff", 5000 } }),
+        make ("Flute & Lead", "Hero's Horn", { { "s_osc1Wave", 2 }, { "s_osc2Wave", 2 }, { "s_osc2Detune", 5 }, { "s_uniVoices", 2 }, { "s_cutoff", 600 }, { "s_fEnv", 0.55f }, { "s_fA", 0.2f }, { "s_fD", 1 }, { "s_fS", 0.5f }, { "s_aA", 0.15f }, { "s_aR", 1 } }),
+        // ---------------- Strings
+        make ("Strings", "Ancient Strings", { { "s_uniVoices", 6 }, { "s_uniDetune", 10 }, { "s_cutoff", 2500 }, { "s_aA", 0.7f }, { "s_aR", 2.5f }, { "s_lfoPitch", 7 }, { "s_lfoRate", 5 }, { "s_fEnv", 0.1f } }),
+        make ("Strings", "Faerie Violins", { { "s_uniVoices", 4 }, { "s_osc2Semi", 12 }, { "s_osc2Level", 0.3f }, { "s_cutoff", 4500 }, { "s_aA", 0.4f }, { "s_aR", 2 }, { "s_lfoPitch", 10 }, { "s_lfoRate", 5.5f } }),
+        make ("Strings", "Cello of Sorrows", { { "s_uniVoices", 3 }, { "s_osc2Semi", -12 }, { "s_cutoff", 1200 }, { "s_reso", 0.3f }, { "s_aA", 0.5f }, { "s_aR", 2.5f }, { "s_lfoPitch", 8 }, { "s_lfoRate", 4.8f } }),
+        // ---------------- Drone & bass
+        make ("Drone & Bass", "Mountain Drone", { { "s_osc2Semi", -12 }, { "s_subLevel", 0.6f }, { "s_cutoff", 400 }, { "s_lfoFilter", 0.4f }, { "s_lfoRate", 0.05f }, { "s_aA", 3 }, { "s_aR", 6 } }),
+        make ("Drone & Bass", "Deep Cavern Bass", { { "s_osc1Wave", 1 }, { "s_osc2Level", 0 }, { "s_subLevel", 0.8f }, { "s_uniVoices", 1 }, { "s_cutoff", 300 }, { "s_aA", 0.05f }, { "s_aR", 1.5f } }),
+        make ("Drone & Bass", "Titan's Hum", { { "s_osc1Wave", 3 }, { "s_osc2Wave", 2 }, { "s_osc2Semi", 7 }, { "s_subLevel", 0.5f }, { "s_uniVoices", 4 }, { "s_cutoff", 350 }, { "s_reso", 0.5f }, { "s_lfoFilter", 0.6f }, { "s_lfoRate", 0.1f }, { "s_aA", 4 }, { "s_aR", 8 } }),
+    };
+    return p;
+}
+
+juce::File userFolder() { return ClipIO::userSubDir ("Synth Presets"); }
+
+juce::ValueTree toValueTree (const SynthPreset& p)
+{
+    juce::ValueTree v ("SYNTHPRESET");
+    v.setProperty ("name", p.name, nullptr);
+    v.setProperty ("category", p.category, nullptr);
+    for (auto& kv : p.values) v.setProperty (kv.first, kv.second, nullptr);
+    return v;
+}
+
+SynthPreset fromValueTree (const juce::ValueTree& v)
+{
+    SynthPreset p;
+    p.factory = false;
+    p.name = v.getProperty ("name", "User").toString();
+    p.category = v.getProperty ("category", "User").toString();
+    p.values = collectValues (defaultsOf (SynthParams::descriptors()), SynthParams::descriptors());
+    for (auto& d : SynthParams::descriptors())
+        if (v.hasProperty (d.id)) p.values[d.id] = (float) (double) v.getProperty (d.id);
+    return p;
+}
+
+bool saveUser (const SynthPreset& p)
+{
+    auto xml = toValueTree (p).createXml();
+    return xml != nullptr && xml->writeTo (userFolder().getChildFile (ClipIO::safeFileName (p.name) + ".arsynth"));
+}
+
+std::vector<SynthPreset> all()
+{
+    auto v = factory();
+    for (auto& f : userFolder().findChildFiles (juce::File::findFiles, false, "*.arsynth"))
+        if (auto xml = juce::XmlDocument::parse (f))
+        {
+            auto p = fromValueTree (juce::ValueTree::fromXml (*xml));
+            p.category = "User";
+            v.push_back (p);
+        }
+    return v;
+}
+
+SynthPreset randomIntelligent (juce::Random& r, const juce::String& category)
+{
+    const auto& f = factory();
+    std::vector<const SynthPreset*> pool;
+    for (auto& p : f) if (category.isEmpty() || p.category == category) pool.push_back (&p);
+    if (pool.empty()) for (auto& p : f) pool.push_back (&p);
+    SynthPreset out = *pool[(size_t) r.nextInt ((int) pool.size())];
+
+    // Optionally blend in a second archetype's layer for hybrid colour.
+    const SynthPreset& other = f[(size_t) r.nextInt ((int) f.size())];
+
+    auto jitter = [&] (const char* id, float amt)
+    {
+        for (auto& d : SynthParams::descriptors())
+            if (d.id == id)
+            {
+                auto& v = out.values[d.id];
+                const float span = d.maxV - d.minV;
+                if (d.centre > 0) v = d.clamp (v * std::pow (2.0f, (r.nextFloat() * 2.0f - 1.0f) * amt * 2.0f));
+                else v = d.clamp (v + (r.nextFloat() * 2.0f - 1.0f) * span * amt);
+            }
+    };
+    for (auto id : { "s_osc2Detune", "s_uniDetune", "s_uniSpread", "s_fmIndex", "s_reso", "s_choirVowel", "s_pluckBright", "s_lfoFilter", "s_fEnv" })
+        jitter (id, 0.15f);
+    for (auto id : { "s_cutoff", "s_aA", "s_aR", "s_fmDecay", "s_lfoRate", "s_fD" })
+        jitter (id, 0.25f);
+
+    if (r.nextFloat() < 0.5f)
+    {
+        static const char* layers[] = { "s_fmLevel", "s_pluckLevel", "s_choirLevel" };
+        const char* lay = layers[r.nextInt (3)];
+        if (out.values[lay] < 0.05f && other.values.at (lay) > 0.05f)
+        {
+            out.values[lay] = other.values.at (lay) * (0.2f + r.nextFloat() * 0.3f);
+            if (juce::String (lay) == "s_fmLevel") { out.values["s_fmRatio"] = other.values.at ("s_fmRatio"); out.values["s_fmDecay"] = other.values.at ("s_fmDecay"); }
+        }
+    }
+    if (r.nextFloat() < 0.35f) out.values["s_osc2Semi"] = (float) (std::array<int, 5> { 0, 7, 12, -12, 19 })[(size_t) r.nextInt (5)];
+
+    static const juce::StringArray prefix { "Mystic", "Lost", "Ember", "Frost", "Moon", "Sun", "Rune", "Fey", "Shadow", "Dawn", "Storm", "Willow" };
+    out.name = prefix[r.nextInt (prefix.size())] + " " + out.name.fromFirstOccurrenceOf (" ", false, false);
+    if (out.name.trim().isEmpty()) out.name = "Random " + out.category;
+    out.factory = false;
+    return out;
+}
+} // namespace arp::SynthPresets

@@ -1,0 +1,231 @@
+#include "Clip.h"
+
+namespace arp
+{
+const ScaleDef& Clip::scale() const
+{
+    const auto& s = Theory::scales();
+    return s[(size_t) juce::jlimit (0, (int) s.size() - 1, scaleIndex)];
+}
+
+int Clip::numBars() const
+{
+    return juce::jmax (1, (int) std::ceil (lengthBeats / beatsPerBar() - 1.0e-6));
+}
+
+int Clip::degreeAtBeat (double beat) const
+{
+    if (progression.empty()) return 0;
+    const int bar = (int) std::floor (beat / beatsPerBar());
+    return progression[(size_t) (((bar % (int) progression.size()) + (int) progression.size()) % (int) progression.size())];
+}
+
+void Clip::sortNotes()
+{
+    std::stable_sort (notes.begin(), notes.end(), [] (const Note& a, const Note& b)
+    {
+        return a.start < b.start || (a.start == b.start && a.pitch < b.pitch);
+    });
+}
+
+void Clip::clampToLength()
+{
+    notes.erase (std::remove_if (notes.begin(), notes.end(), [this] (const Note& n)
+    {
+        return n.start >= lengthBeats - 1.0e-9 || n.start < -1.0e-9 || n.pitch < 0 || n.pitch > 127;
+    }), notes.end());
+    for (auto& n : notes)
+    {
+        n.length = juce::jlimit (1.0 / 64.0, juce::jmax (1.0 / 64.0, lengthBeats - n.start), n.length);
+        n.velocity = juce::jlimit (0.05f, 1.0f, n.velocity);
+    }
+    sortNotes();
+}
+
+bool Clip::anySelected() const
+{
+    for (auto& n : notes) if (n.selected) return true;
+    return false;
+}
+
+bool Clip::sameContent (const Clip& o) const
+{
+    return name == o.name && notes == o.notes && key == o.key && scaleIndex == o.scaleIndex
+           && sig.num == o.sig.num && sig.den == o.sig.den && bpm == o.bpm
+           && progression == o.progression && lengthBeats == o.lengthBeats && grid == o.grid;
+}
+
+juce::ValueTree Clip::toValueTree() const
+{
+    juce::ValueTree v ("CLIP");
+    v.setProperty ("name", name, nullptr);
+    v.setProperty ("key", key, nullptr);
+    v.setProperty ("scale", scaleIndex, nullptr);
+    v.setProperty ("sigNum", sig.num, nullptr);
+    v.setProperty ("sigDen", sig.den, nullptr);
+    v.setProperty ("bpm", bpm, nullptr);
+    v.setProperty ("length", lengthBeats, nullptr);
+    v.setProperty ("grid", grid, nullptr);
+    v.setProperty ("octave", rootOctave, nullptr);
+    v.setProperty ("mode", (int) mode, nullptr);
+    v.setProperty ("style", style, nullptr);
+    juce::StringArray prog;
+    for (auto d : progression) prog.add (juce::String (d));
+    v.setProperty ("prog", prog.joinIntoString (","), nullptr);
+    for (auto& n : notes)
+    {
+        juce::ValueTree nt ("N");
+        nt.setProperty ("p", n.pitch, nullptr);
+        nt.setProperty ("s", n.start, nullptr);
+        nt.setProperty ("l", n.length, nullptr);
+        nt.setProperty ("v", n.velocity, nullptr);
+        v.appendChild (nt, nullptr);
+    }
+    return v;
+}
+
+Clip Clip::fromValueTree (const juce::ValueTree& v)
+{
+    Clip c;
+    if (! v.isValid()) return c;
+    c.name = v.getProperty ("name", c.name).toString();
+    c.key = v.getProperty ("key", c.key);
+    c.scaleIndex = v.getProperty ("scale", c.scaleIndex);
+    c.sig.num = v.getProperty ("sigNum", 4);
+    c.sig.den = v.getProperty ("sigDen", 4);
+    c.bpm = v.getProperty ("bpm", c.bpm);
+    c.lengthBeats = v.getProperty ("length", c.lengthBeats);
+    c.grid = v.getProperty ("grid", c.grid);
+    c.rootOctave = v.getProperty ("octave", c.rootOctave);
+    c.mode = (GenMode) (int) v.getProperty ("mode", 0);
+    c.style = v.getProperty ("style", 0);
+    auto prog = juce::StringArray::fromTokens (v.getProperty ("prog", "0").toString(), ",", "");
+    c.progression.clear();
+    for (auto& p : prog) if (p.isNotEmpty()) c.progression.push_back (p.getIntValue());
+    if (c.progression.empty()) c.progression.push_back (0);
+    for (auto nt : v)
+    {
+        if (! nt.hasType ("N")) continue;
+        Note n;
+        n.pitch = nt.getProperty ("p", 60);
+        n.start = nt.getProperty ("s", 0.0);
+        n.length = nt.getProperty ("l", 0.25);
+        n.velocity = (float) (double) nt.getProperty ("v", 0.8);
+        c.notes.push_back (n);
+    }
+    c.sortNotes();
+    return c;
+}
+
+juce::MidiFile Clip::toMidiFile (int channel) const
+{
+    constexpr int ppq = 960;
+    juce::MidiMessageSequence seq;
+    auto tempo = juce::MidiMessage::tempoMetaEvent ((int) std::round (60000000.0 / juce::jmax (1.0, bpm)));
+    tempo.setTimeStamp (0);
+    seq.addEvent (tempo);
+    auto ts = juce::MidiMessage::timeSignatureMetaEvent (sig.num, sig.den);
+    ts.setTimeStamp (0);
+    seq.addEvent (ts);
+    auto tn = juce::MidiMessage::textMetaEvent (3, name);
+    tn.setTimeStamp (0);
+    seq.addEvent (tn);
+
+    for (auto& n : notes)
+    {
+        auto on = juce::MidiMessage::noteOn (channel, n.pitch, juce::jlimit (0.01f, 1.0f, n.velocity));
+        on.setTimeStamp (std::round (n.start * ppq));
+        auto off = juce::MidiMessage::noteOff (channel, n.pitch);
+        off.setTimeStamp (std::round (n.end() * ppq));
+        seq.addEvent (on);
+        seq.addEvent (off);
+    }
+    seq.sort();
+    seq.updateMatchedPairs();
+    auto end = juce::MidiMessage::endOfTrack();
+    end.setTimeStamp (std::round (lengthBeats * ppq));
+    seq.addEvent (end);
+
+    juce::MidiFile mf;
+    mf.setTicksPerQuarterNote (ppq);
+    mf.addTrack (seq);
+    return mf;
+}
+
+Clip Clip::fromMidiFile (const juce::MidiFile& mfIn, const juce::String& nm)
+{
+    Clip c;
+    c.name = nm;
+    auto mf = mfIn;
+    const double ppq = mf.getTimeFormat() > 0 ? mf.getTimeFormat() : 960.0;
+    double maxEnd = 0;
+    for (int t = 0; t < mf.getNumTracks(); ++t)
+    {
+        auto seq = *mf.getTrack (t);
+        seq.updateMatchedPairs();
+        for (int i = 0; i < seq.getNumEvents(); ++i)
+        {
+            auto* e = seq.getEventPointer (i);
+            const auto& m = e->message;
+            if (m.isTempoMetaEvent()) c.bpm = 60.0 / juce::jmax (1.0e-6, m.getTempoSecondsPerQuarterNote());
+            if (m.isTimeSignatureMetaEvent()) { int nn, dd; m.getTimeSignatureInfo (nn, dd); c.sig = { nn, dd }; }
+            if (m.isNoteOn())
+            {
+                Note n;
+                n.pitch = m.getNoteNumber();
+                n.velocity = m.getFloatVelocity();
+                n.start = m.getTimeStamp() / ppq;
+                const double off = e->noteOffObject != nullptr ? e->noteOffObject->message.getTimeStamp() / ppq : n.start + 0.25;
+                n.length = juce::jmax (1.0 / 64.0, off - n.start);
+                maxEnd = juce::jmax (maxEnd, n.end());
+                c.notes.push_back (n);
+            }
+        }
+    }
+    const double bpb = c.beatsPerBar();
+    c.lengthBeats = juce::jmax (bpb, std::ceil (maxEnd / bpb - 1.0e-6) * bpb);
+    c.sortNotes();
+    return c;
+}
+
+namespace ClipIO
+{
+juce::File userDir()
+{
+    auto d = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("Arpventcha");
+    d.createDirectory();
+    return d;
+}
+
+juce::File userSubDir (const juce::String& sub)
+{
+    auto d = userDir().getChildFile (sub);
+    d.createDirectory();
+    return d;
+}
+
+juce::String safeFileName (const juce::String& name)
+{
+    auto s = juce::File::createLegalFileName (name.trim());
+    return s.isEmpty() ? juce::String ("Arpventcha") : s;
+}
+
+bool writeMidi (const Clip& c, const juce::File& f)
+{
+    auto mf = c.toMidiFile();
+    f.deleteFile();
+    juce::FileOutputStream out (f);
+    if (! out.openedOk()) return false;
+    return mf.writeTo (out, 1);
+}
+
+juce::File writeTempMidiForDrag (const Clip& c)
+{
+    auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ArpventchaDrag");
+    dir.createDirectory();
+    auto f = dir.getChildFile (safeFileName (c.name) + ".mid");
+    writeMidi (c, f);
+    return f;
+}
+} // namespace ClipIO
+} // namespace arp

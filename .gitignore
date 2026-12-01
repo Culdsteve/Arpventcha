@@ -1,0 +1,9 @@
+build/
+build-*/
+cmake-build-*/
+.vs/
+.vscode/
+*.user
+dist/
+Arpventcha-Windows-x64.zip
+.DS_Store

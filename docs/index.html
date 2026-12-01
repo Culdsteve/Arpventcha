@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arpventcha Demos</title>
+<style>
+  :root { --bg:#17142a; --panel:#221d3d; --line:#3f3770; --accent:#8f7bff; --accent2:#45e0c8; --text:#eeeaff; --dim:#9c95c4; }
+  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg:#f1e6cf; --panel:#e6d6b5; --line:#b39b6b; --accent:#8a4b1f; --accent2:#2f6b5a; --text:#2b1d0e; --dim:#6d5a3f; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:980px; margin:0 auto; padding:32px 16px 64px; }
+  h1 { font:italic 700 44px Georgia, serif; margin:0; color:var(--accent2); }
+  .tag { color:var(--dim); margin:4px 0 24px; }
+  .dl { display:inline-block; background:var(--accent); color:#fff; padding:12px 20px; border-radius:10px; text-decoration:none; font-weight:700; }
+  img { width:100%; border-radius:12px; border:1px solid var(--line); margin:24px 0; }
+  .demo { display:grid; grid-template-columns:1fr auto auto; gap:12px; align-items:center; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 16px; margin:10px 0; }
+  .meta { display:flex; gap:12px; align-items:center; min-width:0; }
+  .num { font:700 22px Georgia, serif; color:var(--accent); }
+  h3 { margin:0; font:italic 700 19px Georgia, serif; }
+  .meta p { margin:0; color:var(--dim); font-size:13px; }
+  audio { width:260px; max-width:100%; }
+  .mid { color:var(--accent2); font-weight:700; text-decoration:none; }
+  @media (max-width:700px) { .demo { grid-template-columns:1fr; } audio { width:100%; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Arpventcha</h1>
+  <p class="tag">Ambient fantasy arpeggio &amp; motif generator &mdash; Windows standalone + VST3 for RPG soundtracks.</p>
+  <a class="dl" href="https://github.com/culdsteve/adventcha/releases/latest/download/Arpventcha-Windows-x64.zip">Download for Windows (x64)</a>
+  <img src="images/main-elven-dusk.png" alt="Arpventcha main window">
+  <h2>Audio demos</h2>
+  <p class="tag">Rendered by the plugin's own engine. Each title is the name Arpventcha generated for that clip.</p>
+    <article class="demo">
+      <div class="meta"><span class="num">01</span><div><h3>Stair of the Starlit Willowmere</h3><p>Elven harp arpeggio &middot; Elven Harp &middot; Arp / Harp Sweep &middot; D Lydian &middot; 84 bpm</p></div></div>
+      <audio controls preload="none" src="audio/01-Stair-of-the-Starlit-Willowmere.mp3"></audio>
+      <a class="mid" href="audio/01-Stair-of-the-Starlit-Willowmere.mid" download>MIDI</a>
+    </article>
+    <article class="demo">
+      <div class="meta"><span class="num">02</span><div><h3>Oath of the Ashen Ashfall</h3><p>Fantasy pad motif &middot; Moonwell &middot; Motif / Arch &middot; D Dorian &middot; 70 bpm</p></div></div>
+      <audio controls preload="none" src="audio/02-Oath-of-the-Ashen-Ashfall.mp3"></audio>
+      <a class="mid" href="audio/02-Oath-of-the-Ashen-Ashfall.mid" download>MIDI</a>
+    </article>
+    <article class="demo">
+      <div class="meta"><span class="num">03</span><div><h3>Willowmere Lights</h3><p>Music-box lullaby &middot; Music Box &middot; Arp / Up-Down &middot; G Major Pentatonic &middot; 96 bpm</p></div></div>
+      <audio controls preload="none" src="audio/03-Willowmere-Lights.mp3"></audio>
+      <a class="mid" href="audio/03-Willowmere-Lights.mid" download>MIDI</a>
+    </article>
+    <article class="demo">
+      <div class="meta"><span class="num">04</span><div><h3>Requiem of the Withered Grimhold</h3><p>Monastery choir lament &middot; Monastery Ahh &middot; Motif / Falling Lament &middot; E Harmonic Minor &middot; 64 bpm</p></div></div>
+      <audio controls preload="none" src="audio/04-Requiem-of-the-Withered-Grimhold.mp3"></audio>
+      <a class="mid" href="audio/04-Requiem-of-the-Withered-Grimhold.mid" download>MIDI</a>
+    </article>
+    <article class="demo">
+      <div class="meta"><span class="num">05</span><div><h3>Procession of the Hollow Deepkeep</h3><p>Dreamy piano question & answer &middot; Dream Keys &middot; Motif / Question & Answer &middot; A Natural Minor &middot; 78 bpm</p></div></div>
+      <audio controls preload="none" src="audio/05-Procession-of-the-Hollow-Deepkeep.mp3"></audio>
+      <a class="mid" href="audio/05-Procession-of-the-Hollow-Deepkeep.mid" download>MIDI</a>
+    </article>
+    <article class="demo">
+      <div class="meta"><span class="num">06</span><div><h3>Elderglade Glissade</h3><p>Chord-play: octave crystal arp &middot; Crystal Chime &middot; Arp / Broken (chord: Octave) &middot; C Major (Ionian) &middot; 100 bpm</p></div></div>
+      <audio controls preload="none" src="audio/06-Elderglade-Glissade.mp3"></audio>
+      <a class="mid" href="audio/06-Elderglade-Glissade.mid" download>MIDI</a>
+    </article>
+    <article class="demo">
+      <div class="meta"><span class="num">07</span><div><h3>Spectral Lantern Road Chime</h3><p>Chord-play: sus4 harp &middot; Silver Dulcimer &middot; Arp / Pendulum (chord: Sus4) &middot; F Mixolydian &middot; 92 bpm</p></div></div>
+      <audio controls preload="none" src="audio/07-Spectral-Lantern-Road-Chime.mp3"></audio>
+      <a class="mid" href="audio/07-Spectral-Lantern-Road-Chime.mid" download>MIDI</a>
+    </article>
+    <article class="demo">
+      <div class="meta"><span class="num">08</span><div><h3>Orbit of the Nightbound Deepkeep</h3><p>Dragon's lair cascade &middot; Dragon's Breath &middot; Arp / Cascade &middot; E Phrygian Dominant &middot; 88 bpm</p></div></div>
+      <audio controls preload="none" src="audio/08-Orbit-of-the-Nightbound-Deepkeep.mp3"></audio>
+      <a class="mid" href="audio/08-Orbit-of-the-Nightbound-Deepkeep.mid" download>MIDI</a>
+    </article>
+    <article class="demo">
+      <div class="meta"><span class="num">09</span><div><h3>Lattice of the Blooming Elderglade</h3><p>Starlight bells (half speed) &middot; Starlight Bells &middot; Arp / Sparkle &middot; B Elven (Lydian b7) &middot; 110 bpm</p></div></div>
+      <audio controls preload="none" src="audio/09-Lattice-of-the-Blooming-Elderglade.mp3"></audio>
+      <a class="mid" href="audio/09-Lattice-of-the-Blooming-Elderglade.mid" download>MIDI</a>
+    </article>
+    <article class="demo">
+      <div class="meta"><span class="num">10</span><div><h3>Omen of the Sunken Throne</h3><p>Wanderer's flute in 6/8 &middot; Shepherd Flute &middot; Motif / Wanderer &middot; D Celtic (Hexatonic) &middot; 100 bpm</p></div></div>
+      <audio controls preload="none" src="audio/10-Omen-of-the-Sunken-Throne.mp3"></audio>
+      <a class="mid" href="audio/10-Omen-of-the-Sunken-Throne.mid" download>MIDI</a>
+    </article>
+</main>
+</body>
+</html>
