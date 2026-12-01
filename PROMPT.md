@@ -159,4 +159,4 @@ Reverb (huge ambient size). Each with on/off and knobs.
 - Audio thread never allocates or locks; clips are swapped via atomic `shared_ptr`.
 - Recording goes through a lock-free FIFO to the message thread.
 - All state (clip, library, chain, settings, theme) persists in the plugin state.
-- Must compile with MSVC 2022 (Windows) and GCC/Clang (Linux CI sanity build).
+- Must compile with MSVC 2022+ (Windows) and GCC/Clang (Linux CI sanity build).

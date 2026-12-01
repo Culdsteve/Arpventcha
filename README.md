@@ -96,7 +96,7 @@ A player page with all demos is in [`docs/index.html`](docs/index.html) (enable 
 
 ## Building
 
-Requires CMake ≥ 3.22 and a C++17 compiler (MSVC 2022 on Windows). JUCE 8.0.4 is fetched
+Requires CMake ≥ 3.22 and a C++17 compiler (MSVC 2022 or newer on Windows). JUCE 8.0.4 is fetched
 automatically.
 
 ```bash
