@@ -18,11 +18,23 @@ VST3 PLUGIN
 QUICK START
   1. Press the big dice (or "New Arp / Motif").
   2. Press Play (or Space).  Press LOOP / SINGLE to choose looping or one pass.
-  3. Turn on "PLAY ARP AS CHORD", pick a chord (Octave, Power, Sus4 ...),
-     and hold a key on your MIDI keyboard: the clip plays in that key with chords.
+  3. Hold a key on your MIDI keyboard: the arp/motif plays in that key
+     (hold several keys to play it on each of them). RESTART ON RELEASE
+     sends it back to the start when you let go.
+     Turn on "PLAY ARP AS CHORD" and pick a chord (Octave, Power, Sus4 ...)
+     to turn every note into that chord. Use "Strum:" + the STRUM / VARY
+     knobs to roll the chords like a harp or guitar, OCTAVE to shift.
   4. Press Rec, play, press Rec again: everything you heard is now the clip
-     (and it is saved to the Patterns tab library).
-  5. Export: MIDI / MP3 / WAV buttons or drag "DRAG MIDI" into your DAW.
+     (notes appear live while recording). LOOP REC records into the looping
+     clip; OVERDUB adds to the notes that are already there.
+  5. Click the ruler or empty grid to move the playhead. Stop pauses;
+     press Stop again to go back to the beginning.
+  6. Shape notes in the VEL and GATE lanes: click-drag across to paint,
+     or click one stem to set just that note.
+  7. Mixer tab: pick a preset (Ear-Safe Ambient is the default) to stop
+     clipping and tame harsh frequencies. FX tab has the new tape Echo.
+  8. Export: MIDI / MP3 / WAV buttons or drag "DRAG MIDI" into your DAW.
+     Import MIDI with the button or by dropping a .mid on the window.
      Files are named after the generated clip name.
 
 USER FILES

@@ -31,6 +31,12 @@ juce::AudioBuffer<float> render (const Clip& clip, const SynthParams& sp, const 
     st.transportPlaying = true;
     st.chordMode = o.chordType >= 0;
     st.chordType = juce::jmax (0, o.chordType);
+    st.octave = o.octave;
+    st.strumType = o.strumType;
+    st.strumMs = o.strumMs;
+    st.strumVary = o.strumVary;
+    std::vector<int> keys = o.heldKeys;
+    if (keys.empty() && st.chordMode) keys.push_back (clip.rootMidi());
 
     const int playSamples = (int) (clipSeconds * juce::jmax (1, o.passes) * sr);
     bool keyDown = false;
@@ -38,10 +44,14 @@ juce::AudioBuffer<float> render (const Clip& clip, const SynthParams& sp, const 
     {
         const int n = juce::jmin (block, total - pos);
         midi.clear();
-        if (st.chordMode)
+        if (! keys.empty())
         {
-            if (! keyDown && pos == 0) { midi.addEvent (juce::MidiMessage::noteOn (1, clip.rootMidi(), 0.9f), 0); keyDown = true; }
-            if (keyDown && pos + n >= playSamples) { midi.addEvent (juce::MidiMessage::noteOff (1, clip.rootMidi()), juce::jmax (0, playSamples - pos - 1)); keyDown = false; }
+            if (! keyDown && pos == 0) { for (auto k : keys) midi.addEvent (juce::MidiMessage::noteOn (1, k, 0.9f), 0); keyDown = true; }
+            if (keyDown && pos + n >= playSamples)
+            {
+                for (auto k : keys) midi.addEvent (juce::MidiMessage::noteOff (1, k), juce::jmax (0, playSamples - pos - 1));
+                keyDown = false;
+            }
         }
         if (pos >= playSamples) st.transportPlaying = false;
         player.process (midi, n, clip.bpm, st);

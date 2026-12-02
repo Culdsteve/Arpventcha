@@ -64,6 +64,38 @@ void ArrowButton::paintButton (juce::Graphics& g, bool over, bool down)
     g.fillPath (head);
 }
 
+void UndoRedoButton::paintButton (juce::Graphics& g, bool over, bool down)
+{
+    const auto& t = themeOf (*this);
+    auto r = getLocalBounds().toFloat().reduced (1.0f);
+    const bool on = isEnabled();
+    g.setColour (down ? t.accent : (over && on ? t.panel2.brighter (0.2f) : t.panel2));
+    g.fillRoundedRectangle (r, 5.0f);
+    g.setColour (t.outline);
+    g.drawRoundedRectangle (r, 5.0f, 1.0f);
+
+    // Undo: an arc sweeping over the top from right to left, ending in an arrowhead
+    // that points down-left. Redo is the same picture mirrored.
+    const float s = juce::jmin (r.getWidth(), r.getHeight());
+    const float cx = r.getCentreX(), cy = r.getCentreY() + s * 0.1f, rad = s * 0.27f;
+    juce::Path arc;
+    arc.addCentredArc (cx, cy, rad, rad, 0.0f, juce::MathConstants<float>::pi * 0.62f, -juce::MathConstants<float>::halfPi, true);
+    juce::Path stroke;
+    juce::PathStrokeType (s * 0.1f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded).createStrokedPath (stroke, arc);
+    const float hx = cx - rad, hy = cy, h = s * 0.17f;
+    juce::Path head;
+    head.addTriangle (hx - h, hy - h * 0.15f, hx + h, hy - h * 0.15f, hx, hy + h * 1.05f);
+    if (redo)
+    {
+        auto flip = juce::AffineTransform::scale (-1.0f, 1.0f, cx, cy);
+        stroke.applyTransform (flip);
+        head.applyTransform (flip);
+    }
+    g.setColour ((down ? juce::Colours::white : t.accent2).withAlpha (on ? 1.0f : 0.3f));
+    g.fillPath (stroke);
+    g.fillPath (head);
+}
+
 void DiceButton::paintButton (juce::Graphics& g, bool over, bool down)
 {
     const auto& t = themeOf (*this);

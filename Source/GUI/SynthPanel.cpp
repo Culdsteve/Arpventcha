@@ -34,7 +34,7 @@ ParamGroupPanel::ParamGroupPanel (ArpventchaProcessor& p, std::vector<Group> g) 
             else
             {
                 auto cap = param->getName (32);
-                for (auto prefix : { "Osc1 ", "Osc2 ", "Unison ", "FM ", "Pluck ", "Choir ", "Filter ", "Chorus ", "Delay ", "Reverb ", "LFO > " })
+                for (auto prefix : { "Osc1 ", "Osc2 ", "Unison ", "FM ", "Pluck ", "Choir ", "Filter ", "Chorus ", "Delay ", "Reverb ", "LFO > ", "Echo ", "Comp ", "Limiter " })
                     if (cap.startsWith (prefix) && cap.length() > juce::String (prefix).length() + 1) cap = cap.fromFirstOccurrenceOf (prefix, false, false);
                 it.knob = std::make_unique<LabeledKnob> (proc.apvts, id, cap);
                 addAndMakeVisible (*it.knob);

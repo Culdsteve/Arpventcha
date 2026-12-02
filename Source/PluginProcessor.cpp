@@ -68,6 +68,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout ArpventchaProcessor::createL
     for (auto& c : Theory::chordTypes()) chordNames.add (c.name);
     layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { IDs::chordType, 1 }, "Chord Type", chordNames, 1));
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { IDs::hostSync, 1 }, "Follow Host", true));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { IDs::strumType, 1 }, "Strum Type", ArpPlayer::strumTypeNames(), 0));
+    {
+        juce::NormalisableRange<float> r (0.0f, 2000.0f);
+        r.setSkewForCentre (150.0f);
+        layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { IDs::strum, 1 }, "Strum", r, 40.0f,
+            juce::AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int)
+            {
+                return v >= 1000.0f ? juce::String (v / 1000.0f, 2) + " s" : juce::String ((int) std::round (v)) + " ms";
+            })));
+    }
+    layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { IDs::strumVary, 1 }, "Strum Vary", juce::NormalisableRange<float> (0.0f, 1.0f), 0.15f, pct));
+    layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { IDs::octave, 1 }, "Octave", -3, 3, 0,
+        juce::AudioParameterIntAttributes().withStringFromValueFunction ([] (int v, int) { return (v > 0 ? "+" : "") + juce::String (v) + " oct"; })));
+    layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { IDs::restart, 1 }, "Restart On Release", true));
     addDescParams (layout, SynthParams::descriptors());
     addDescParams (layout, FxParams::descriptors());
     return layout;
@@ -94,6 +108,7 @@ ArpventchaProcessor::ArpventchaProcessor()
     genStyle = 2;
     for (auto& p : SynthPresets::factory())
         if (p.name == currentPresetName) { applySynthPreset (p); break; }
+    applyMixerPreset (Mixer::defaultPreset());
     commitClip (Generator::generate (clip, genParams()), true);
     startTimerHz (30);
 }
@@ -117,7 +132,9 @@ void ArpventchaProcessor::prepareToPlay (double sr, int block)
     synth.prepare (sr, block);
     fxChain.prepare (sr, block);
     player.prepare (sr);
-    hostedMidi.ensureSize (8192);
+    previewCollector.reset (sr);
+    previewMidi.ensureSize (1024);
+    hostedMidi.ensureSize (16384);
     keyboardState.reset();
     const juce::ScopedLock sl (hostedLock);
     if (hosted != nullptr)
@@ -176,14 +193,14 @@ void ArpventchaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
         fxChain.reset();
     }
 
-    ArpPlayer::Settings st;
-    st.transportPlaying = transport;
-    st.loop = apvts.getRawParameterValue (IDs::loop)->load() > 0.5f;
-    st.chordMode = apvts.getRawParameterValue (IDs::chord)->load() > 0.5f;
-    st.chordType = (int) apvts.getRawParameterValue (IDs::chordType)->load();
-    st.speed = apvts.getRawParameterValue (IDs::speed)->load();
+    auto st = playerSettings (transport);
     st.recording = recording.load();
     player.process (midi, n, bpm, st);
+
+    // piano-roll key previews go straight to the instrument, never through the arp
+    previewMidi.clear();
+    previewCollector.removeNextBlockOfMessages (previewMidi, n);
+    if (! previewMidi.isEmpty()) midi.addEvents (previewMidi, 0, n, 0);
 
     if (player.consumeSinglePassFinished() && ! st.chordMode)
         playing.store (false);
@@ -219,6 +236,31 @@ void ArpventchaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     fxChain.process (buffer, fxParamsSnapshot(), bpm, apvts.getRawParameterValue (IDs::fx)->load() > 0.5f);
     outLevel.store (juce::jmax (outLevel.load() * 0.9f, buffer.getMagnitude (0, n)));
     // `midi` now holds the generated/merged output stream -> MIDI out
+}
+
+ArpPlayer::Settings ArpventchaProcessor::playerSettings (bool transport) const
+{
+    auto get = [this] (const juce::String& id) { return apvts.getRawParameterValue (id)->load(); };
+    ArpPlayer::Settings st;
+    st.transportPlaying = transport;
+    st.loop = get (IDs::loop) > 0.5f;
+    st.chordMode = get (IDs::chord) > 0.5f;
+    st.chordType = (int) get (IDs::chordType);
+    st.speed = get (IDs::speed);
+    st.restartOnRelease = get (IDs::restart) > 0.5f;
+    st.octave = (int) std::round (get (IDs::octave));
+    st.strumType = (int) get (IDs::strumType);
+    st.strumMs = get (IDs::strum);
+    st.strumVary = get (IDs::strumVary);
+    return st;
+}
+
+void ArpventchaProcessor::previewNote (int pitch, bool on)
+{
+    if (pitch < 0 || pitch > 127) return;
+    auto m = on ? juce::MidiMessage::noteOn (1, pitch, 0.8f) : juce::MidiMessage::noteOff (1, pitch);
+    m.setTimeStamp (juce::Time::getMillisecondCounterHiRes() * 0.001);
+    previewCollector.addMessageToQueue (m);
 }
 
 // ============================================================================ clip & history
@@ -368,7 +410,16 @@ void ArpventchaProcessor::timerCallback()
     }
 
     if (recording.load())
-        player.recordFifo.drain ([this] (const RecEvent& e) { recEvents.push_back (e); });
+    {
+        bool any = false;
+        player.recordFifo.drain ([this, &any] (const RecEvent& e) { recEvents.push_back (e); any = true; });
+        if (any || ! recPreview.empty())
+        {
+            recPreview.clear();
+            for (auto& t : takeNotes (player.getRecordBeat())) recPreview.push_back (t.note);
+            ++recPreviewVersion;
+        }
+    }
 
     if (wasRecordingUi && ! recording.load()) finishRecording();
     wasRecordingUi = recording.load();
@@ -377,9 +428,19 @@ void ArpventchaProcessor::timerCallback()
 // ============================================================================ transport / recording
 void ArpventchaProcessor::setPlaying (bool p)
 {
-    if (p) player.resetPosition();
     playing.store (p);
     if (! p && recording.load()) setRecording (false);
+}
+
+void ArpventchaProcessor::stopPressed()
+{
+    if (playing.load() || recording.load()) setPlaying (false);   // first press: pause where we are
+    else seek (0.0);                                              // second press: back to the start
+}
+
+void ArpventchaProcessor::seek (double beat)
+{
+    player.seek (juce::jlimit (0.0, juce::jmax (0.0, clip.lengthBeats), beat));
 }
 
 void ArpventchaProcessor::setRecording (bool r)
@@ -387,7 +448,12 @@ void ArpventchaProcessor::setRecording (bool r)
     if (r)
     {
         recEvents.clear();
+        recPreview.clear();
+        ++recPreviewVersion;
         player.recordFifo.drain ([] (const RecEvent&) {});
+        recStartPos = player.getPlayheadBeat();
+        if (recStartPos >= clip.lengthBeats - 1.0e-6) recStartPos = 0;
+        if (recLoop) setParamValue (apvts, IDs::loop, 1.0f);   // loop recording needs a looping clip
         recording.store (true);
         wasRecordingUi = true;
         const bool chordMode = apvts.getRawParameterValue (IDs::chord)->load() > 0.5f;
@@ -400,52 +466,123 @@ void ArpventchaProcessor::setRecording (bool r)
     sendChangeMessage();
 }
 
+std::vector<ArpventchaProcessor::TakeNote> ArpventchaProcessor::takeNotes (double nowBeat) const
+{
+    const double speed = juce::jmax (0.0625, (double) apvts.getRawParameterValue (IDs::speed)->load());
+    const double len = juce::jmax (0.25, clip.lengthBeats);
+    // Where a note lands in the clip timeline, and how real beats map onto clip beats.
+    const bool clipTime = recLoop || recOverdub;
+    const double factor = clipTime ? speed : 1.0;
+    auto place = [&] (const RecEvent& e)
+    {
+        if (recLoop)
+        {
+            if (e.clipPos >= 0) return e.clipPos;
+            return std::fmod (recStartPos + e.beat * speed, len);
+        }
+        return recOverdub ? recStartPos + e.beat * speed : e.beat;
+    };
+
+    std::vector<TakeNote> out;
+    std::array<int, 128> open; open.fill (-1);
+    for (auto& e : recEvents)
+    {
+        if (e.pitch < 0 || e.pitch > 127) continue;
+        auto& o = open[(size_t) e.pitch];
+        if (o >= 0)
+        {
+            auto& t = out[(size_t) o];
+            t.note.length = juce::jmax (1.0 / 32.0, (e.beat - t.onBeat) * factor);
+            o = -1;
+        }
+        if (e.velocity > 0)
+        {
+            Note n;
+            n.pitch = e.pitch;
+            n.start = place (e);
+            n.velocity = e.velocity;
+            n.length = 1.0 / 32.0;
+            o = (int) out.size();
+            out.push_back ({ n, e.beat });
+        }
+    }
+    for (int p = 0; p < 128; ++p)
+        if (open[(size_t) p] >= 0)
+        {
+            auto& t = out[(size_t) open[(size_t) p]];
+            t.note.length = juce::jmax (1.0 / 32.0, (nowBeat - t.onBeat) * factor);
+        }
+    return out;
+}
+
 void ArpventchaProcessor::finishRecording()
 {
     player.recordFifo.drain ([this] (const RecEvent& e) { recEvents.push_back (e); });
     wasRecordingUi = false;
-    if (recEvents.empty()) return;
-
-    Clip c = clip;
-    c.notes.clear();
-    std::array<double, 128> onAt; onAt.fill (-1.0);
-    std::array<float, 128> onVel {};
     double last = 0;
-    for (auto& e : recEvents)
-    {
-        last = juce::jmax (last, e.beat);
-        if (e.pitch < 0 || e.pitch > 127) continue;
-        if (e.velocity > 0)
-        {
-            if (onAt[(size_t) e.pitch] >= 0)
-                c.notes.push_back ({ e.pitch, onAt[(size_t) e.pitch], juce::jmax (1.0 / 32.0, e.beat - onAt[(size_t) e.pitch]), onVel[(size_t) e.pitch], false });
-            onAt[(size_t) e.pitch] = e.beat;
-            onVel[(size_t) e.pitch] = e.velocity;
-        }
-        else if (onAt[(size_t) e.pitch] >= 0)
-        {
-            c.notes.push_back ({ e.pitch, onAt[(size_t) e.pitch], juce::jmax (1.0 / 32.0, e.beat - onAt[(size_t) e.pitch]), onVel[(size_t) e.pitch], false });
-            onAt[(size_t) e.pitch] = -1.0;
-        }
-    }
-    for (int p = 0; p < 128; ++p)
-        if (onAt[(size_t) p] >= 0)
-            c.notes.push_back ({ p, onAt[(size_t) p], juce::jmax (c.grid, last - onAt[(size_t) p]), onVel[(size_t) p], false });
+    for (auto& e : recEvents) last = juce::jmax (last, e.beat);
+    auto take = takeNotes (last);
     recEvents.clear();
-    if (c.notes.empty()) return;
+    recPreview.clear();
+    ++recPreviewVersion;
+    if (take.empty()) { sendChangeMessage(); return; }
 
-    double first = 1e9;
-    for (auto& n : c.notes) first = juce::jmin (first, n.start);
-    // Trim leading silence to the bar so takes start musically.
-    const double bpb = c.beatsPerBar();
-    const double shift = std::floor (first / bpb) * bpb;
-    double maxEnd = 0;
-    for (auto& n : c.notes) { n.start -= shift; maxEnd = juce::jmax (maxEnd, n.end()); }
-    c.lengthBeats = juce::jmax (bpb, std::ceil (maxEnd / bpb - 0.02) * bpb);
-    if (snapRecording) Transforms::quantize (c, c.grid);
-    c.name = NameGenerator::generate (c, rng) + " (Take)";
+    const double speed = juce::jmax (0.0625, (double) apvts.getRawParameterValue (IDs::speed)->load());
+    Clip c = clip;
+    Clip t = clip;   // the take, in its own clip so it can be quantized on its own
+    t.notes.clear();
+
+    if (recLoop && ! recOverdub)
+    {
+        // Replace: keep the most recent loop's worth of notes.
+        const double window = c.lengthBeats / speed;
+        for (auto& n : take) if (n.onBeat >= last - window - 1.0e-6) t.notes.push_back (n.note);
+    }
+    else
+        for (auto& n : take) t.notes.push_back (n.note);
+
+    if (! recLoop && ! recOverdub)
+    {
+        // Linear take becomes a new clip, trimmed to the bar so it starts musically.
+        double first = 1e9;
+        for (auto& n : t.notes) first = juce::jmin (first, n.start);
+        const double bpb = t.beatsPerBar();
+        const double shift = std::floor (first / bpb) * bpb;
+        double maxEnd = 0;
+        for (auto& n : t.notes) { n.start -= shift; maxEnd = juce::jmax (maxEnd, n.end()); }
+        t.lengthBeats = juce::jmax (bpb, std::ceil (maxEnd / bpb - 0.02) * bpb);
+        if (snapRecording) Transforms::quantize (t, t.grid);
+        t.name = NameGenerator::generate (t, rng) + " (Take)";
+        commitClip (t);
+        library.push_back (clip);
+        sendChangeMessage();
+        return;
+    }
+
+    if (! recLoop)
+    {
+        // Linear overdub: the clip grows if the take runs past its end.
+        double maxEnd = 0;
+        for (auto& n : t.notes) maxEnd = juce::jmax (maxEnd, n.end());
+        const double bpb = c.beatsPerBar();
+        c.lengthBeats = juce::jmax (c.lengthBeats, std::ceil (maxEnd / bpb - 0.02) * bpb);
+    }
+    t.lengthBeats = c.lengthBeats;
+    if (snapRecording) Transforms::quantize (t, c.grid);
+    t.clampToLength();
+
+    if (! recOverdub) c.notes.clear();
+    for (auto& n : c.notes) n.selected = false;
+    for (auto n : t.notes)
+    {
+        bool dup = false;
+        for (auto& e : c.notes)
+            if (e.pitch == n.pitch && std::abs (e.start - n.start) < 0.05) { dup = true; break; }
+        if (dup) continue;
+        n.selected = false;
+        c.notes.push_back (n);
+    }
     commitClip (c);
-    library.push_back (clip);
     sendChangeMessage();
 }
 
@@ -557,6 +694,9 @@ juce::ValueTree ArpventchaProcessor::extraState() const
     v.setProperty ("presetName", currentPresetName, nullptr);
     v.setProperty ("presetCategory", currentPresetCategory, nullptr);
     v.setProperty ("snapRec", snapRecording, nullptr);
+    v.setProperty ("recLoop", recLoop, nullptr);
+    v.setProperty ("recOverdub", recOverdub, nullptr);
+    v.setProperty ("mixerPreset", currentMixerPreset, nullptr);
     juce::StringArray lk;
     for (auto& kv : locks) if (kv.second) lk.add (kv.first);
     v.setProperty ("locks", lk.joinIntoString (","), nullptr);
@@ -602,6 +742,9 @@ void ArpventchaProcessor::restoreExtraState (const juce::ValueTree& v)
     currentPresetName = v.getProperty ("presetName", currentPresetName).toString();
     currentPresetCategory = v.getProperty ("presetCategory", currentPresetCategory).toString();
     snapRecording = v.getProperty ("snapRec", true);
+    recLoop = v.getProperty ("recLoop", false);
+    recOverdub = v.getProperty ("recOverdub", false);
+    currentMixerPreset = v.getProperty ("mixerPreset", Mixer::defaultPreset());
     locks.clear();
     for (auto& k : juce::StringArray::fromTokens (v.getProperty ("locks", "").toString(), ",", ""))
         if (k.isNotEmpty()) locks[k] = true;
@@ -680,6 +823,41 @@ bool ArpventchaProcessor::loadPreset (const juce::File& f)
 // ============================================================================ export
 bool ArpventchaProcessor::exportMidi (const juce::File& f) { return ClipIO::writeMidi (clip, f); }
 
+// ============================================================================ editing / import / mixer
+void ArpventchaProcessor::clearAll()
+{
+    auto c = clip;
+    c.notes.clear();
+    commitClip (c);
+}
+
+bool ArpventchaProcessor::importMidi (const juce::File& f, juce::String& error)
+{
+    juce::FileInputStream in (f);
+    juce::MidiFile mf;
+    if (! in.openedOk() || ! mf.readFrom (in, true)) { error = "Could not read " + f.getFileName(); return false; }
+    auto imported = Clip::fromMidiFile (mf, f.getFileNameWithoutExtension());
+    if (imported.notes.empty()) { error = f.getFileName() + " has no notes"; return false; }
+
+    Clip c = clip;   // keep key, scale, progression, grid
+    c.name = imported.name;
+    c.notes = imported.notes;
+    c.sig = imported.sig;
+    c.bpm = juce::jlimit (30.0, 240.0, imported.bpm);
+    c.lengthBeats = juce::jlimit (c.beatsPerBar(), c.beatsPerBar() * 64.0, imported.lengthBeats);
+    commitClip (c);
+    return true;
+}
+
+void ArpventchaProcessor::applyMixerPreset (int index)
+{
+    const auto& ps = Mixer::presets();
+    if (index < 0 || index >= (int) ps.size()) return;
+    for (auto& kv : FxChain::mixerPresetValues (ps[(size_t) index])) setParamValue (apvts, kv.first, kv.second);
+    currentMixerPreset = index;
+    sendChangeMessage();
+}
+
 bool ArpventchaProcessor::renderHosted (juce::AudioBuffer<float>& out, int passes, double tail)
 {
     const juce::ScopedLock sl (hostedLock); // audio thread outputs silence meanwhile
@@ -694,10 +872,9 @@ bool ArpventchaProcessor::renderHosted (juce::AudioBuffer<float>& out, int passe
     ArpPlayer p;
     p.prepare (sr);
     p.setClip (std::make_shared<Clip> (clip));
-    ArpPlayer::Settings st;
-    st.transportPlaying = true;
+    auto st = playerSettings (true);
     st.loop = passes > 1;
-    st.speed = speed;
+    st.chordMode = false;
     FxChain fx;
     fx.prepare (sr, block);
     const auto fxp = fxParamsSnapshot();
@@ -742,9 +919,15 @@ bool ArpventchaProcessor::exportAudio (const juce::File& f, int passes, double t
         o.tailSeconds = tail;
         o.speed = apvts.getRawParameterValue (IDs::speed)->load();
         o.fxEnabled = apvts.getRawParameterValue (IDs::fx)->load() > 0.5f;
+        const auto st = playerSettings (true);
+        o.octave = st.octave;
+        o.strumType = st.strumType;
+        o.strumMs = st.strumMs;
+        o.strumVary = st.strumVary;
         audio = OfflineRenderer::render (clip, synthParamsSnapshot(), fxParamsSnapshot(), o);
     }
-    OfflineRenderer::normalise (audio, -1.0f);
+    // With the mixer on, its limiter already sets the final level; otherwise normalise.
+    if (apvts.getRawParameterValue ("fx_mxOn")->load() < 0.5f) OfflineRenderer::normalise (audio, -1.0f);
     return OfflineRenderer::writeAudioFile (audio, sr, f);
 }
 

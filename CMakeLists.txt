@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Arpventcha VERSION 1.0.0 LANGUAGES C CXX)
+project(Arpventcha VERSION 1.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -47,6 +47,7 @@ set(ARPV_ENGINE_SOURCES
     Source/Engine/Transforms.cpp
     Source/Engine/HybridSynth.cpp
     Source/Engine/SynthPresets.cpp
+    Source/Engine/Mixer.cpp
     Source/Engine/FxChain.cpp
     Source/Engine/ArpPlayer.cpp
     Source/Engine/Mp3Writer.cpp

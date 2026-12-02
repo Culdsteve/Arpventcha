@@ -28,7 +28,20 @@ const Theme& PianoRoll::theme() const
 
 juce::Rectangle<int> PianoRoll::gridArea() const
 {
-    return getLocalBounds().withTrimmedLeft (keyW).withTrimmedTop (headerH).withTrimmedRight (12).withTrimmedBottom (12);
+    return getLocalBounds().withTrimmedLeft (keyW).withTrimmedTop (headerH).withTrimmedRight (12)
+                           .withTrimmedBottom (barH + 2 * (laneH + laneGap));
+}
+
+juce::Rectangle<int> PianoRoll::velLane() const
+{
+    auto ga = gridArea();
+    return { ga.getX(), ga.getBottom() + laneGap, ga.getWidth(), laneH };
+}
+
+juce::Rectangle<int> PianoRoll::gateLane() const
+{
+    auto v = velLane();
+    return v.translated (0, laneH + laneGap);
 }
 
 void PianoRoll::refreshFromProcessor()
@@ -85,8 +98,8 @@ void PianoRoll::scrollBarMoved (juce::ScrollBar* b, double start)
 void PianoRoll::resized()
 {
     auto r = getLocalBounds();
-    hbar.setBounds (r.removeFromBottom (12).withTrimmedLeft (keyW).withTrimmedRight (12));
-    vbar.setBounds (r.removeFromRight (12).withTrimmedTop (headerH));
+    hbar.setBounds (r.removeFromBottom (barH).withTrimmedLeft (keyW).withTrimmedRight (12));
+    vbar.setBounds (r.removeFromRight (12).withTrimmedTop (headerH).withTrimmedBottom (2 * (laneH + laneGap)));
     updateScrollbars();
 }
 
@@ -105,8 +118,12 @@ void PianoRoll::tick()
 {
     const double ph = proc.getPlayheadBeat();
     auto act = proc.getActiveOutNotes();
-    if (std::abs (ph - lastPlayhead) > 1.0e-4 || act != activeKeys)
+    const bool rec = proc.recording.load();
+    if (std::abs (ph - lastPlayhead) > 1.0e-4 || act != activeKeys
+        || proc.getRecordPreviewVersion() != lastRecVersion || rec != wasRecording)
     {
+        lastRecVersion = proc.getRecordPreviewVersion();
+        wasRecording = rec;
         lastPlayhead = ph;
         activeKeys = act;
         repaint();
@@ -185,6 +202,25 @@ void PianoRoll::paint (juce::Graphics& g)
                 g.setFont (juce::Font (juce::FontOptions (juce::jmin (11.0f, rowH - 2))));
                 g.drawText (Theory::noteName (n.pitch), r.reduced (3, 0), juce::Justification::centredLeft, false);
             }
+        }
+
+        // ---------------- notes being recorded right now (ghosts that grow while held)
+        if (proc.recording.load())
+        {
+            for (auto& n : proc.getRecordPreview())
+            {
+                juce::Rectangle<float> r (beatToX (n.start), pitchToY (n.pitch), (float) juce::jmax (3.0, n.length * ppb), rowH);
+                if (! r.intersects (ga.toFloat())) continue;
+                g.setColour (t.danger.withAlpha (0.25f + 0.35f * n.velocity));
+                g.fillRoundedRectangle (r.reduced (0.5f, 0.5f), 2.5f);
+                g.setColour (t.danger.brighter (0.4f));
+                g.drawRoundedRectangle (r.reduced (0.5f, 0.5f), 2.5f, 1.2f);
+            }
+            g.setColour (t.danger);
+            g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
+            g.drawText (juce::String ("REC") + (proc.recLoop ? "  LOOP" : "") + (proc.recOverdub ? "  OVERDUB" : "")
+                            + "  " + juce::String ((int) proc.getRecordPreview().size()) + " notes",
+                        ga.reduced (8, 4), juce::Justification::topRight);
         }
 
         // ---------------- playhead
@@ -276,6 +312,9 @@ void PianoRoll::paint (juce::Graphics& g)
             }
         }
     }
+    paintLane (g, false);
+    paintLane (g, true);
+
     g.setColour (t.panel);
     g.fillRect (0, 0, keyW, headerH);
     g.setColour (t.textDim);
@@ -330,13 +369,138 @@ void PianoRoll::previewOn (int pitch)
     previewOff();
     if (pitch < 0 || pitch > 127) return;
     previewNote = pitch;
-    proc.keyboardState.noteOn (1, pitch, 0.8f);
+    proc.previewNote (pitch, true);    // straight to the instrument, not through the arp
 }
 
 void PianoRoll::previewOff()
 {
-    if (previewNote >= 0) proc.keyboardState.noteOff (1, previewNote, 0.0f);
+    if (previewNote >= 0) proc.previewNote (previewNote, false);
     previewNote = -1;
+}
+
+// ============================================================================ velocity / gate lanes
+bool PianoRoll::laneAffects (const Note& n) const
+{
+    return ! work.anySelected() || n.selected;
+}
+
+float PianoRoll::laneValueFromY (bool gate, int y) const
+{
+    auto a = gate ? gateLane() : velLane();
+    const float f = juce::jlimit (0.0f, 1.0f, (float) (a.getBottom() - 2 - y) / (float) (a.getHeight() - 6));
+    return gate ? juce::jlimit (0.05f, 2.0f, f * 2.0f) : juce::jlimit (1.0f / 127.0f, 1.0f, f);
+}
+
+float PianoRoll::laneYFromValue (bool gate, float v) const
+{
+    auto a = gate ? gateLane() : velLane();
+    const float f = gate ? v / 2.0f : v;
+    return (float) (a.getBottom() - 2) - f * (float) (a.getHeight() - 6);
+}
+
+std::vector<int> PianoRoll::stemsNear (int x) const
+{
+    // nearest stem within 6 px, plus every other note starting at the same time (a chord)
+    int best = -1;
+    float bestD = 6.5f;
+    for (int i = 0; i < (int) work.notes.size(); ++i)
+    {
+        const auto& n = work.notes[(size_t) i];
+        if (! laneAffects (n)) continue;
+        const float d = std::abs (beatToX (n.start) + 2.0f - (float) x);
+        if (d < bestD) { bestD = d; best = i; }
+    }
+    std::vector<int> out;
+    if (best < 0) return out;
+    const double st = work.notes[(size_t) best].start;
+    for (int i = 0; i < (int) work.notes.size(); ++i)
+        if (std::abs (work.notes[(size_t) i].start - st) < 1.0e-6 && laneAffects (work.notes[(size_t) i])) out.push_back (i);
+    return out;
+}
+
+void PianoRoll::laneSet (bool gate, const std::vector<int>& idx, float value)
+{
+    for (auto i : idx)
+    {
+        if (i < 0 || i >= (int) work.notes.size()) continue;
+        if (gate) work.notes[(size_t) i].gate = value;
+        else work.notes[(size_t) i].velocity = value;
+    }
+}
+
+void PianoRoll::lanePaintSegment (bool gate, juce::Point<int> a, juce::Point<int> b)
+{
+    if (a.x > b.x) std::swap (a, b);
+    const float x0 = (float) a.x - 2.0f, x1 = (float) b.x + 2.0f;
+    for (auto& n : work.notes)
+    {
+        if (! laneAffects (n)) continue;
+        const float x = beatToX (n.start) + 2.0f;
+        if (x < x0 || x > x1) continue;
+        const float t = b.x == a.x ? 1.0f : juce::jlimit (0.0f, 1.0f, (x - (float) a.x) / (float) (b.x - a.x));
+        const int y = (int) std::round (a.y + t * (b.y - a.y));
+        const float v = laneValueFromY (gate, y);
+        if (gate) n.gate = v; else n.velocity = v;
+    }
+}
+
+void PianoRoll::paintLane (juce::Graphics& g, bool gate)
+{
+    const auto& t = theme();
+    auto a = gate ? gateLane() : velLane();
+    g.setColour (t.panel2.darker (0.25f));
+    g.fillRect (a);
+    g.setColour (t.panel);
+    g.fillRect (juce::Rectangle<int> (0, a.getY(), keyW, a.getHeight()));
+    g.setColour (t.textDim);
+    g.setFont (juce::Font (juce::FontOptions (10.5f, juce::Font::bold)));
+    g.drawText (gate ? "GATE" : "VEL", juce::Rectangle<int> (0, a.getY() + 4, keyW, 14), juce::Justification::centred);
+    g.setFont (juce::Font (juce::FontOptions (9.5f)));
+    g.drawText (gate ? "5-200%" : "1-127", juce::Rectangle<int> (0, a.getY() + 18, keyW, 12), juce::Justification::centred);
+
+    juce::Graphics::ScopedSaveState ss (g);
+    g.reduceClipRegion (a);
+    // guide lines
+    g.setColour (t.gridBeat);
+    if (gate)
+    {
+        g.drawHorizontalLine ((int) laneYFromValue (true, 1.0f), (float) a.getX(), (float) a.getRight());
+        g.setColour (t.textDim.withAlpha (0.6f));
+        g.setFont (juce::Font (juce::FontOptions (9.0f)));
+        g.drawText ("100%", a.withHeight (12).withY ((int) laneYFromValue (true, 1.0f) - 12).reduced (4, 0), juce::Justification::centredRight);
+    }
+    else
+        for (float v : { 0.25f, 0.5f, 0.75f })
+            g.drawHorizontalLine ((int) laneYFromValue (false, v), (float) a.getX(), (float) a.getRight());
+
+    // bar lines
+    const double bpb = work.beatsPerBar();
+    for (double b = std::floor (scrollBeat / bpb) * bpb; b <= xToBeat (a.getRight()); b += bpb)
+    {
+        g.setColour (t.gridBar.withAlpha (0.6f));
+        g.drawVerticalLine ((int) beatToX (b), (float) a.getY(), (float) a.getBottom());
+    }
+
+    const bool anySel = work.anySelected();
+    for (auto& n : work.notes)
+    {
+        const float x = beatToX (n.start) + 2.0f;
+        if (x < a.getX() - 4 || x > a.getRight() + 4) continue;
+        const float v = gate ? n.gate : n.velocity;
+        const float y = laneYFromValue (gate, v);
+        const bool dim = anySel && ! n.selected;
+        auto col = (n.selected ? t.noteSel : t.note).withAlpha (dim ? 0.35f : 1.0f);
+        if (gate)
+        {
+            // gate also drawn as a bar showing how much of the note length sounds
+            const float w = (float) juce::jmax (2.0, n.length * ppb * juce::jmin (1.0f, n.gate) - 1.0);
+            g.setColour (col.withAlpha (dim ? 0.12f : 0.25f));
+            g.fillRect (juce::Rectangle<float> (x - 2.0f, y, w, (float) a.getBottom() - y));
+        }
+        g.setColour (col);
+        g.fillRect (juce::Rectangle<float> (x - 1.0f, y, 2.0f, (float) a.getBottom() - y));
+        g.fillEllipse (x - 3.5f, y - 3.5f, 7.0f, 7.0f);
+    }
 }
 
 void PianoRoll::eraseAt (juce::Point<int> pt)
@@ -374,6 +538,32 @@ void PianoRoll::mouseDown (const juce::MouseEvent& e)
     downPos = e.getPosition();
     downBeat = xToBeat (downPos.x);
     downPitch = yToPitch (downPos.y);
+
+    // ruler: click / drag moves the playhead
+    if (downPos.y < rulerH && downPos.x > keyW)
+    {
+        drag = Drag::Scrub;
+        proc.seek (juce::jmax (0.0, downBeat));
+        repaint();
+        return;
+    }
+
+    // velocity / gate lanes
+    const bool inVel = velLane().contains (downPos), inGate = gateLane().contains (downPos);
+    if (inVel || inGate)
+    {
+        beginGesture();
+        drag = inGate ? Drag::LaneGate : Drag::LaneVel;
+        laneLast = downPos;
+        laneSingle = stemsNear (downPos.x);
+        lanePainting = laneSingle.empty();
+        if (lanePainting) lanePaintSegment (inGate, downPos, downPos);
+        else laneSet (inGate, laneSingle, laneValueFromY (inGate, downPos.y));
+        pushWork();
+        repaint();
+        return;
+    }
+    if (downPos.y > gridArea().getBottom()) return;
 
     // chord lane
     if (downPos.y >= rulerH && downPos.y < headerH && downPos.x > keyW)
@@ -476,6 +666,26 @@ void PianoRoll::mouseDrag (const juce::MouseEvent& e)
     switch (drag)
     {
         case Drag::KeyPreview: previewOn (yToPitch (pos.y)); break;
+        case Drag::Scrub: proc.seek (juce::jmax (0.0, xToBeat (pos.x))); repaint(); break;
+        case Drag::LaneVel:
+        case Drag::LaneGate:
+        {
+            const bool gate = drag == Drag::LaneGate;
+            // a click on one stem keeps editing it until the mouse travels sideways: then paint
+            if (! lanePainting && std::abs (pos.x - downPos.x) > 6) { lanePainting = true; laneLast = downPos; }
+            if (lanePainting) lanePaintSegment (gate, laneLast, pos);
+            else laneSet (gate, laneSingle, laneValueFromY (gate, pos.y));
+            laneLast = pos;
+            if (onHover)
+            {
+                const float v = laneValueFromY (gate, pos.y);
+                onHover (gate ? "Gate " + juce::String ((int) std::round (v * 100.0f)) + "%"
+                              : "Velocity " + juce::String ((int) std::round (v * 127.0f)));
+            }
+            pushWork();
+            repaint();
+            break;
+        }
         case Drag::Erase: eraseAt (pos); break;
         case Drag::Paint: paintAt (pos); previewOn (yToPitch (pos.y)); break;
         case Drag::Marquee:
@@ -532,7 +742,11 @@ void PianoRoll::mouseDrag (const juce::MouseEvent& e)
 void PianoRoll::mouseUp (const juce::MouseEvent&)
 {
     previewOff();
-    if (drag != Drag::KeyPreview) endGesture();
+    // a plain click on empty grid space (no marquee drag) moves the playhead there
+    if (drag == Drag::Marquee && marquee.getWidth() < 3 && marquee.getHeight() < 3)
+        proc.seek (juce::jmax (0.0, snapBeat (downBeat)));
+    if (drag != Drag::KeyPreview && drag != Drag::Scrub) endGesture();
+    laneSingle.clear();
     drag = Drag::None;
     marquee = {};
     repaint();
@@ -540,7 +754,7 @@ void PianoRoll::mouseUp (const juce::MouseEvent&)
 
 void PianoRoll::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (tool != Tool::Select || e.y < headerH || e.x < keyW) return;
+    if (tool != Tool::Select || e.y < headerH || e.x < keyW || e.y > gridArea().getBottom()) return;
     bool edge;
     beginGesture();
     const int hit = noteAt (e.getPosition(), edge);
@@ -560,9 +774,28 @@ void PianoRoll::mouseMove (const juce::MouseEvent& e)
 {
     if (e.y < headerH)
     {
-        if (onHover && e.y >= rulerH) onHover ("Click a chord to change it");
+        if (onHover) onHover (e.y >= rulerH ? "Click a chord to change it" : "Click or drag to move the playhead");
         return;
     }
+    if (velLane().contains (e.getPosition()) || gateLane().contains (e.getPosition()))
+    {
+        setMouseCursor (juce::MouseCursor::PointingHandCursor);
+        const bool gate = gateLane().contains (e.getPosition());
+        auto near = stemsNear (e.x);
+        if (onHover)
+        {
+            if (! near.empty())
+            {
+                const auto& n = work.notes[(size_t) near.front()];
+                onHover (Theory::noteName (n.pitch) + (gate ? "  gate " + juce::String ((int) std::round (n.gate * 100.0f)) + "%"
+                                                            : "  vel " + juce::String ((int) std::round (n.velocity * 127.0f)))
+                         + "   (click to set, click-drag across to paint)");
+            }
+            else onHover (gate ? "Gate: click-drag across notes to paint" : "Velocity: click-drag across notes to paint");
+        }
+        return;
+    }
+    if (e.y > gridArea().getBottom()) { updateCursor(); return; }
     bool edge;
     const int hit = noteAt (e.getPosition(), edge);
     if (tool == Tool::Select)

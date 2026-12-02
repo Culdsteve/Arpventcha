@@ -5,14 +5,39 @@ for composing RPG soundtracks. Generate evocatively-named arps and motifs, play 
 chords from your MIDI keyboard, record everything you hear, chain clips into longer themes,
 and export MIDI / MP3 / WAV.
 
-### ⬇️ [Download for Windows (x64)](https://github.com/culdsteve/adventcha/releases/latest/download/Arpventcha-Windows-x64.zip)
+### ⬇️ [Download for Windows (x64)](https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-Windows-x64.zip)
 
 The zip contains `Arpventcha.exe` (standalone) and `Arpventcha.vst3` (copy to
 `C:\Program Files\Common Files\VST3\`). Every push is built by
 [GitHub Actions](.github/workflows/windows.yml) and published to
-[Releases](https://github.com/culdsteve/adventcha/releases).
+[Releases](https://github.com/culdsteve/arpventcha/releases).
 
 ![Arpventcha main window](docs/images/main-elven-dusk.png)
+
+## ✨ New in 1.1
+
+Spec: [`PROMPT-UPDATE-1.1.md`](PROMPT-UPDATE-1.1.md).
+
+- **Strum** dropdown with 13 strum types (Down, Up, Down-Up, Up-Down, Random, Inside Out,
+  Outside In, Harp Glide, Lazy Drag, Swell, Rake, Flam) + **Strum** knob (0 ms – 2 s) and
+  **Vary** knob for human timing / velocity variation.
+- **Keyboard plays the arp**: with *Play Arp As Chord* off, holding a key plays the arp/motif
+  at that key; hold several keys to play it on each of them.
+- **Restart on release** toggle: letting go of the keys sends the motif back to its start.
+- **Octave** knob (−3 … +3).
+- **Velocity & Gate lanes** under the piano roll: click-drag across to paint values, or click a
+  single stem to set just that note.
+- **Click the ruler or empty grid to move the playhead**; Play resumes from there.
+  **Stop** pauses, **Stop twice** jumps back to the beginning.
+- **Recording shows notes live** as ghost notes while you play. New **LOOP REC** and
+  **OVERDUB** modes.
+- **Clear All**, **Import MIDI** (button or drag a `.mid` onto the window), and picture
+  **undo / redo** arrow buttons.
+- **Mixer** tab: rumble cut, bass mono, dynamic harshness tamer, de-esser, smooth highs,
+  compressor, warmth and a look-ahead limiter, plus 10 presets to stop clipping and avoid
+  ear fatigue.
+- **Echo**: tape echo in the FX chain with wow & flutter and darkening, saturated repeats.
+- The project moved to [`culdsteve/arpventcha`](https://github.com/culdsteve/arpventcha).
 
 ## 🎧 Audio demos
 
@@ -20,18 +45,28 @@ Rendered by the real engine (`Tools/RenderDemos.cpp`: same generator, hybrid syn
 MP3 encoder as the plugin). The file names are the names Arpventcha generated for each clip.
 Each demo has its MIDI next to it.
 
-| # | Generated name | Demo | Instrument | Mode / Style | Key & scale | BPM |
-|---|---|---|---|---|---|---|
-| 1 | **Stair of the Starlit Willowmere** | [Elven harp arpeggio](docs/audio/01-Stair-of-the-Starlit-Willowmere.mp3) · [MIDI](docs/audio/01-Stair-of-the-Starlit-Willowmere.mid) | Elven Harp | Arp / Harp Sweep | D Lydian | 84 |
-| 2 | **Oath of the Ashen Ashfall** | [Fantasy pad motif](docs/audio/02-Oath-of-the-Ashen-Ashfall.mp3) · [MIDI](docs/audio/02-Oath-of-the-Ashen-Ashfall.mid) | Moonwell | Motif / Arch | D Dorian | 70 |
-| 3 | **Willowmere Lights** | [Music-box lullaby](docs/audio/03-Willowmere-Lights.mp3) · [MIDI](docs/audio/03-Willowmere-Lights.mid) | Music Box | Arp / Up-Down | G Major Pentatonic | 96 |
-| 4 | **Requiem of the Withered Grimhold** | [Monastery choir lament](docs/audio/04-Requiem-of-the-Withered-Grimhold.mp3) · [MIDI](docs/audio/04-Requiem-of-the-Withered-Grimhold.mid) | Monastery Ahh | Motif / Falling Lament | E Harmonic Minor | 64 |
-| 5 | **Procession of the Hollow Deepkeep** | [Dreamy piano question & answer](docs/audio/05-Procession-of-the-Hollow-Deepkeep.mp3) · [MIDI](docs/audio/05-Procession-of-the-Hollow-Deepkeep.mid) | Dream Keys | Motif / Question & Answer | A Natural Minor | 78 |
-| 6 | **Elderglade Glissade** | [Chord-play: octave crystal arp](docs/audio/06-Elderglade-Glissade.mp3) · [MIDI](docs/audio/06-Elderglade-Glissade.mid) | Crystal Chime | Arp / Broken (chord: Octave) | C Major (Ionian) | 100 |
-| 7 | **Spectral Lantern Road Chime** | [Chord-play: sus4 harp](docs/audio/07-Spectral-Lantern-Road-Chime.mp3) · [MIDI](docs/audio/07-Spectral-Lantern-Road-Chime.mid) | Silver Dulcimer | Arp / Pendulum (chord: Sus4) | F Mixolydian | 92 |
-| 8 | **Orbit of the Nightbound Deepkeep** | [Dragon's lair cascade](docs/audio/08-Orbit-of-the-Nightbound-Deepkeep.mp3) · [MIDI](docs/audio/08-Orbit-of-the-Nightbound-Deepkeep.mid) | Dragon's Breath | Arp / Cascade | E Phrygian Dominant | 88 |
-| 9 | **Lattice of the Blooming Elderglade** | [Starlight bells (half speed)](docs/audio/09-Lattice-of-the-Blooming-Elderglade.mp3) · [MIDI](docs/audio/09-Lattice-of-the-Blooming-Elderglade.mid) | Starlight Bells | Arp / Sparkle | B Elven (Lydian b7) | 110 |
-| 10 | **Omen of the Sunken Throne** | [Wanderer's flute in 6/8](docs/audio/10-Omen-of-the-Sunken-Throne.mp3) · [MIDI](docs/audio/10-Omen-of-the-Sunken-Throne.mid) | Shepherd Flute | Motif / Wanderer | D Celtic (Hexatonic) | 100 |
+| # | Generated name | Demo | Instrument | Mode / Style | Key & scale | BPM | Shows |
+|---|---|---|---|---|---|---|---|
+| 1 | **Stair of the Starlit Willowmere** | [Elven harp arpeggio](docs/audio/01-Stair-of-the-Starlit-Willowmere.mp3) · [MIDI](docs/audio/01-Stair-of-the-Starlit-Willowmere.mid) | Elven Harp | Arp / Harp Sweep | D Lydian | 84 | Ear-Safe Ambient mixer |
+| 2 | **Oath of the Ashen Ashfall** | [Fantasy pad motif](docs/audio/02-Oath-of-the-Ashen-Ashfall.mp3) · [MIDI](docs/audio/02-Oath-of-the-Ashen-Ashfall.mid) | Moonwell | Motif / Arch | D Dorian | 70 | Ear-Safe Ambient mixer |
+| 3 | **Willowmere Lights** | [Music-box lullaby](docs/audio/03-Willowmere-Lights.mp3) · [MIDI](docs/audio/03-Willowmere-Lights.mid) | Music Box | Arp / Up-Down | G Major Pentatonic | 96 | Ear-Safe Ambient mixer |
+| 4 | **Requiem of the Withered Grimhold** | [Monastery choir lament](docs/audio/04-Requiem-of-the-Withered-Grimhold.mp3) · [MIDI](docs/audio/04-Requiem-of-the-Withered-Grimhold.mid) | Monastery Ahh | Motif / Falling Lament | E Harmonic Minor | 64 | Ear-Safe Ambient mixer |
+| 5 | **Procession of the Hollow Deepkeep** | [Dreamy piano question & answer](docs/audio/05-Procession-of-the-Hollow-Deepkeep.mp3) · [MIDI](docs/audio/05-Procession-of-the-Hollow-Deepkeep.mid) | Dream Keys | Motif / Question & Answer | A Natural Minor | 78 | Ear-Safe Ambient mixer |
+| 6 | **Elderglade Glissade** | [Chord-play: octave crystal arp](docs/audio/06-Elderglade-Glissade.mp3) · [MIDI](docs/audio/06-Elderglade-Glissade.mid) | Crystal Chime | Arp / Broken (chord: Octave) | C Major (Ionian) | 100 | Ear-Safe Ambient mixer |
+| 7 | **Spectral Lantern Road Chime** | [Chord-play: sus4 harp](docs/audio/07-Spectral-Lantern-Road-Chime.mp3) · [MIDI](docs/audio/07-Spectral-Lantern-Road-Chime.mid) | Silver Dulcimer | Arp / Pendulum (chord: Sus4) | F Mixolydian | 92 | Ear-Safe Ambient mixer |
+| 8 | **Orbit of the Nightbound Deepkeep** | [Dragon's lair cascade](docs/audio/08-Orbit-of-the-Nightbound-Deepkeep.mp3) · [MIDI](docs/audio/08-Orbit-of-the-Nightbound-Deepkeep.mid) | Dragon's Breath | Arp / Cascade | E Phrygian Dominant | 88 | Ear-Safe Ambient mixer |
+| 9 | **Lattice of the Blooming Elderglade** | [Starlight bells (half speed)](docs/audio/09-Lattice-of-the-Blooming-Elderglade.mp3) · [MIDI](docs/audio/09-Lattice-of-the-Blooming-Elderglade.mid) | Starlight Bells | Arp / Sparkle | B Elven (Lydian b7) | 110 | Ear-Safe Ambient mixer |
+| 10 | **Omen of the Sunken Throne** | [Wanderer's flute in 6/8](docs/audio/10-Omen-of-the-Sunken-Throne.mp3) · [MIDI](docs/audio/10-Omen-of-the-Sunken-Throne.mid) | Shepherd Flute | Motif / Wanderer | D Celtic (Hexatonic) | 100 | Ear-Safe Ambient mixer |
+| 11 | **Spiral of the Veiled Silent Lake** | [Strummed harp chords (Down strum)](docs/audio/11-Spiral-of-the-Veiled-Silent-Lake.mp3) · [MIDI](docs/audio/11-Spiral-of-the-Veiled-Silent-Lake.mid) | Elven Harp | Arp / Pendulum (chord: Power + Oct) | D Dorian | 76 | Chord mode + Strum: Down 90 ms, Vary 30% |
+| 12 | **Lullaby of the Morning Skyharbor** | [Slow harp-glide rolls](docs/audio/12-Lullaby-of-the-Morning-Skyharbor.mp3) · [MIDI](docs/audio/12-Lullaby-of-the-Morning-Skyharbor.mid) | Silver Dulcimer | Motif / Arch (chord: Double Octave) | G Lydian | 66 | Chord mode + Strum: Harp Glide 900 ms |
+| 13 | **Crystal Sunhollow Lights** | [Tape-echo music box](docs/audio/13-Crystal-Sunhollow-Lights.mp3) · [MIDI](docs/audio/13-Crystal-Sunhollow-Lights.mid) | Music Box | Arp / Sparkle | C Major Pentatonic | 84 | Echo: 1/8 dot, feedback 65%, wow 50% |
+| 14 | **Prophecy of the Ruined Cinderpeak** | [Keyed motif on two keys](docs/audio/14-Prophecy-of-the-Ruined-Cinderpeak.mp3) · [MIDI](docs/audio/14-Prophecy-of-the-Ruined-Cinderpeak.mid) | Moonwell | Motif / Wave | A Natural Minor | 72 | Play-as-chord OFF, holding A + E, Octave -1 |
+| 15 | **Wheel of the Moonlit Willowmere** | [Bright bells, Crystal Bell Tamer](docs/audio/15-Wheel-of-the-Moonlit-Willowmere.mp3) · [MIDI](docs/audio/15-Wheel-of-the-Moonlit-Willowmere.mid) | Starlight Bells | Arp / Cascade (chord: Octave) | E Lydian | 96 | Mixer: Crystal Bell Tamer, Strum: Swell |
+| 16 | **Old Library Stair** | [Lo-fi cassette keys (Down-Up)](docs/audio/16-Old-Library-Stair.mp3) · [MIDI](docs/audio/16-Old-Library-Stair.mid) | Dream Keys | Arp / Broken (chord: Power (5th)) | F Dorian | 80 | Mixer: Lo-Fi Cassette Calm, Strum: Down-Up, Echo |
+
+Demos 11–16 show the 1.1 features (strum, tape echo, keyed playback, mixer presets). Every demo
+runs through the new **Mixer** (default preset *Ear-Safe Ambient*) and is mastered with 2 dB of
+headroom so MP3 playback never clips (true peak ≤ −0.8 dBTP, about −12 LUFS).
 
 A player page with all demos is in [`docs/index.html`](docs/index.html) (enable GitHub Pages on
 `/docs` to host it).
@@ -58,15 +93,22 @@ A player page with all demos is in [`docs/index.html`](docs/index.html) (enable 
 - Quantize, Humanize, **Lengths**, **Slide** (random left/right), **Scatter** (random up/down in
   scale), and ← → ↑ ↓ arrow buttons. MIDI is quantized to grid by default.
 - Shows Note, Key, Scale, Sig, BPM and a clickable **chord progression lane**; all editable.
-- Undo / Redo (Ctrl+Z / Ctrl+Y).
+- **Velocity** and **Gate** lanes (paint by dragging, or click one stem).
+- Click the ruler / empty grid to move the playhead.
+- **Clear All**, **Import MIDI** (button or drag-and-drop).
+- Undo / Redo arrow buttons (Ctrl+Z / Ctrl+Y).
 
 **Performance**
 - **Play arp as chord**: hold a key → every sequencer note becomes the chosen chord (43 types:
   dyads, octave, power, sus2/sus4, triads, 6ths, 7ths, 9ths, 11ths, quartal, quintal, clusters,
   mystic, …) transposed to your key, until you release. Hold several keys → your held shape
   (e.g. an octave) is applied to each note. Chords drawn in the sequencer play polyphonically.
+- With chord play **off**, held keys play the arp/motif at the key(s) you hold.
+- **Strum** (13 types, 0 ms – 2 s, Vary), **Octave** (−3 … +3), **Restart on release**.
 - **Loop** / **Single** playback, **Speed** knob, MIDI in (keyboard) and MIDI out.
-- **Record** captures everything you hear: your keyboard + the arp/motif + chord-mode notes.
+- **Record** captures everything you hear (arp/motif, keyed and chord-mode notes), shown live
+  while recording, with **Loop Rec** and **Overdub** modes.
+- **Stop** pauses; press again to return to the beginning.
 - **Sound** (instrument on/off for MIDI-out use), **FX** on/off, **Panic**.
 
 **Sound**
@@ -76,7 +118,11 @@ A player page with all demos is in [`docs/index.html`](docs/index.html) (enable 
   ambience, harps, music box, flutes, strings, drones) + **intelligent random preset generator**.
 - Or load any **VST3 instrument** on the track (scan / browse / open its editor).
 - FX: **EQ** with presets matched to instrument types, **Unison** ensemble, **Chorus**,
-  tempo-synced ping-pong **Delay**, **Reverb** with pre-delay.
+  tempo-synced ping-pong **Delay**, tape **Echo** (wow & flutter), **Reverb** with pre-delay.
+- **Mixer**: rumble cut, bass mono, harshness tamer, de-esser, smooth highs, compressor, warmth,
+  look-ahead limiter; 10 presets (Transparent Safety, Gentle Glue, Ear-Safe Ambient, Soft & Warm,
+  Crystal Bell Tamer, Headphone Comfort, Wide Cinematic, Loud & Safe, Choir Smoother,
+  Lo-Fi Cassette Calm).
 - **Instrument** and **FX template** dropdowns; synth preset save/load; whole-state **Presets**.
 
 **Patterns**
@@ -91,8 +137,9 @@ A player page with all demos is in [`docs/index.html`](docs/index.html) (enable 
 
 | | |
 |---|---|
-| ![FX](docs/images/fx-frost-crystal.png) | ![Synth](docs/images/synth-arcane-midnight.png) |
+| ![FX](docs/images/fx-frost-crystal.png) | ![Mixer](docs/images/mixer-abyssal-tide.png) |
 | ![Patterns](docs/images/patterns-ember-forge.png) | ![Instrument](docs/images/instrument-parchment.png) |
+| ![Synth](docs/images/synth-arcane-midnight.png) | |
 
 ## Building
 
@@ -112,7 +159,8 @@ build/ArpventchaRender_artefacts/Release/ArpventchaRender docs/audio    # re-ren
 | Path | Contents |
 |---|---|
 | `PROMPT.md` | The build prompt/spec this code was written from |
-| `Source/Engine/` | Music theory, clip model, generator, names, transforms, real-time player (chord mode, recording), hybrid synth + presets, FX chain, MP3 writer, offline renderer |
+| `PROMPT-UPDATE-1.1.md` | The 1.1 update prompt (strum, keyed playback, lanes, recording modes, mixer, echo) |
+| `Source/Engine/` | Music theory, clip model, generator, names, transforms, real-time player (keyed / chord mode, strum, recording), mixer, hybrid synth + presets, FX chain, MP3 writer, offline renderer |
 | `Source/GUI/` | Themes/look-and-feel, piano roll, synth/FX/pattern/instrument panels, widgets |
 | `Source/PluginProcessor.*` | Parameters, state, undo history, recording, VST3 hosting, export |
 | `Source/PluginEditor.*` | Scalable main window |

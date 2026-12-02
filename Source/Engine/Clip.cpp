@@ -38,6 +38,7 @@ void Clip::clampToLength()
     {
         n.length = juce::jlimit (1.0 / 64.0, juce::jmax (1.0 / 64.0, lengthBeats - n.start), n.length);
         n.velocity = juce::jlimit (0.05f, 1.0f, n.velocity);
+        n.gate = juce::jlimit (0.05f, 2.0f, n.gate);
     }
     sortNotes();
 }
@@ -79,6 +80,7 @@ juce::ValueTree Clip::toValueTree() const
         nt.setProperty ("s", n.start, nullptr);
         nt.setProperty ("l", n.length, nullptr);
         nt.setProperty ("v", n.velocity, nullptr);
+        if (n.gate != 1.0f) nt.setProperty ("g", n.gate, nullptr);
         v.appendChild (nt, nullptr);
     }
     return v;
@@ -111,6 +113,7 @@ Clip Clip::fromValueTree (const juce::ValueTree& v)
         n.start = nt.getProperty ("s", 0.0);
         n.length = nt.getProperty ("l", 0.25);
         n.velocity = (float) (double) nt.getProperty ("v", 0.8);
+        n.gate = (float) (double) nt.getProperty ("g", 1.0);
         c.notes.push_back (n);
     }
     c.sortNotes();
@@ -136,7 +139,7 @@ juce::MidiFile Clip::toMidiFile (int channel) const
         auto on = juce::MidiMessage::noteOn (channel, n.pitch, juce::jlimit (0.01f, 1.0f, n.velocity));
         on.setTimeStamp (std::round (n.start * ppq));
         auto off = juce::MidiMessage::noteOff (channel, n.pitch);
-        off.setTimeStamp (std::round (n.end() * ppq));
+        off.setTimeStamp (std::round ((n.start + juce::jmax (1.0 / 64.0, n.playedLength())) * ppq));
         seq.addEvent (on);
         seq.addEvent (off);
     }

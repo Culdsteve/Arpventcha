@@ -9,6 +9,7 @@ static std::vector<ParamGroupPanel::Group> fxGroups()
         { "Unison", { "fx_uniOn", "fx_uniVoices", "fx_uniDetune", "fx_uniWidth", "fx_uniMix" }, 2 },
         { "Chorus", { "fx_chOn", "fx_chRate", "fx_chDepth", "fx_chMix" }, 2 },
         { "Delay", { "fx_dlOn", "fx_dlSync", "fx_dlPingPong", "fx_dlTime", "fx_dlMs", "fx_dlFeedback", "fx_dlTone", "fx_dlMix" }, 4 },
+        { "Echo", { "fx_ecOn", "fx_ecSync", "fx_ecTime", "fx_ecMs", "fx_ecFeedback", "fx_ecWow", "fx_ecTone", "fx_ecSpread", "fx_ecMix" }, 4 },
         { "Reverb", { "fx_rvOn", "fx_rvSize", "fx_rvDamp", "fx_rvWidth", "fx_rvPre", "fx_rvMix" }, 3 },
         { "Output", { "fx_master" }, 1 },
     };
@@ -90,5 +91,69 @@ void FxPanel::resized()
     h.removeFromLeft (20);
     tplLabel.setBounds (h.removeFromLeft (96));
     templateBox.setBounds (h.removeFromLeft (260).reduced (2, 3));
+}
+// ============================================================================ Mixer
+static std::vector<ParamGroupPanel::Group> mixerGroups()
+{
+    return {
+        { "Clean-up (ear fatigue)", { "fx_mxOn", "fx_mxLowCut", "fx_mxMono", "fx_mxTame", "fx_mxDeEss", "fx_mxAir" }, 5 },
+        { "Compressor", { "fx_mxThresh", "fx_mxRatio", "fx_mxAttack", "fx_mxRelease", "fx_mxMakeup", "fx_mxCompMix" }, 6 },
+        { "Warmth & Limiter", { "fx_mxDrive", "fx_mxCeiling", "fx_mxLimRel", "fx_mxOut" }, 4 },
+    };
+}
+
+MixerPanel::MixerPanel (ArpventchaProcessor& p) : ParamGroupPanel (p, mixerGroups())
+{
+    presetLabel.setText ("MIXER PRESET", juce::dontSendNotification);
+    presetLabel.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
+    descLabel.setFont (juce::Font (juce::FontOptions (12.5f, juce::Font::italic)));
+    grLabel.setFont (juce::Font (juce::FontOptions (12.5f, juce::Font::bold)));
+    grLabel.setJustificationType (juce::Justification::centredRight);
+    grLabel.setTooltip ("Gain reduction right now: compressor / limiter. The limiter keeps every peak under the ceiling.");
+    for (auto* c : std::initializer_list<juce::Component*> { &presetLabel, &presetBox, &descLabel, &grLabel })
+        header.addAndMakeVisible (c);
+    int id = 1;
+    for (auto& m : Mixer::presets()) presetBox.addItem (m.name, id++);
+    presetBox.setTooltip ("Mixer presets: stop clipping and tame frequencies that cause ear fatigue");
+    presetBox.onChange = [this]
+    {
+        const int i = presetBox.getSelectedId() - 1;
+        if (i < 0) return;
+        proc.applyMixerPreset (i);
+        descLabel.setText (Mixer::presets()[(size_t) i].description, juce::dontSendNotification);
+        if (onStatus) onStatus ("Mixer preset: " + presetBox.getText());
+    };
+    presetBox.setSelectedId (proc.currentMixerPreset + 1, juce::dontSendNotification);
+    descLabel.setText (Mixer::presets()[(size_t) juce::jlimit (0, (int) Mixer::presets().size() - 1, proc.currentMixerPreset)].description,
+                       juce::dontSendNotification);
+    proc.addChangeListener (this);
+    startTimerHz (12);
+}
+
+MixerPanel::~MixerPanel() { proc.removeChangeListener (this); }
+
+void MixerPanel::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    presetBox.setSelectedId (proc.currentMixerPreset + 1, juce::dontSendNotification);
+}
+
+void MixerPanel::timerCallback()
+{
+    const bool on = proc.apvts.getRawParameterValue ("fx_mxOn")->load() > 0.5f;
+    grLabel.setText (on ? juce::String ("GR  comp ") + juce::String (proc.getCompReductionDb(), 1) + " dB   limiter "
+                              + juce::String (proc.getLimiterReductionDb(), 1) + " dB"
+                        : juce::String ("Mixer off (soft clip only)"),
+                     juce::dontSendNotification);
+}
+
+void MixerPanel::resized()
+{
+    ParamGroupPanel::resized();
+    auto h = header.getLocalBounds();
+    presetLabel.setBounds (h.removeFromLeft (100));
+    presetBox.setBounds (h.removeFromLeft (260).reduced (2, 3));
+    h.removeFromLeft (12);
+    grLabel.setBounds (h.removeFromRight (330));
+    descLabel.setBounds (h);
 }
 } // namespace arp

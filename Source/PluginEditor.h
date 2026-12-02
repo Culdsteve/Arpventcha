@@ -8,7 +8,7 @@ class MainView;
 class ArpventchaEditor : public juce::AudioProcessorEditor
 {
 public:
-    static constexpr int baseW = 1440, baseH = 900;
+    static constexpr int baseW = 1600, baseH = 1000;
 
     explicit ArpventchaEditor (ArpventchaProcessor&);
     ~ArpventchaEditor() override;

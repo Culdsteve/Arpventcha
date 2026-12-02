@@ -30,7 +30,7 @@ public:
 };
 
 //==============================================================================
-class MainView : public juce::Component, private juce::ChangeListener, private juce::Timer
+class MainView : public juce::Component, public juce::FileDragAndDropTarget, private juce::ChangeListener, private juce::Timer
 {
 public:
     MainView (ArpventchaProcessor& p, ArpventchaEditor& e)
@@ -39,6 +39,10 @@ public:
           range (p.apvts, IDs::range, "Range", true),
           speed (p.apvts, IDs::speed, "Speed", true),
           length (p.apvts, IDs::length, "Length", true),
+          strumKnob (p.apvts, IDs::strum, "Strum"),
+          strumVaryKnob (p.apvts, IDs::strumVary, "Vary"),
+          octaveKnob (p.apvts, IDs::octave, "Octave"),
+          restartBtn (p.apvts, IDs::restart, "RESTART ON RELEASE"),
           soundBtn (p.apvts, IDs::sound, "SOUND"),
           fxBtn (p.apvts, IDs::fx, "FX"),
           chordBtn (p.apvts, IDs::chord, "PLAY ARP AS CHORD"),
@@ -71,8 +75,7 @@ public:
 
         undoBtn.onClick = [this] { proc.undo(); };
         redoBtn.onClick = [this] { proc.redo(); };
-        undoBtn.setTooltip ("Undo (Ctrl+Z)");
-        redoBtn.setTooltip ("Redo (Ctrl+Y)");
+
         presetsBtn.onClick = [this] { showPresetsMenu(); };
         for (auto& t : Themes::all()) themeBox.addItem (t.name, themeBox.getNumItems() + 1);
         themeBox.setTooltip ("Colour theme");
@@ -126,8 +129,22 @@ public:
         for (auto& c : Theory::chordTypes()) chordNames.add (c.name);
         chordTypeBox.addItemList (chordNames, 1);
         chordTypeAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (proc.apvts, IDs::chordType, chordTypeBox);
-        chordBtn.setTooltip ("Hold one key: every sequencer note becomes the selected chord, transposed to your key.\n"
+        chordBtn.setTooltip ("ON: hold one key and every sequencer note becomes the selected chord, transposed to your key.\n"
+                             "OFF: held keys play the arp/motif at the key(s) you hold.\n"
                              "Hold several keys: the shape you hold is applied to every note. Release to stop.");
+        restartBtn.setTooltip ("Restart on release: when you let go of every key, the arp/motif goes back to its start.\n"
+                               "Off: it pauses where it was and continues on the next key press.");
+        {
+            juce::StringArray names;
+            for (auto& n : ArpPlayer::strumTypeNames()) names.add ("Strum: " + n);
+            strumTypeBox.addItemList (names, 1);
+            strumTypeAtt = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (proc.apvts, IDs::strumType, strumTypeBox);
+            strumTypeBox.setTooltip ("Strum type: how notes that start together (chords) are spread in time.\n"
+                                     "Down, Up, alternating, random, inside-out, harp glide, lazy drag, swell, rake, flam...");
+            strumKnob.slider.setTooltip ("Strum time: total spread of one strum, 0 ms (block chord) to 2 s (slow harp roll)");
+            strumVaryKnob.slider.setTooltip ("Strum variation: randomises strum time, note timing and velocity for a human feel");
+            octaveKnob.slider.setTooltip ("Octave shift for everything the arp plays (-3 to +3)");
+        }
         loopBtn.setRadioGroupId (77);
         singleBtn.setRadioGroupId (77);
         loopBtn.setClickingTogglesState (true);
@@ -141,7 +158,15 @@ public:
         // ---------------- toolbar
         playBtn.setClickingTogglesState (true);
         playBtn.onClick = [this] { proc.setPlaying (playBtn.getToggleState()); };
-        stopBtn.onClick = [this] { proc.setPlaying (false); proc.panic(); playBtn.setToggleState (false, juce::dontSendNotification); };
+        stopBtn.onClick = [this]
+        {
+            const bool wasStopped = ! proc.playing.load() && ! proc.recording.load();
+            proc.stopPressed();
+            playBtn.setToggleState (false, juce::dontSendNotification);
+            status (wasStopped ? "Back to the beginning" : "Stopped (press Stop again to return to the beginning)");
+        };
+        stopBtn.setTooltip ("Stop: pauses at the playhead. Press again to go back to the beginning.");
+        playBtn.setTooltip ("Play from the playhead (click the ruler or empty grid to move it) - Space");
         recBtn.setClickingTogglesState (true);
         recBtn.getProperties().set ("danger", true);
         recBtn.setTooltip ("Record everything you hear: your keyboard, the arp/motif and chord-mode notes");
@@ -187,6 +212,19 @@ public:
         selectNoneBtn.onClick = [this] { auto c = proc.getClip(); Transforms::selectAll (c, false); proc.commitClip (c); };
         deleteBtn.onClick = [this] { auto c = proc.getClip(); Transforms::deleteSelected (c); proc.commitClip (c); };
         dupBtn.onClick = [this] { auto c = proc.getClip(); Transforms::duplicateSelected (c); proc.commitClip (c); };
+        clearAllBtn.getProperties().set ("danger", true);
+        clearAllBtn.setTooltip ("Delete every note in the clip (undoable)");
+        clearAllBtn.onClick = [this] { proc.clearAll(); status ("Cleared all notes (Undo brings them back)"); };
+        importBtn.setTooltip ("Import a MIDI file into the sequencer (or drag a .mid file onto the window)");
+        importBtn.onClick = [this] { importMidiDialog(); };
+        recLoopBtn.setClickingTogglesState (true);
+        recLoopBtn.setToggleState (proc.recLoop, juce::dontSendNotification);
+        recLoopBtn.setTooltip ("Loop recording: notes land at their position in the looping clip");
+        recLoopBtn.onClick = [this] { proc.recLoop = recLoopBtn.getToggleState(); };
+        overdubBtn.setClickingTogglesState (true);
+        overdubBtn.setToggleState (proc.recOverdub, juce::dontSendNotification);
+        overdubBtn.setTooltip ("Overdub: add the recording to the existing notes instead of replacing them");
+        overdubBtn.onClick = [this] { proc.recOverdub = overdubBtn.getToggleState(); };
         const std::pair<const char*, double> snaps[] = { { "1/4", 1.0 }, { "1/8", 0.5 }, { "1/16", 0.25 }, { "1/32", 0.125 }, { "1/8 T", 1.0 / 3.0 }, { "1/16 T", 1.0 / 6.0 }, { "Off", 0.0 } };
         for (int i = 0; i < 7; ++i) { snapBox.addItem (snaps[i].first, i + 1); snapValues[(size_t) i] = snaps[i].second; }
         snapBox.setSelectedId (3, juce::dontSendNotification);
@@ -275,9 +313,12 @@ public:
         auto* fxPanel = new FxPanel (proc);
         auto* patternPanel = new PatternPanel (proc);
         auto* instPanel = new InstrumentPanel (proc);
-        synthPanel->onStatus = fxPanel->onStatus = patternPanel->onStatus = instPanel->onStatus = [this] (const juce::String& s) { status (s); };
+        auto* mixerPanel = new MixerPanel (proc);
+        synthPanel->onStatus = fxPanel->onStatus = patternPanel->onStatus = instPanel->onStatus = mixerPanel->onStatus
+            = [this] (const juce::String& s) { status (s); };
         tabs.addTab ("Synth", juce::Colours::transparentBlack, synthPanel, true);
         tabs.addTab ("FX", juce::Colours::transparentBlack, fxPanel, true);
+        tabs.addTab ("Mixer", juce::Colours::transparentBlack, mixerPanel, true);
         tabs.addTab ("Patterns", juce::Colours::transparentBlack, patternPanel, true);
         tabs.addTab ("Instrument (VST3)", juce::Colours::transparentBlack, instPanel, true);
         tabs.setTabBarDepth (30);
@@ -293,6 +334,7 @@ public:
                  &exportMidiBtn, &dragZone, &exportMp3Btn, &exportWavBtn,
                  &modeBox, &modeLock, &styleBox, &styleLock, &density, &range, &speed, &length, &dice, &newBtn, &variationBtn,
                  &chordBtn, &chordTypeBox, &chordLock, &loopBtn, &singleBtn, &hostSyncBtn, &instLock, &meter,
+                 &restartBtn, &strumTypeBox, &strumKnob, &strumVaryKnob, &octaveKnob, &clearAllBtn, &importBtn, &recLoopBtn, &overdubBtn,
                  &playBtn, &stopBtn, &recBtn, &soundBtn, &fxBtn, &quantizeBtn, &humanizeBtn, &lengthsBtn, &slideBtn, &scatterBtn,
                  &leftBtn, &rightBtn, &upBtn, &downBtn, &toolSelect, &toolDraw, &toolPaint, &toolErase,
                  &selectAllBtn, &selectNoneBtn, &deleteBtn, &dupBtn, &snapBox, &fitBtn,
@@ -351,14 +393,15 @@ public:
         // ---------------- top bar
         auto top = r.removeFromTop (54);
         logoArea = top.removeFromLeft (220);
-        auto right = top.removeFromRight (640);
+        auto right = top.removeFromRight (600);
         panicBtn.setBounds (right.removeFromRight (70).reduced (3, 10));
         maxBtn.setBounds (right.removeFromRight (82).reduced (3, 10));
         zoomBox.setBounds (right.removeFromRight (74).reduced (3, 12));
         themeBox.setBounds (right.removeFromRight (140).reduced (3, 12));
         presetsBtn.setBounds (right.removeFromRight (84).reduced (3, 10));
-        redoBtn.setBounds (right.removeFromRight (62).reduced (3, 10));
-        undoBtn.setBounds (right.removeFromRight (62).reduced (3, 10));
+        right.removeFromRight (6);
+        redoBtn.setBounds (right.removeFromRight (44).reduced (2, 7));
+        undoBtn.setBounds (right.removeFromRight (44).reduced (2, 7));
         top.removeFromRight (8);
         renameBtn.setBounds (top.removeFromRight (70).reduced (2, 12));
         nameLabel.setBounds (top.reduced (10, 4));
@@ -366,7 +409,7 @@ public:
 
         // ---------------- generator + performance row
         auto row = r.removeFromTop (124);
-        chordArea = row.removeFromRight (360);
+        chordArea = row.removeFromRight (580);
         row.removeFromRight (6);
         genArea = row;
         {
@@ -396,13 +439,20 @@ public:
         }
         {
             auto a = chordArea.reduced (10, 6).withTrimmedTop (14);
-            auto r1 = a.removeFromTop (34);
-            chordBtn.setBounds (r1.removeFromLeft (190).reduced (2, 3));
-            hostSyncBtn.setBounds (r1.reduced (2, 3));
-            auto r2 = a.removeFromTop (34);
+            auto knobs = a.removeFromRight (234);
+            for (auto* k : { &strumKnob, &strumVaryKnob, &octaveKnob })
+                k->setBounds (knobs.removeFromLeft (78).reduced (2, 0));
+            a.removeFromRight (6);
+            const int rh = a.getHeight() / 3;
+            auto r1 = a.removeFromTop (rh);
+            chordBtn.setBounds (r1.removeFromLeft (r1.getWidth() / 2).reduced (2, 3));
+            restartBtn.setBounds (r1.reduced (2, 3));
+            auto r2 = a.removeFromTop (rh);
+            strumTypeBox.setBounds (r2.removeFromRight (r2.getWidth() / 2).reduced (2, 4));
             chordLock.setBounds (r2.removeFromRight (22).reduced (0, 7));
             chordTypeBox.setBounds (r2.reduced (2, 4));
-            auto r3 = a.removeFromTop (34);
+            auto r3 = a;
+            hostSyncBtn.setBounds (r3.removeFromRight (r3.getWidth() * 2 / 5).reduced (2, 3));
             loopBtn.setBounds (r3.removeFromLeft (r3.getWidth() / 2).reduced (2, 3));
             singleBtn.setBounds (r3.reduced (2, 3));
         }
@@ -419,7 +469,7 @@ public:
             put (quantizeBtn, 74); put (humanizeBtn, 80); put (lengthsBtn, 66); put (slideBtn, 52); put (scatterBtn, 64); gap (6);
             put (leftBtn, 32); put (rightBtn, 32); put (upBtn, 32); put (downBtn, 32); gap (10);
             put (toolSelect, 58); put (toolDraw, 50); put (toolPaint, 52); put (toolErase, 52); gap (6);
-            put (selectAllBtn, 76); put (selectNoneBtn, 60); put (deleteBtn, 58); put (dupBtn, 76); gap (6);
+            put (selectAllBtn, 76); put (selectNoneBtn, 60); put (deleteBtn, 58); put (dupBtn, 76); put (clearAllBtn, 76); gap (6);
             put (snapBox, 74); put (fitBtn, 42);
         }
         r.removeFromTop (4);
@@ -427,7 +477,7 @@ public:
         // ---------------- info strip
         {
             auto a = r.removeFromTop (30);
-            noteInfo.setBounds (a.removeFromLeft (270));
+            noteInfo.setBounds (a.removeFromLeft (220));
             auto put = [&a] (juce::Component& c, int w) { c.setBounds (a.removeFromLeft (w).reduced (2, 2)); };
             put (keyBox, 62); put (keyLock, 22);
             put (scaleBox, 200); put (scaleLock, 22);
@@ -435,12 +485,13 @@ public:
             put (bpmSlider, 118); put (bpmLock, 22);
             put (progBox, 190); put (progLock, 22);
             a.removeFromLeft (6);
-            put (recQuantize, 104);
+            put (recQuantize, 104); put (recLoopBtn, 82); put (overdubBtn, 80);
             a.removeFromLeft (10);
             exportWavBtn.setBounds (a.removeFromRight (56).reduced (2, 1));
             exportMp3Btn.setBounds (a.removeFromRight (56).reduced (2, 1));
             exportMidiBtn.setBounds (a.removeFromRight (56).reduced (2, 1));
             dragZone.setBounds (a.removeFromRight (100).reduced (2, 0));
+            importBtn.setBounds (a.removeFromRight (96).reduced (2, 1));
         }
         r.removeFromTop (4);
 
@@ -474,11 +525,17 @@ public:
         undoBtn.setEnabled (proc.canUndo());
         redoBtn.setEnabled (proc.canRedo());
         recBtn.setToggleState (proc.recording.load(), juce::dontSendNotification);
+        recLoopBtn.setToggleState (proc.recLoop, juce::dontSendNotification);
+        overdubBtn.setToggleState (proc.recOverdub, juce::dontSendNotification);
         const bool loop = proc.apvts.getRawParameterValue (IDs::loop)->load() > 0.5f;
         loopBtn.setToggleState (loop, juce::dontSendNotification);
         singleBtn.setToggleState (! loop, juce::dontSendNotification);
         themeBox.setText (proc.themeName, juce::dontSendNotification);
-        zoomBox.setSelectedId ((int) std::round (proc.uiScale * 100.0f), juce::dontSendNotification);
+        {
+            const int z = (int) std::round (proc.uiScale * 100.0f);
+            zoomBox.setSelectedId (z, juce::dontSendNotification);
+            if (zoomBox.getSelectedId() != z) zoomBox.setText (juce::String (z) + "%", juce::dontSendNotification);
+        }
         for (auto* l : { &modeLock, &styleLock, &chordLock, &keyLock, &scaleLock, &sigLock, &bpmLock, &progLock, &instLock })
             juce::ignoreUnused (l);
         density.lock.setToggleState (proc.isLocked ("density"), juce::dontSendNotification);
@@ -541,14 +598,19 @@ private:
     juce::Rectangle<int> logoArea, genArea, chordArea, toolArea, instLabelArea;
 
     juce::Label nameLabel;
-    juce::TextButton renameBtn { "Rename" }, undoBtn { "Undo" }, redoBtn { "Redo" }, presetsBtn { "Presets" }, maxBtn { "Maximize" }, panicBtn { "Panic" };
+    juce::TextButton renameBtn { "Rename" }, presetsBtn { "Presets" }, maxBtn { "Maximize" }, panicBtn { "Panic" };
+    UndoRedoButton undoBtn { false, "Undo (Ctrl+Z)" }, redoBtn { true, "Redo (Ctrl+Y)" };
     juce::ComboBox themeBox, zoomBox;
     juce::TextButton exportMidiBtn { "MIDI" }, exportMp3Btn { "MP3" }, exportWavBtn { "WAV" };
     MidiDragZone dragZone;
 
     juce::ComboBox modeBox, styleBox, chordTypeBox;
     LockButton modeLock, styleLock, chordLock, instLock;
-    LabeledKnob density, range, speed, length;
+    LabeledKnob density, range, speed, length, strumKnob, strumVaryKnob, octaveKnob;
+    ParamToggle restartBtn;
+    juce::ComboBox strumTypeBox;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> strumTypeAtt;
+    juce::TextButton clearAllBtn { "Clear All" }, importBtn { "Import MIDI" }, recLoopBtn { "LOOP REC" }, overdubBtn { "OVERDUB" };
     DiceButton dice;
     juce::TextButton newBtn { "New Arp / Motif" }, variationBtn { "Variation" };
     ParamToggle soundBtn, fxBtn, chordBtn, hostSyncBtn;
@@ -607,6 +669,41 @@ private:
     }
 
     juce::File exportFolder() const { return ClipIO::userSubDir ("Exports"); }
+
+    static bool isMidiFile (const juce::String& path)
+    {
+        return path.endsWithIgnoreCase (".mid") || path.endsWithIgnoreCase (".midi");
+    }
+
+    bool isInterestedInFileDrag (const juce::StringArray& files) override
+    {
+        for (auto& f : files) if (isMidiFile (f)) return true;
+        return false;
+    }
+
+    void filesDropped (const juce::StringArray& files, int, int) override
+    {
+        for (auto& f : files)
+            if (isMidiFile (f)) { importMidiFile (juce::File (f)); return; }
+    }
+
+    void importMidiFile (const juce::File& f)
+    {
+        juce::String err;
+        if (proc.importMidi (f, err)) { status ("Imported " + f.getFileName() + " (Undo to revert)"); roll.zoomToFit(); }
+        else status (err);
+    }
+
+    void importMidiDialog()
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Import MIDI", exportFolder(), "*.mid;*.midi");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+            [this] (const juce::FileChooser& fc)
+            {
+                auto f = fc.getResult();
+                if (f.existsAsFile()) importMidiFile (f);
+            });
+    }
 
     void exportMidi()
     {

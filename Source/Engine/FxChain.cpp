@@ -40,6 +40,15 @@ const std::vector<P>& FxParams::descriptors()
         { "fx_dlPingPong","Ping-Pong",    0, 1, 1, 0, {}, true, &FxParams::dlPingPong },
         { "fx_dlTone",    "Delay Tone",   0, 1, 0.6f, 0, {}, false, &FxParams::dlTone },
         { "fx_dlMix",     "Delay Mix",    0, 1, 0.25f, 0, {}, false, &FxParams::dlMix },
+        { "fx_ecOn",      "Echo On",      0, 1, 0, 0, {}, true, &FxParams::ecOn },
+        { "fx_ecSync",    "Echo Sync",    0, 1, 1, 0, {}, true, &FxParams::ecSync },
+        { "fx_ecTime",    "Echo Note",    0, 9, 4, 0, FxParams::delaySyncNames(), false, &FxParams::ecTime },
+        { "fx_ecMs",      "Echo Time",    20, 2000, 380, 400, {}, false, &FxParams::ecMs, " ms" },
+        { "fx_ecFeedback","Echo Feedback",0, 1.1f, 0.45f, 0, {}, false, &FxParams::ecFeedback },
+        { "fx_ecWow",     "Echo Wow",     0, 1, 0.3f, 0, {}, false, &FxParams::ecWow },
+        { "fx_ecTone",    "Echo Tone",    0, 1, 0.5f, 0, {}, false, &FxParams::ecTone },
+        { "fx_ecSpread",  "Echo Spread",  0, 1, 0.5f, 0, {}, false, &FxParams::ecSpread },
+        { "fx_ecMix",     "Echo Mix",     0, 1, 0.3f, 0, {}, false, &FxParams::ecMix },
         { "fx_rvOn",      "Reverb On",    0, 1, 1, 0, {}, true, &FxParams::rvOn },
         { "fx_rvSize",    "Reverb Size",  0, 1, 0.85f, 0, {}, false, &FxParams::rvSize },
         { "fx_rvDamp",    "Reverb Damp",  0, 1, 0.45f, 0, {}, false, &FxParams::rvDamp },
@@ -47,6 +56,22 @@ const std::vector<P>& FxParams::descriptors()
         { "fx_rvPre",     "Pre-Delay",    0, 250, 30, 0, {}, false, &FxParams::rvPreDelay, " ms" },
         { "fx_rvMix",     "Reverb Mix",   0, 1, 0.35f, 0, {}, false, &FxParams::rvMix },
         { "fx_master",    "Output",      -36, 12, 0, 0, {}, false, &FxParams::masterGain, " dB" },
+        { "fx_mxOn",      "Mixer On",     0, 1, 1, 0, {}, true, &FxParams::mxOn },
+        { "fx_mxLowCut",  "Rumble Cut",   20, 150, 35, 50, {}, false, &FxParams::mxLowCut, " Hz" },
+        { "fx_mxMono",    "Mono Below",   0, 300, 120, 0, {}, false, &FxParams::mxMonoFreq, " Hz" },
+        { "fx_mxTame",    "Tame Harsh",   0, 1, 0.45f, 0, {}, false, &FxParams::mxTame },
+        { "fx_mxDeEss",   "De-Ess",       0, 1, 0.35f, 0, {}, false, &FxParams::mxDeEss },
+        { "fx_mxAir",     "Smooth Highs",-9, 3, -1.5f, 0, {}, false, &FxParams::mxAir, " dB" },
+        { "fx_mxThresh",  "Comp Threshold",-40, 0, -18, 0, {}, false, &FxParams::mxThresh, " dB" },
+        { "fx_mxRatio",   "Comp Ratio",   1, 10, 2.5f, 3, {}, false, &FxParams::mxRatio, ":1" },
+        { "fx_mxAttack",  "Comp Attack",  0.5f, 100, 20, 15, {}, false, &FxParams::mxAttack, " ms" },
+        { "fx_mxRelease", "Comp Release", 20, 1000, 250, 200, {}, false, &FxParams::mxRelease, " ms" },
+        { "fx_mxMakeup",  "Comp Makeup",  0, 18, 2, 0, {}, false, &FxParams::mxMakeup, " dB" },
+        { "fx_mxCompMix", "Comp Mix",     0, 1, 1, 0, {}, false, &FxParams::mxCompMix },
+        { "fx_mxDrive",   "Warmth",       0, 1, 0.1f, 0, {}, false, &FxParams::mxDrive },
+        { "fx_mxCeiling", "Limiter Ceiling",-12, 0, -1, 0, {}, false, &FxParams::mxCeiling, " dB" },
+        { "fx_mxLimRel",  "Limiter Release",10, 500, 120, 100, {}, false, &FxParams::mxLimRelease, " ms" },
+        { "fx_mxOut",     "Mixer Out",   -24, 12, 0, 0, {}, false, &FxParams::mxOut, " dB" },
     };
     return d;
 }
@@ -80,6 +105,21 @@ int FxChain::eqPresetForCategory (const juce::String& cat)
     return 0;
 }
 
+void FxChain::applyMixerPreset (FxParams& f, const MixerPreset& m)
+{
+    for (auto& kv : mixerPresetValues (m))
+        for (auto& d : FxParams::descriptors())
+            if (d.id == kv.first) f.*(d.member) = d.clamp (kv.second);
+}
+
+ParamValues FxChain::mixerPresetValues (const MixerPreset& m)
+{
+    return { { "fx_mxOn", 1.0f }, { "fx_mxLowCut", m.lowCut }, { "fx_mxMono", m.monoFreq }, { "fx_mxTame", m.tame },
+             { "fx_mxDeEss", m.deEss }, { "fx_mxAir", m.air }, { "fx_mxThresh", m.thresh }, { "fx_mxRatio", m.ratio },
+             { "fx_mxAttack", m.attack }, { "fx_mxRelease", m.release }, { "fx_mxMakeup", m.makeup }, { "fx_mxCompMix", m.compMix },
+             { "fx_mxDrive", m.drive }, { "fx_mxCeiling", m.ceiling }, { "fx_mxLimRel", m.limRelease }, { "fx_mxOut", m.out } };
+}
+
 void FxChain::prepare (double sampleRate, int blockSize)
 {
     sr = sampleRate;
@@ -101,6 +141,13 @@ void FxChain::prepare (double sampleRate, int blockSize)
     dlWrite = 0;
     dlTimeSmooth.reset (sampleRate, 0.15);
 
+    ecBuf.setSize (2, (int) (sampleRate * 4.5) + 4);
+    ecBuf.clear();
+    ecWrite = 0;
+    ecLpL = ecLpR = ecHpL = ecHpR = ecWowPh = ecFlutPh = 0;
+    ecTimeSmooth.reset (sampleRate, 0.25);
+    mixer.prepare (sampleRate);
+
     preBuf.setSize (2, (int) (sampleRate * 0.3) + 4);
     preBuf.clear();
     preWrite = 0;
@@ -111,8 +158,9 @@ void FxChain::prepare (double sampleRate, int blockSize)
 
 void FxChain::reset()
 {
-    ensBuf.clear(); dlBuf.clear(); preBuf.clear();
-    reverb.reset(); chorus.reset();
+    ensBuf.clear(); dlBuf.clear(); preBuf.clear(); ecBuf.clear();
+    ecLpL = ecLpR = ecHpL = ecHpR = 0;
+    reverb.reset(); chorus.reset(); mixer.reset();
     for (auto* arr : { &lowCut, &lowShelf, &mid, &highShelf, &highCut })
         for (auto& f : *arr) f.reset();
 }
@@ -256,6 +304,51 @@ void FxChain::process (juce::AudioBuffer<float>& buf, const FxParams& p, double 
             }
         }
 
+        // ---------------- Echo: tape-style, wow & flutter, darkening saturated repeats
+        if (p.ecOn > 0.5f)
+        {
+            const double secs = p.ecSync > 0.5f ? FxParams::delaySyncBeats ((int) p.ecTime) * 60.0 / juce::jmax (20.0, bpm)
+                                                 : p.ecMs * 0.001;
+            ecTimeSmooth.setTargetValue ((float) juce::jlimit (0.01, 3.9, secs) * (float) sr);
+            const int size = ecBuf.getNumSamples();
+            float* eL = ecBuf.getWritePointer (0);
+            float* eR = ecBuf.getWritePointer (1);
+            const float tone = 0.04f + p.ecTone * 0.8f;
+            const float fb = juce::jlimit (0.0f, 1.1f, p.ecFeedback);
+            const float spread = p.ecSpread * 0.018f * (float) sr;
+            const float wowDepth = p.ecWow * 0.0035f * (float) sr, flutDepth = p.ecWow * 0.0004f * (float) sr;
+            const float wowInc = 0.55f / (float) sr, flutInc = 6.5f / (float) sr;
+            auto readAt = [size] (const float* b, float rp)
+            {
+                while (rp < 0) rp += (float) size;
+                const int i0 = (int) rp % size;
+                const float fr = rp - std::floor (rp);
+                const int i1 = (i0 + 1) % size;
+                return b[i0] + fr * (b[i1] - b[i0]);
+            };
+            for (int i = 0; i < n; ++i)
+            {
+                ecWowPh += wowInc; if (ecWowPh >= 1.0f) ecWowPh -= 1.0f;
+                ecFlutPh += flutInc; if (ecFlutPh >= 1.0f) ecFlutPh -= 1.0f;
+                const float mod = wowDepth * (0.5f + 0.5f * std::sin (ecWowPh * juce::MathConstants<float>::twoPi))
+                                + flutDepth * std::sin (ecFlutPh * juce::MathConstants<float>::twoPi);
+                const float base = ecTimeSmooth.getNextValue();
+                const float yL = readAt (eL, (float) ecWrite - base - mod);
+                const float yR = readAt (eR, (float) ecWrite - base - mod - spread);
+                ecLpL += tone * (yL - ecLpL);
+                ecLpR += tone * (yR - ecLpR);
+                ecHpL += 0.004f * (ecLpL - ecHpL);
+                ecHpR += 0.004f * (ecLpR - ecHpR);
+                const float wL = ecLpL - ecHpL, wR = ecLpR - ecHpR;
+                const float in = 0.5f * (L[i] + R[i]);
+                eL[ecWrite] = std::tanh (in + wR * fb * 0.35f + wL * fb * 0.65f);
+                eR[ecWrite] = std::tanh (in + wL * fb * 0.35f + wR * fb * 0.65f);
+                L[i] = L[i] * (1.0f - p.ecMix * 0.3f) + wL * p.ecMix;
+                R[i] = R[i] * (1.0f - p.ecMix * 0.3f) + wR * p.ecMix;
+                ecWrite = (ecWrite + 1) % size;
+            }
+        }
+
         // ---------------- Reverb with pre-delay
         if (p.rvOn > 0.5f)
         {
@@ -294,11 +387,21 @@ void FxChain::process (juce::AudioBuffer<float>& buf, const FxParams& p, double 
     }
 
     const float g = juce::Decibels::decibelsToGain (p.masterGain);
-    for (int i = 0; i < n; ++i)
+    if (p.mxOn > 0.5f)
     {
-        // gentle soft clip for safety
-        L[i] = std::tanh (L[i] * g);
-        R[i] = std::tanh (R[i] * g);
+        // The mixer's look-ahead limiter is the safety stage.
+        buf.applyGain (0, n, g);
+        mixer.process (L, R, n, p);
+    }
+    else
+    {
+        mixer.process (L, R, n, p); // keeps its meters at zero
+        for (int i = 0; i < n; ++i)
+        {
+            // gentle soft clip for safety
+            L[i] = std::tanh (L[i] * g);
+            R[i] = std::tanh (R[i] * g);
+        }
     }
 }
 } // namespace arp

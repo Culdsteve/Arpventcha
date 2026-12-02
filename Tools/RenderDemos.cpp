@@ -46,7 +46,48 @@ struct Demo
     const char* chord;     // nullptr = normal playback
     double speed;
     TimeSig sig;
+    // 1.1 options
+    int strumType = 0;
+    double strumMs = 0;
+    float strumVary = 0;
+    int octave = 0;
+    std::vector<int> keyOffsets {};  // held keys relative to the clip root (keyed playback)
+    bool echo = false;
+    int mixerPreset = -1;            // -1 = default mixer settings
+    const char* feature = "";
 };
+
+/** Runs a player for `blocks` blocks of 512 samples and collects note-ons and note-offs. */
+struct Hit { long long sample; int pitch; float vel; };
+struct RunResult { std::vector<Hit> ons, offs; };
+RunResult runPlayer (ArpPlayer& p, const ArpPlayer::Settings& st, double bpm, int blocks,
+                     std::vector<std::pair<long long, juce::MidiMessage>> input = {})
+{
+    RunResult r;
+    juce::MidiBuffer m;
+    for (int b = 0; b < blocks; ++b)
+    {
+        m.clear();
+        const long long base = (long long) b * 512;
+        for (auto& in : input)
+            if (in.first >= base && in.first < base + 512) m.addEvent (in.second, (int) (in.first - base));
+        p.process (m, 512, bpm, st);
+        for (auto meta : m)
+        {
+            const auto msg = meta.getMessage();
+            if (msg.isNoteOn()) r.ons.push_back ({ base + meta.samplePosition, msg.getNoteNumber(), msg.getFloatVelocity() });
+            else if (msg.isNoteOff()) r.offs.push_back ({ base + meta.samplePosition, msg.getNoteNumber(), 0 });
+        }
+    }
+    return r;
+}
+
+std::vector<int> pitchesOf (const std::vector<Hit>& h)
+{
+    std::vector<int> v;
+    for (auto& x : h) v.push_back (x.pitch);
+    return v;
+}
 
 juce::String slug (const juce::String& s)
 {
@@ -108,26 +149,109 @@ static int selfTest()
         check (recOn == 6, "recording captures every chord-mode note");
     }
 
-    // ---- normal mode: live keys pass through and are recorded with the arp
+    // ---- chord mode OFF: a held key plays the clip transposed to that key (no pass-through)
     {
-        Clip c; c.bpm = 120; c.lengthBeats = 4; c.notes = { { 72, 0.0, 1.0, 0.8f } };
+        Clip c; c.bpm = 120; c.key = 0; c.lengthBeats = 4; c.notes = { { 72, 0.0, 0.5, 0.8f }, { 76, 1.0, 0.5, 0.8f } };
         ArpPlayer p; p.prepare (48000); p.setClip (std::make_shared<Clip> (c));
-        ArpPlayer::Settings st; st.transportPlaying = true; st.recording = true; st.loop = true;
-        juce::MidiBuffer m;
-        m.addEvent (juce::MidiMessage::noteOn (1, 48, 0.7f), 100);
-        int passOn = 0, arpOn = 0;
-        for (int blk = 0; blk < 150; ++blk) // 1.6 s: less than one 4-beat loop at 120 bpm
-        {
-            p.process (m, 512, c.bpm, st);
-            for (auto meta : m)
-                if (meta.getMessage().isNoteOn()) (meta.getMessage().getNoteNumber() == 48 ? passOn : arpOn)++;
-            m.clear();
-        }
-        std::cout << "    (pass-through ons " << passOn << ", arp ons " << arpOn << ")\n";
-        check (passOn == 1 && arpOn == 1, "live keyboard passes through alongside the arp");
+        ArpPlayer::Settings st; st.loop = false;
+        auto r = runPlayer (p, st, c.bpm, 60, { { 0, juce::MidiMessage::noteOn (1, 62, 0.9f) } });
+        check (pitchesOf (r.ons) == std::vector<int> ({ 74, 78 }), "chord off: held D plays the motif transposed to D (keys are not passed through)");
+    }
+    // ---- chord mode OFF, several keys: the clip is played on every held key
+    {
+        Clip c; c.bpm = 120; c.key = 0; c.lengthBeats = 4; c.notes = { { 60, 0.0, 0.5, 0.8f } };
+        ArpPlayer p; p.prepare (48000); p.setClip (std::make_shared<Clip> (c));
+        ArpPlayer::Settings st; st.loop = false;
+        auto r = runPlayer (p, st, c.bpm, 20, { { 0, juce::MidiMessage::noteOn (1, 60, 0.9f) }, { 0, juce::MidiMessage::noteOn (1, 67, 0.9f) } });
+        auto ons = pitchesOf (r.ons); std::sort (ons.begin(), ons.end());
+        check (ons == std::vector<int> ({ 60, 67 }), "chord off: two held keys play the motif on both keys");
+    }
+    // ---- transport playback with an octave shift, and recording what you hear
+    {
+        Clip c; c.bpm = 120; c.lengthBeats = 4; c.notes = { { 60, 0.0, 1.0, 0.8f } };
+        ArpPlayer p; p.prepare (48000); p.setClip (std::make_shared<Clip> (c));
+        ArpPlayer::Settings st; st.transportPlaying = true; st.recording = true; st.octave = 1;
+        auto r = runPlayer (p, st, c.bpm, 100);
+        check (pitchesOf (r.ons) == std::vector<int> ({ 72 }), "octave +1 shifts playback up an octave");
         int rec = 0;
-        p.recordFifo.drain ([&rec] (const RecEvent& e) { if (e.velocity > 0) ++rec; });
-        check (rec == 2, "recording captures live notes plus generated notes");
+        p.recordFifo.drain ([&rec] (const RecEvent& e) { if (e.velocity > 0 && e.pitch == 72 && e.clipPos == 0.0) ++rec; });
+        check (rec == 1, "recording captures the played note with its clip position");
+    }
+    // ---- strum: Down spreads a chord low -> high over the strum time, Up reverses it
+    for (int type : { (int) StrumType::Down, (int) StrumType::Up })
+    {
+        Clip c; c.bpm = 120; c.lengthBeats = 4; c.notes = { { 60, 0.0, 2.0, 0.8f }, { 64, 0.0, 2.0, 0.8f }, { 67, 0.0, 2.0, 0.8f } };
+        ArpPlayer p; p.prepare (48000); p.setClip (std::make_shared<Clip> (c));
+        ArpPlayer::Settings st; st.transportPlaying = true; st.loop = false; st.strumType = type; st.strumMs = 100.0;
+        auto r = runPlayer (p, st, c.bpm, 60);
+        const bool down = type == (int) StrumType::Down;
+        bool ok = r.ons.size() == 3
+               && pitchesOf (r.ons) == (down ? std::vector<int> ({ 60, 64, 67 }) : std::vector<int> ({ 67, 64, 60 }))
+               && std::abs (r.ons[2].sample - r.ons[0].sample - 4800) < 64      // 100 ms at 48 kHz
+               && std::abs (r.ons[1].sample - r.ons[0].sample - 2400) < 64;
+        check (ok, down ? "strum Down: low to high, 100 ms across the chord" : "strum Up: high to low, 100 ms across the chord");
+    }
+    // ---- strum longer than a block (2 s harp roll) uses the pending queue
+    {
+        Clip c; c.bpm = 120; c.lengthBeats = 8; c.notes = { { 60, 0.0, 6.0, 0.8f }, { 64, 0.0, 6.0, 0.8f }, { 67, 0.0, 6.0, 0.8f }, { 72, 0.0, 6.0, 0.8f } };
+        ArpPlayer p; p.prepare (48000); p.setClip (std::make_shared<Clip> (c));
+        ArpPlayer::Settings st; st.transportPlaying = true; st.loop = false; st.strumType = (int) StrumType::Down; st.strumMs = 2000.0;
+        auto r = runPlayer (p, st, c.bpm, 300);
+        check (r.ons.size() == 4 && std::abs (r.ons.back().sample - 96000) < 64, "2-second strum spreads notes across many audio blocks");
+    }
+    // ---- gate 50% halves the sounding length
+    {
+        Clip c; c.bpm = 120; c.lengthBeats = 4; c.notes = { { 60, 0.0, 1.0, 0.8f, false, 0.5f } };
+        ArpPlayer p; p.prepare (48000); p.setClip (std::make_shared<Clip> (c));
+        ArpPlayer::Settings st; st.transportPlaying = true; st.loop = false;
+        auto r = runPlayer (p, st, c.bpm, 60);
+        check (r.ons.size() == 1 && r.offs.size() >= 1 && std::abs (r.offs[0].sample - r.ons[0].sample - 12000) < 64,
+               "gate 50% plays half the note length");
+    }
+    // ---- restart on release: next key press starts from the top; off = continues
+    for (bool restart : { true, false })
+    {
+        Clip c; c.bpm = 120; c.key = 0; c.lengthBeats = 4;
+        c.notes = { { 60, 0.0, 0.5, 0.8f }, { 62, 1.0, 0.5, 0.8f }, { 64, 2.0, 0.5, 0.8f }, { 65, 3.0, 0.5, 0.8f } };
+        ArpPlayer p; p.prepare (48000); p.setClip (std::make_shared<Clip> (c));
+        ArpPlayer::Settings st; st.restartOnRelease = restart;
+        // hold C for 1.5 beats (36000 samples), release, press again at 2 beats
+        auto r = runPlayer (p, st, c.bpm, 120, { { 0, juce::MidiMessage::noteOn (1, 60, 0.9f) },
+                                                 { 36000, juce::MidiMessage::noteOff (1, 60) },
+                                                 { 48000, juce::MidiMessage::noteOn (1, 60, 0.9f) } });
+        int after = -1;
+        for (auto& h : r.ons) if (h.sample >= 48000) { after = h.pitch; break; }
+        check (after == (restart ? 60 : 64), restart ? "restart on release: motif starts again from the top"
+                                                     : "restart off: motif continues where it stopped");
+    }
+    // ---- seek: playback starts from the clicked position
+    {
+        Clip c; c.bpm = 120; c.lengthBeats = 4; c.notes = { { 60, 0.0, 0.5, 0.8f }, { 64, 2.0, 0.5, 0.8f } };
+        ArpPlayer p; p.prepare (48000); p.setClip (std::make_shared<Clip> (c));
+        p.seek (2.0);
+        ArpPlayer::Settings st; st.transportPlaying = true; st.loop = false;
+        auto r = runPlayer (p, st, c.bpm, 30);
+        check (! r.ons.empty() && r.ons.front().pitch == 64 && r.ons.front().sample < 64, "seek: play starts at the playhead position");
+    }
+    // ---- mixer: the limiter never lets a peak past the ceiling, even with +12 dB into it
+    {
+        auto fp = defaultsOf (FxParams::descriptors());
+        FxChain::applyMixerPreset (fp, Mixer::presets()[7]);   // Loud & Safe
+        fp.mxOut = 12.0f;
+        FxChain fx; fx.prepare (48000, 512);
+        juce::AudioBuffer<float> b (2, 512);
+        float peak = 0;
+        for (int blk = 0; blk < 200; ++blk)
+        {
+            for (int i = 0; i < 512; ++i)
+            {
+                const float x = 0.95f * std::sin ((float) (blk * 512 + i) * 0.031f) + ((blk * 512 + i) % 9000 == 0 ? 0.9f : 0.0f);
+                b.setSample (0, i, x); b.setSample (1, i, -x);
+            }
+            fx.process (b, fp, 120.0, false);
+            peak = juce::jmax (peak, b.getMagnitude (0, 512));
+        }
+        check (peak <= juce::Decibels::decibelsToGain (fp.mxCeiling) + 1.0e-4f, "mixer limiter holds every peak at or below the ceiling");
     }
 
     // ---- chain conforms to the first clip's key / scale / bpm
@@ -176,10 +300,23 @@ int main (int argc, char** argv)
         { "Dragon's lair cascade",          "Dragon's Breath",    GenMode::Arp,   "Cascade",          "Phrygian Dominant",4,88,  "i II i VII",    0.80f, 0.50f, 4, 66, 1, nullptr, 1.0, {4,4} },
         { "Starlight bells (half speed)",   "Starlight Bells",    GenMode::Arp,   "Sparkle",          "Elven",           11, 110,"I II iii II",   0.55f, 0.70f, 4, 3,  1, nullptr, 0.5, {4,4} },
         { "Wanderer's flute in 6/8",        "Shepherd Flute",     GenMode::Motif, "Wanderer",         "Celtic",          2, 100, "i VII i VI",    0.65f, 0.40f, 4, 15, 1, nullptr, 1.0, {6,8} },
+        // ---- 1.1 features
+        { "Strummed harp chords (Down strum)", "Elven Harp",      GenMode::Arp,   "Pendulum",         "Dorian",          2, 76,  "i IV i VII",    0.30f, 0.30f, 4, 101, 1, "Power + Oct", 1.0, {4,4},
+          (int) StrumType::Down, 90.0, 0.30f, 0, {}, false, 2, "Chord mode + Strum: Down 90 ms, Vary 30%" },
+        { "Slow harp-glide rolls",           "Silver Dulcimer",   GenMode::Motif, "Arch",             "Lydian",          7, 66,  "I II I vi",     0.20f, 0.35f, 4, 7,   1, "Double Octave", 1.0, {4,4},
+          (int) StrumType::HarpGlide, 900.0, 0.20f, 0, {}, false, 2, "Chord mode + Strum: Harp Glide 900 ms" },
+        { "Tape-echo music box",             "Music Box",         GenMode::Arp,   "Sparkle",          "Major Pentatonic",0, 84,  "I vi IV V",     0.35f, 0.35f, 4, 55,  1, nullptr, 1.0, {4,4},
+          0, 0.0, 0.0f, 0, {}, true, 2, "Echo: 1/8 dot, feedback 65%, wow 50%" },
+        { "Keyed motif on two keys",         "Moonwell",          GenMode::Motif, "Wave",             "Natural Minor",   9, 72,  "i VI III VII",  0.45f, 0.35f, 4, 19,  1, nullptr, 1.0, {4,4},
+          0, 0.0, 0.0f, -1, { 0, 7 }, false, 2, "Play-as-chord OFF, holding A + E, Octave -1" },
+        { "Bright bells, Crystal Bell Tamer", "Starlight Bells",  GenMode::Arp,   "Cascade",          "Lydian",          4, 96,  "I II vi V",     0.70f, 0.70f, 4, 23,  1, "Octave", 1.0, {4,4},
+          (int) StrumType::Swell, 60.0, 0.25f, 0, {}, false, 4, "Mixer: Crystal Bell Tamer, Strum: Swell" },
+        { "Lo-fi cassette keys (Down-Up)",   "Dream Keys",        GenMode::Arp,   "Broken",           "Dorian",          5, 80,  "i VII IV i",    0.40f, 0.40f, 4, 64,  1, "Power (5th)", 1.0, {4,4},
+          (int) StrumType::DownUp, 70.0, 0.40f, 0, {}, true, 9, "Mixer: Lo-Fi Cassette Calm, Strum: Down-Up, Echo" },
     };
 
     juce::String index;
-    index << "| # | Generated name | Demo | Instrument | Mode / Style | Key & scale | BPM |\n|---|---|---|---|---|---|---|\n";
+    index << "| # | Generated name | Demo | Instrument | Mode / Style | Key & scale | BPM | Shows |\n|---|---|---|---|---|---|---|---|\n";
     int num = 1;
     for (auto& d : demos)
     {
@@ -208,14 +345,26 @@ int main (int argc, char** argv)
         fp.eqLowCut = eq.lowCut; fp.eqLowGain = eq.lowGain; fp.eqMidFreq = eq.midFreq; fp.eqMidGain = eq.midGain;
         fp.eqMidQ = eq.midQ; fp.eqHighGain = eq.highGain; fp.eqHighCut = eq.highCut;
 
+        if (d.echo)
+        {
+            fp.ecOn = 1; fp.ecSync = 1; fp.ecTime = 3; fp.ecFeedback = 0.65f; fp.ecWow = 0.5f; fp.ecTone = 0.45f; fp.ecMix = 0.38f;
+            fp.dlOn = 0;
+        }
+        if (d.mixerPreset >= 0) FxChain::applyMixerPreset (fp, Mixer::presets()[(size_t) d.mixerPreset]);
+
         RenderOptions ro;
         ro.passes = d.passes;
+        ro.strumType = d.strumType;
+        ro.strumMs = d.strumMs;
+        ro.strumVary = d.strumVary;
+        ro.octave = d.octave;
+        for (auto k : d.keyOffsets) ro.heldKeys.push_back (clip.rootMidi() + k);
         ro.speed = d.speed;
         ro.tailSeconds = 5.0;
         ro.chordType = d.chord != nullptr ? chordByName (d.chord) : -1;
 
         auto audio = OfflineRenderer::render (clip, sp, fp, ro);
-        OfflineRenderer::normalise (audio, -1.0f);
+        OfflineRenderer::normalise (audio, -2.0f);   // 2 dB headroom: MP3 encoding adds inter-sample overshoot
         const auto fileName = juce::String (num).paddedLeft ('0', 2) + "-" + slug (clip.name) + ".mp3";
         auto f = outDir.getChildFile (fileName);
         const bool ok = OfflineRenderer::writeAudioFile (audio, ro.sampleRate, f);
@@ -227,7 +376,8 @@ int main (int argc, char** argv)
         index << "| " << num << " | **" << clip.name << "** | [" << d.title << "](docs/audio/" << fileName << ") · [MIDI](docs/audio/"
               << f.withFileExtension ("mid").getFileName() << ") | " << d.preset << " | "
               << (d.mode == GenMode::Arp ? "Arp" : "Motif") << " / " << d.style << (d.chord ? juce::String (" (chord: ") + d.chord + ")" : juce::String())
-              << " | " << Theory::keyNames()[d.key] << " " << Theory::scales()[(size_t) ctx.scaleIndex].name << " | " << (int) d.bpm << " |\n";
+              << " | " << Theory::keyNames()[d.key] << " " << Theory::scales()[(size_t) ctx.scaleIndex].name << " | " << (int) d.bpm
+              << " | " << (juce::String (d.feature).isEmpty() ? juce::String ("Ear-Safe Ambient mixer") : juce::String (d.feature)) << " |\n";
         ++num;
     }
     outDir.getChildFile ("index.md").replaceWithText (index);

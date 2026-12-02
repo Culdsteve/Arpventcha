@@ -21,6 +21,11 @@ namespace IDs
     inline const juce::String chord     = "p_chord";
     inline const juce::String chordType = "p_chordType";
     inline const juce::String hostSync  = "p_hostSync";
+    inline const juce::String strumType = "p_strumType";
+    inline const juce::String strum     = "p_strum";
+    inline const juce::String strumVary = "p_strumVary";
+    inline const juce::String octave    = "p_octave";
+    inline const juce::String restart   = "p_restart";
 }
 
 struct ChainEntry { int clipIndex = 0; int repeats = 1; };
@@ -86,9 +91,18 @@ public:
     // ---- transport
     std::atomic<bool> playing { false }, recording { false };
     void setPlaying (bool);
+    /** Stop pauses; pressing it again while stopped returns to the beginning. */
+    void stopPressed();
+    void seek (double beat);
     void setRecording (bool);
     void panic() { panicRequested.store (true); }
     double getPlayheadBeat() const { return player.getPlayheadBeat(); }
+    /** Audition a note on the instrument without going through the arp (piano-roll keys). */
+    void previewNote (int pitch, bool on);
+    bool recLoop = false, recOverdub = false;
+    /** Notes captured so far in the current take, positioned as they will be committed. */
+    const std::vector<arp::Note>& getRecordPreview() const { return recPreview; }
+    int getRecordPreviewVersion() const { return recPreviewVersion; }
     std::array<bool, 128> getActiveOutNotes() const { return player.getActiveOut(); }
     float getOutputLevel() const { return outLevel.load(); }
     bool snapRecording = true;
@@ -121,6 +135,16 @@ public:
     std::vector<ChainEntry> chain;
     void saveClipToLibrary();
     void buildChainIntoSequencer();
+
+    // ---- editing / import
+    void clearAll();
+    bool importMidi (const juce::File&, juce::String& error);
+
+    // ---- mixer
+    void applyMixerPreset (int index);
+    int currentMixerPreset = arp::Mixer::defaultPreset();
+    float getCompReductionDb() const { return fxChain.getMixer().getCompReductionDb(); }
+    float getLimiterReductionDb() const { return fxChain.getMixer().getLimiterReductionDb(); }
 
     // ---- hosted VST3 instrument
     juce::AudioPluginFormatManager formatManager;
@@ -171,7 +195,15 @@ private:
     // recording
     std::vector<arp::RecEvent> recEvents;
     bool wasRecordingUi = false;
+    double recStartPos = 0;
+    std::vector<arp::Note> recPreview;
+    int recPreviewVersion = 0;
+    struct TakeNote { arp::Note note; double onBeat; };
+    std::vector<TakeNote> takeNotes (double nowBeat) const;
     void finishRecording();
+    arp::ArpPlayer::Settings playerSettings (bool transport) const;
+    juce::MidiMessageCollector previewCollector;
+    juce::MidiBuffer previewMidi;
 
     std::unique_ptr<juce::AudioPluginInstance> hosted;
     juce::CriticalSection hostedLock;

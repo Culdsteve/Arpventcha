@@ -36,6 +36,7 @@ public:
     bool keyPressed (const juce::KeyPress&) override;
 
     static constexpr int keyW = 58, rulerH = 18, chordH = 22, headerH = rulerH + chordH;
+    static constexpr int laneH = 50, laneGap = 4, barH = 12;
 
 private:
     ArpventchaProcessor& proc;
@@ -49,7 +50,7 @@ private:
 
     Clip work;                  // working copy during gestures
     bool gesture = false;
-    enum class Drag { None, Move, Resize, Marquee, Create, Paint, Erase, KeyPreview } drag = Drag::None;
+    enum class Drag { None, Move, Resize, Marquee, Create, Paint, Erase, KeyPreview, Scrub, LaneVel, LaneGate } drag = Drag::None;
     juce::Point<int> downPos;
     double downBeat = 0;
     int downPitch = 0;
@@ -59,6 +60,22 @@ private:
     double lastLength = 0.5;
     double lastPlayhead = -1;
     std::array<bool, 128> activeKeys {};
+    int lastRecVersion = -1;
+    bool wasRecording = false;
+
+    // velocity / gate lanes
+    juce::Point<int> laneLast;
+    std::vector<int> laneSingle;     // notes edited by a single click (a stem / chord)
+    bool lanePainting = false;
+    juce::Rectangle<int> velLane() const;
+    juce::Rectangle<int> gateLane() const;
+    bool laneAffects (const Note&) const;
+    float laneValueFromY (bool gate, int y) const;
+    float laneYFromValue (bool gate, float v) const;
+    std::vector<int> stemsNear (int x) const;
+    void laneSet (bool gate, const std::vector<int>& idx, float value);
+    void lanePaintSegment (bool gate, juce::Point<int> a, juce::Point<int> b);
+    void paintLane (juce::Graphics&, bool gate);
 
     juce::Rectangle<int> gridArea() const;
     double xToBeat (int x) const { return scrollBeat + (x - keyW) / ppb; }

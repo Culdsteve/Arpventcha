@@ -24,6 +24,16 @@ private:
     Dir dir;
 };
 
+/** Undo / redo picture button: a curved arrow (undo points back to the left, redo is its mirror). */
+class UndoRedoButton : public juce::Button
+{
+public:
+    UndoRedoButton (bool isRedo, const juce::String& tip) : juce::Button (isRedo ? "redo" : "undo"), redo (isRedo) { setTooltip (tip); }
+    void paintButton (juce::Graphics&, bool over, bool down) override;
+private:
+    bool redo;
+};
+
 /** The big dice. */
 class DiceButton : public juce::Button
 {

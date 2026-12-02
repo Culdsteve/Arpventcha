@@ -13,6 +13,11 @@ struct RenderOptions
     double speed = 1.0;
     bool fxEnabled = true;
     int chordType = -1;           // >= 0 renders the clip through chord-play mode with this chord
+    std::vector<int> heldKeys;    // non-empty: hold these keys (keyed playback / chord shape) for the whole render
+    int octave = 0;
+    int strumType = 0;
+    double strumMs = 0.0;
+    float strumVary = 0.0f;
 };
 
 namespace OfflineRenderer

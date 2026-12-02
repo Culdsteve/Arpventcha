@@ -12,12 +12,14 @@ struct Note
     double length = 0.25;  // in beats
     float velocity = 0.8f;
     bool selected = false;
+    float gate = 1.0f;     // played length = length * gate (0.05 .. 2.0)
 
     double end() const { return start + length; }
+    double playedLength() const { return length * (double) gate; }
     bool operator== (const Note& o) const
     {
         return pitch == o.pitch && start == o.start && length == o.length
-               && velocity == o.velocity && selected == o.selected;
+               && velocity == o.velocity && selected == o.selected && gate == o.gate;
     }
 };
 
