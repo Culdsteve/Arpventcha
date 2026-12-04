@@ -12,6 +12,7 @@ struct RecEvent
     float velocity = 0;   // 0 => note-off
     double beat = 0;      // real beats since recording started
     double clipPos = -1;  // position inside the clip (clip beats, wrapped) for note-ons; -1 = unknown
+    double strum = 0;     // strum delay included in `beat` (real beats); lets quantize keep the strum
 };
 
 /** Lock-free single-producer (audio) / single-consumer (message) recording FIFO. */
@@ -96,7 +97,7 @@ public:
 
 private:
     struct Active { int pitch; double samplesLeft; };
-    struct Pending { int pitch; float vel; double lenSamples; double due; double clipPos; };
+    struct Pending { int pitch; float vel; double lenSamples; double due; double clipPos; double strumBeats; };
     struct GroupNote { int pitch; float vel; double lenBeats; };
 
     std::shared_ptr<const Clip> clip;
@@ -116,7 +117,8 @@ private:
     std::atomic<int> heldCount { 0 };
     std::array<std::atomic<bool>, 128> activeFlags {};
 
-    void noteOn (juce::MidiBuffer& out, int pitch, float vel, double lenSamples, int offset, const Settings&, double beatAt, double clipPosAt);
+    void noteOn (juce::MidiBuffer& out, int pitch, float vel, double lenSamples, int offset, const Settings&, double beatAt, double clipPosAt,
+                 double strumBeats = 0.0);
     void emitGroup (juce::MidiBuffer& out, int offset, int s0, int s1, double rate, double beatsPerSample,
                     const Settings&, double clipPosAt, double clipLen);
     void advance (juce::MidiBuffer& out, int s0, int s1, double beatsPerSample, const Settings&);

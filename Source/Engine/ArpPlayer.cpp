@@ -68,7 +68,18 @@ void ArpPlayer::buildShape (const Settings& s, int& transpose)
 {
     shape.clear();
     transpose = 0;
-    if (heldCount.load() <= 0) { shape.push_back (0); return; }
+    if (heldCount.load() <= 0)
+    {
+        // Transport playback without keys: chord mode expands every note at the clip's own key.
+        if (s.chordMode)
+        {
+            const auto& types = Theory::chordTypes();
+            for (auto iv : types[(size_t) juce::jlimit (0, (int) types.size() - 1, s.chordType)].intervals)
+                shape.push_back (iv);
+        }
+        else shape.push_back (0);
+        return;
+    }
 
     int lowest = -1, count = 0;
     for (int i = 0; i < 128; ++i)
@@ -95,7 +106,7 @@ void ArpPlayer::buildShape (const Settings& s, int& transpose)
 }
 
 void ArpPlayer::noteOn (juce::MidiBuffer& out, int pitch, float vel, double lenSamples, int offset, const Settings& s,
-                        double beatAt, double clipPosAt)
+                        double beatAt, double clipPosAt, double strumBeats)
 {
     if (pitch < 0 || pitch > 127) return;
     for (auto it = active.begin(); it != active.end(); ++it)
@@ -108,7 +119,7 @@ void ArpPlayer::noteOn (juce::MidiBuffer& out, int pitch, float vel, double lenS
         }
     vel = juce::jlimit (0.01f, 1.0f, vel);
     out.addEvent (juce::MidiMessage::noteOn (s.outChannel, pitch, vel), offset);
-    if (s.recording) recordFifo.push ({ pitch, vel, beatAt, clipPosAt });
+    if (s.recording) recordFifo.push ({ pitch, vel, beatAt, clipPosAt, strumBeats });
     if (active.size() < active.capacity())
         active.push_back ({ pitch, juce::jmax (1.0, lenSamples) + offset });
     activeFlags[(size_t) pitch].store (true, std::memory_order_relaxed);
@@ -196,13 +207,11 @@ void ArpPlayer::emitGroup (juce::MidiBuffer& out, int offset, int s0, int s1, do
         if (due < (double) s1 || pending.size() >= pending.capacity())
         {
             const int o = juce::jlimit (s0, juce::jmax (s0, s1 - 1), (int) due);
-            noteOn (out, g.pitch, vel, len, o, s, recBeat + (o - s0) * beatsPerSample, clipPosAt);
+            noteOn (out, g.pitch, vel, len, o, s, recBeat + (o - s0) * beatsPerSample, clipPosAt, (o - offset) * beatsPerSample);
         }
         else
         {
-            double cp = clipPosAt + delay * rate;
-            if (clipLen > 0) cp = std::fmod (cp, clipLen);
-            pending.push_back ({ g.pitch, vel, len, due, cp });
+            pending.push_back ({ g.pitch, vel, len, due, clipPosAt, delay * beatsPerSample });
         }
     }
 }
@@ -218,7 +227,8 @@ void ArpPlayer::firePending (juce::MidiBuffer& out, int s0, int s1, const Settin
             const auto copy = p;
             pending[i] = pending.back();
             pending.pop_back();
-            noteOn (out, copy.pitch, copy.vel, copy.lenSamples - (o - copy.due), o, s, recBeat + (o - s0) * beatsPerSample, copy.clipPos);
+            noteOn (out, copy.pitch, copy.vel, copy.lenSamples - (o - copy.due), o, s, recBeat + (o - s0) * beatsPerSample, copy.clipPos,
+                    copy.strumBeats);
         }
         else ++i;
     }
@@ -251,7 +261,7 @@ void ArpPlayer::advance (juce::MidiBuffer& out, int s0, int s1, double beatsPerS
     emitDueOffs (out, s0, s1, s, beatsPerSample);
 
     const bool keysDown = heldCount.load() > 0;
-    const bool clipRuns = keysDown || (! s.chordMode && s.transportPlaying);
+    const bool clipRuns = keysDown || s.transportPlaying;
 
     if (c != nullptr && clipRuns && ! singleDone && c->lengthBeats > 0)
     {

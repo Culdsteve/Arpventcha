@@ -29,5 +29,17 @@ namespace OfflineRenderer
     bool writeAudioFile (const juce::AudioBuffer<float>&, double sampleRate, const juce::File&);
 
     void normalise (juce::AudioBuffer<float>&, float peakDb = -1.0f);
+
+    /** Runs the real-time player offline with these performance settings (chord mode, strum,
+        octave, gate...) and captures every note it plays: "what you hear" as a clip at real tempo
+        (beats are real beats, speed already applied). Transport playback, no held keys. */
+    Clip bake (const Clip&, ArpPlayer::Settings, int passes = 1, double sampleRate = 48000.0);
+
+    /** Dry render of an already-baked clip through the built-in synth (no performance processing). */
+    juce::AudioBuffer<float> renderDry (const Clip& baked, const SynthParams&, double sampleRate, double tailSeconds);
+
+    /** Sums parts (with per-part gain) and runs the FX chain + mixer over the mix, block by block. */
+    juce::AudioBuffer<float> mixAndMaster (const std::vector<juce::AudioBuffer<float>>& parts, const std::vector<float>& gainsDb,
+                                           const FxParams&, double bpm, double sampleRate, bool fxEnabled);
 }
 } // namespace arp

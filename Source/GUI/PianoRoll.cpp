@@ -11,6 +11,14 @@ PianoRoll::PianoRoll (ArpventchaProcessor& p) : proc (p)
     vbar.addListener (this);
     hbar.setAutoHide (false);
     vbar.setAutoHide (false);
+    for (auto* c : std::initializer_list<juce::Component*> { &velLock, &gateLock, &velDice, &gateDice })
+        addAndMakeVisible (c);
+    velLock.setTooltip ("Lock velocities: the dice leaves them alone");
+    gateLock.setTooltip ("Lock gates: the dice leaves them alone");
+    velLock.onClick = [this] { proc.setLocked ("vel", velLock.getToggleState()); };
+    gateLock.onClick = [this] { proc.setLocked ("gate", gateLock.getToggleState()); };
+    velDice.onClick = [this] { proc.randomizeVelocities(); };
+    gateDice.onClick = [this] { proc.randomizeGates(); };
     work = proc.getClip();
     updateCursor();
 }
@@ -47,6 +55,8 @@ juce::Rectangle<int> PianoRoll::gateLane() const
 void PianoRoll::refreshFromProcessor()
 {
     if (! gesture) work = proc.getClip();
+    velLock.setToggleState (proc.isLocked ("vel"), juce::dontSendNotification);
+    gateLock.setToggleState (proc.isLocked ("gate"), juce::dontSendNotification);
     updateScrollbars();
     repaint();
 }
@@ -100,6 +110,13 @@ void PianoRoll::resized()
     auto r = getLocalBounds();
     hbar.setBounds (r.removeFromBottom (barH).withTrimmedLeft (keyW).withTrimmedRight (12));
     vbar.setBounds (r.removeFromRight (12).withTrimmedTop (headerH).withTrimmedBottom (2 * (laneH + laneGap)));
+    for (int i = 0; i < 2; ++i)
+    {
+        auto a = i == 0 ? velLane() : gateLane();
+        auto row = juce::Rectangle<int> (2, a.getY() + 30, keyW - 4, 19);
+        (i == 0 ? velLock : gateLock).setBounds (row.removeFromLeft (24));
+        (i == 0 ? velDice : gateDice).setBounds (row.removeFromLeft (26).reduced (1, 0));
+    }
     updateScrollbars();
 }
 
@@ -182,12 +199,25 @@ void PianoRoll::paint (juce::Graphics& g)
             g.drawVerticalLine ((int) endX, (float) ga.getY(), (float) ga.getBottom());
         }
 
+        // ---------------- the other hand, drawn faintly behind
+        if (proc.isLeftHandOn())
+        {
+            const auto& other = proc.getClip (1 - proc.getActiveHand());
+            g.setColour (t.accent2.withAlpha (0.22f));
+            for (auto& n : other.notes)
+            {
+                juce::Rectangle<float> r (beatToX (n.start), pitchToY (n.pitch), (float) (n.length * ppb), rowH);
+                if (r.intersects (ga.toFloat())) g.drawRoundedRectangle (r.reduced (1.0f), 2.5f, 1.0f);
+            }
+        }
+
         // ---------------- notes
+        const bool left = proc.getActiveHand() == LeftHand;
         for (auto& n : c.notes)
         {
             juce::Rectangle<float> r (beatToX (n.start), pitchToY (n.pitch), (float) (n.length * ppb), rowH);
             if (! r.intersects (ga.toFloat())) continue;
-            auto base = n.selected ? t.noteSel : t.note;
+            auto base = n.selected ? t.noteSel : (left ? t.accent2 : t.note);
             base = base.withMultipliedBrightness (0.65f + 0.45f * n.velocity);
             g.setColour (base);
             g.fillRoundedRectangle (r.reduced (0.5f, 0.5f), 2.5f);
@@ -196,11 +226,15 @@ void PianoRoll::paint (juce::Graphics& g)
             // velocity bar
             g.setColour (juce::Colours::white.withAlpha (0.35f));
             g.fillRect (r.getX() + 2, r.getBottom() - 2.5f, juce::jmax (0.0f, (r.getWidth() - 4) * n.velocity), 1.5f);
-            if (rowH >= 11 && r.getWidth() > 26)
+            // letter label: name + octave when there is room, otherwise just the letter
+            if (rowH >= 6.0f && r.getWidth() > 8.0f)
             {
-                g.setColour (t.bg.withAlpha (0.85f));
-                g.setFont (juce::Font (juce::FontOptions (juce::jmin (11.0f, rowH - 2))));
-                g.drawText (Theory::noteName (n.pitch), r.reduced (3, 0), juce::Justification::centredLeft, false);
+                const float fs = juce::jlimit (6.0f, 11.0f, rowH - 1.0f);
+                g.setColour (t.bg.withAlpha (0.9f));
+                g.setFont (juce::Font (juce::FontOptions (fs, juce::Font::bold)));
+                const auto letter = Theory::keyNames()[n.pitch % 12];
+                const bool full = r.getWidth() > fs * 2.6f;
+                g.drawText (full ? Theory::noteName (n.pitch) : letter, r.reduced (2, 0), juce::Justification::centredLeft, false);
             }
         }
 
@@ -592,6 +626,10 @@ void PianoRoll::mouseDown (const juce::MouseEvent& e)
         previewOn (downPitch);
         return;
     }
+
+    // any click in the grid also moves the playhead there (snapped), whatever the tool
+    if (! e.mods.isPopupMenu() && downBeat >= 0.0 && downBeat < proc.getClip().lengthBeats)
+        proc.seek (snapBeat (downBeat));
 
     beginGesture();
     bool edge = false;

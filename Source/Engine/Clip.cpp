@@ -145,8 +145,10 @@ juce::MidiFile Clip::toMidiFile (int channel) const
     }
     seq.sort();
     seq.updateMatchedPairs();
+    double last = lengthBeats;
+    for (auto& n : notes) last = juce::jmax (last, n.start + juce::jmax (1.0 / 64.0, n.playedLength()));
     auto end = juce::MidiMessage::endOfTrack();
-    end.setTimeStamp (std::round (lengthBeats * ppq));
+    end.setTimeStamp (std::round (last * ppq));
     seq.addEvent (end);
 
     juce::MidiFile mf;
@@ -220,6 +222,38 @@ bool writeMidi (const Clip& c, const juce::File& f)
     juce::FileOutputStream out (f);
     if (! out.openedOk()) return false;
     return mf.writeTo (out, 1);
+}
+
+bool writeMidiTracks (const std::vector<Clip>& clips, const juce::File& f)
+{
+    if (clips.empty()) return false;
+    juce::MidiFile mf;
+    mf.setTicksPerQuarterNote (960);
+    for (size_t i = 0; i < clips.size(); ++i)
+    {
+        auto one = clips[i].toMidiFile ((int) i + 1);
+        auto track = *one.getTrack (0);
+        if (i > 0)
+        {
+            // only the first track carries tempo / time signature
+            for (int e = track.getNumEvents(); --e >= 0;)
+            {
+                const auto& m = track.getEventPointer (e)->message;
+                if (m.isTempoMetaEvent() || m.isTimeSignatureMetaEvent()) track.deleteEvent (e, false);
+            }
+        }
+        mf.addTrack (track);
+    }
+    f.deleteFile();
+    juce::FileOutputStream out (f);
+    if (! out.openedOk()) return false;
+    return mf.writeTo (out, 1);
+}
+
+juce::String exportBaseName (const Clip& c)
+{
+    return Theory::keyNames()[juce::jlimit (0, 11, c.key)] + " " + juce::String (c.scale().name) + " "
+           + juce::String ((int) std::round (c.bpm)) + "bpm - " + c.name;
 }
 
 juce::File writeTempMidiForDrag (const Clip& c)

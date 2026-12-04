@@ -14,6 +14,11 @@ namespace arp::Transforms
     void selectAll (Clip&, bool select);
     void deleteSelected (Clip&);
     void duplicateSelected (Clip&);
+    void transposeOctave (Clip&, int octaves);      // selected (or all) notes, +-12 semitones
+    void randomizeVelocities (Clip&, juce::Random&); // musical accents, selected (or all)
+    void randomizeGates (Clip&, juce::Random&);      // picks a feel then jitters, selected (or all)
+    /** Transpose a whole clip to the nearest instance of `key` (-1 = keep) plus `octaves`. */
+    void transposeForExport (Clip&, int key, int octaves);
 
     /** Conform a clip to another key / scale (transpose by key delta then snap into the scale). */
     void conformTo (Clip&, int key, int scaleIndex);

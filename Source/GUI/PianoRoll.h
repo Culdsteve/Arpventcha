@@ -1,6 +1,7 @@
 #pragma once
 #include "../PluginProcessor.h"
 #include "Themes.h"
+#include "Widgets.h"
 
 namespace arp
 {
@@ -47,6 +48,9 @@ private:
     double scrollBeat = 0.0;
     double topPitch = 84.0;
     juce::ScrollBar hbar { false }, vbar { true };
+    LockButton velLock, gateLock;
+    IconButton velDice { IconButton::SmallDice, "Randomize velocities (selected notes, or all)" },
+               gateDice { IconButton::SmallDice, "Randomize gates (selected notes, or all)" };
 
     Clip work;                  // working copy during gestures
     bool gesture = false;

@@ -24,18 +24,28 @@ QUICK START
      Turn on "PLAY ARP AS CHORD" and pick a chord (Octave, Power, Sus4 ...)
      to turn every note into that chord. Use "Strum:" + the STRUM / VARY
      knobs to roll the chords like a harp or guitar, OCTAVE to shift.
+     LEFT HAND tab: a matching lower part with its own preset or VST3
+     (Density, Range, Rest, Octave, Play As Chord). The RIGHT / LEFT switch
+     in the toolbar picks which hand the sequencer edits.
   4. Press Rec, play, press Rec again: everything you heard is now the clip
      (notes appear live while recording). LOOP REC records into the looping
      clip; OVERDUB adds to the notes that are already there.
-  5. Click the ruler or empty grid to move the playhead. Stop pauses;
+  5. Click anywhere in the sequencer to move the playhead. Stop pauses;
      press Stop again to go back to the beginning.
   6. Shape notes in the VEL and GATE lanes: click-drag across to paint,
-     or click one stem to set just that note.
+     or click one stem to set just that note. The small dice re-rolls a
+     lane; the lock keeps it when you press the big dice.
+     REST removes notes at random; LOOP END empties the end of the last bar
+     so echo and reverb tails can ring out.
   7. Mixer tab: pick a preset (Ear-Safe Ambient is the default) to stop
      clipping and tame harsh frequencies. FX tab has the new tape Echo.
   8. Export: MIDI / MP3 / WAV buttons or drag "DRAG MIDI" into your DAW.
      Import MIDI with the button or by dropping a .mid on the window.
-     Files are named after the generated clip name.
+     Files are named "Key Scale BPM - Name" and contain what you hear
+     (chords, strum, both hands as two MIDI tracks). Export key / octave
+     and the Batch generator (many random files at once) are in the
+     BATCH tab. Instrument templates save both hands' instruments,
+     including VST3 plugins and their current preset.
 
 USER FILES
-  Documents\Arpventcha\  (Presets, Synth Presets, Instrument Templates, FX Templates, Exports)
+  Documents\Arpventcha\  (Presets, Synth Presets, Instrument Templates, FX Templates, Exports, Batch)

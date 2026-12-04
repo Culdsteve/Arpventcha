@@ -313,4 +313,40 @@ Clip variation (const Clip& src, juce::Random& rng)
     c.name = NameGenerator::generate (c, rng);
     return c;
 }
+Clip generateLeftHand (const Clip& rightHand, const GenParams& p, int octavesBelow)
+{
+    Clip ctx = rightHand;
+    ctx.notes.clear();
+    ctx.rootOctave = juce::jlimit (1, 6, rightHand.rootOctave - octavesBelow);
+    auto lp = p;
+    lp.lengthBars = juce::jmax (1, (int) std::round (rightHand.lengthBeats / rightHand.beatsPerBar()));
+    auto c = generate (ctx, lp);
+    c.name = rightHand.name;
+    c.grid = rightHand.grid;
+    return c;
+}
+
+void applyRests (Clip& c, float amount, juce::int64 seed)
+{
+    amount = juce::jlimit (0.0f, 1.0f, amount);
+    if (amount <= 0.0f || c.notes.empty()) return;
+    c.sortNotes();
+    juce::Random r (seed * 4093 + 77);
+    std::vector<Note> kept;
+    const float threshold = amount * 0.8f;     // 100 % still leaves about a fifth of the notes
+    for (size_t i = 0; i < c.notes.size(); ++i)
+    {
+        const float roll = r.nextFloat();      // one roll per note: monotonic in `amount`
+        if (i == 0 || roll >= threshold) kept.push_back (c.notes[i]);
+    }
+    c.notes = kept;
+}
+
+void applyLoopEnd (Clip& c, double beats)
+{
+    if (beats <= 1.0e-9) return;
+    const double cut = c.lengthBeats - beats;
+    c.notes.erase (std::remove_if (c.notes.begin(), c.notes.end(), [cut] (const Note& n) { return n.start >= cut - 1.0e-9; }),
+                   c.notes.end());
+}
 } // namespace arp::Generator

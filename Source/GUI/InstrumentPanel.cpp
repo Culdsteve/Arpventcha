@@ -12,8 +12,77 @@ struct ClosableWindow : juce::DocumentWindow
 };
 }
 
-InstrumentPanel::InstrumentPanel (ArpventchaProcessor& p) : proc (p)
+InstrumentTemplateBox::InstrumentTemplateBox (ArpventchaProcessor& p) : proc (p)
 {
+    setTextWhenNothingSelected ("Instrument templates...");
+    setTooltip ("Instrument templates store both hands: built-in synth presets, or the loaded VST3 instruments\n"
+                "together with their current patch / preset state. Load one to set everything up in one click.");
+    onChange = [this] { picked(); };
+    refresh();
+}
+
+void InstrumentTemplateBox::refresh()
+{
+    clear (juce::dontSendNotification);
+    addItem ("Save current instruments as template...", 1);
+    addItem ("Open template folder", 2);
+    addSeparator();
+    auto files = ArpventchaProcessor::instrumentTemplateDir().findChildFiles (juce::File::findFiles, false, "*.arinst");
+    files.sort();
+    for (int i = 0; i < files.size(); ++i) addItem (files[i].getFileNameWithoutExtension(), 100 + i);
+}
+
+void InstrumentTemplateBox::picked()
+{
+    const int id = getSelectedId();
+    setSelectedId (0, juce::dontSendNotification);
+    if (id == 1)
+    {
+        juce::String def = proc.currentPresetName;
+        if (auto* h = proc.getHostedPlugin (0)) def = h->getName();
+        auto* w = new juce::AlertWindow ("Save Instrument Template", "Template name:", juce::MessageBoxIconType::NoIcon);
+        w->addTextEditor ("name", def);
+        w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+        w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        juce::Component::SafePointer<InstrumentTemplateBox> safe (this);
+        w->enterModalState (true, juce::ModalCallbackFunction::create ([safe, w] (int r)
+        {
+            if (safe == nullptr || r != 1) return;
+            const auto name = w->getTextEditorContents ("name").trim();
+            if (name.isNotEmpty() && safe->proc.saveInstrumentTemplate (name))
+            {
+                safe->refresh();
+                if (safe->onStatus) safe->onStatus ("Instrument template \"" + name + "\" saved (both hands, VST3 state included)");
+            }
+        }), true);
+    }
+    else if (id == 2) ArpventchaProcessor::instrumentTemplateDir().revealToUser();
+    else if (id >= 100)
+    {
+        auto files = ArpventchaProcessor::instrumentTemplateDir().findChildFiles (juce::File::findFiles, false, "*.arinst");
+        files.sort();
+        if (id - 100 < files.size() && proc.loadInstrumentTemplate (files[id - 100]))
+            if (onStatus) onStatus ("Loaded instrument template " + files[id - 100].getFileNameWithoutExtension());
+    }
+}
+
+InstrumentPanel::InstrumentPanel (ArpventchaProcessor& p, int h, bool c) : proc (p), hand (h), compact (c)
+{
+    if (! compact)
+    {
+        templates = std::make_unique<InstrumentTemplateBox> (proc);
+        templates->onStatus = [this] (const juce::String& s) { if (onStatus) onStatus (s); };
+        addAndMakeVisible (*templates);
+        addAndMakeVisible (templateLabel);
+    }
+    else
+    {
+        scanBtn.setButtonText ("Scan VST3...");
+        browseBtn.setButtonText ("Load .vst3...");
+        editorBtn.setButtonText ("Plugin Editor");
+        unloadBtn.setButtonText ("Built-in Synth");
+        status.setFont (juce::Font (juce::FontOptions (13.0f)));
+    }
     for (auto* c : { (juce::Component*) &pluginBox, (juce::Component*) &scanBtn, (juce::Component*) &browseBtn,
                      (juce::Component*) &loadBtn, (juce::Component*) &editorBtn, (juce::Component*) &unloadBtn, (juce::Component*) &status })
         addAndMakeVisible (*c);
@@ -65,7 +134,7 @@ InstrumentPanel::InstrumentPanel (ArpventchaProcessor& p) : proc (p)
     unloadBtn.onClick = [this]
     {
         pluginWindow.reset();
-        proc.unloadHostedPlugin();
+        proc.unloadHostedPlugin (hand);
         if (onStatus) onStatus ("Using the built-in hybrid synth");
     };
 
@@ -97,21 +166,27 @@ void InstrumentPanel::refreshList()
 void InstrumentPanel::changeListenerCallback (juce::ChangeBroadcaster* src)
 {
     if (src == &proc.knownPlugins) { proc.saveKnownPlugins(); refreshList(); }
-    if (auto* h = proc.getHostedPlugin())
-        status.setText ("Track instrument: VST3  \"" + h->getName() + "\"\nThe generated MIDI drives this plugin; FX chain still applies.",
+    const juce::String who = hand == 0 ? "Right hand" : "Left hand";
+    if (auto* h = proc.getHostedPlugin (hand))
+        status.setText (who + " instrument: VST3  \"" + h->getName() + "\""
+                        + (compact ? juce::String() : "\nThe generated MIDI drives this plugin; FX chain and Mixer still apply."),
                         juce::dontSendNotification);
     else
-        status.setText ("Track instrument: built-in Hybrid Synth (subtractive + FM + physical model + choir).\n"
-                        "Load a VST3 instrument to play the arps/motifs with it instead.", juce::dontSendNotification);
-    editorBtn.setEnabled (proc.getHostedPlugin() != nullptr);
-    unloadBtn.setEnabled (proc.getHostedPlugin() != nullptr);
+        status.setText (who + " instrument: built-in Hybrid Synth"
+                        + (compact ? juce::String (" (preset \"" + proc.leftPresetName + "\")")
+                                   : juce::String (" (subtractive + FM + physical model + choir).\n"
+                                                   "Load a VST3 instrument to play this hand with it instead.")),
+                        juce::dontSendNotification);
+    if (templates != nullptr && src == nullptr) templates->refresh();
+    editorBtn.setEnabled (proc.getHostedPlugin (hand) != nullptr);
+    unloadBtn.setEnabled (proc.getHostedPlugin (hand) != nullptr);
 }
 
 void InstrumentPanel::load (const juce::PluginDescription& d)
 {
     pluginWindow.reset();
     juce::String err;
-    if (proc.loadHostedPlugin (d, err))
+    if (proc.loadHostedPlugin (d, err, hand))
     {
         if (onStatus) onStatus ("Loaded VST3 instrument \"" + d.name + "\"");
         openEditor();
@@ -121,7 +196,7 @@ void InstrumentPanel::load (const juce::PluginDescription& d)
 
 void InstrumentPanel::openEditor()
 {
-    auto* h = proc.getHostedPlugin();
+    auto* h = proc.getHostedPlugin (hand);
     if (h == nullptr) return;
     if (pluginWindow != nullptr) { pluginWindow->setVisible (true); pluginWindow->toFront (true); return; }
     juce::AudioProcessorEditor* content = h->hasEditor() ? h->createEditorIfNeeded() : nullptr;
@@ -137,11 +212,26 @@ void InstrumentPanel::openEditor()
 void InstrumentPanel::paint (juce::Graphics& g)
 {
     const auto* lf = dynamic_cast<FantasyLookAndFeel*> (&getLookAndFeel());
-    drawSection (g, area, "Track instrument", lf ? lf->theme() : Themes::all().front());
+    if (! compact) drawSection (g, area, "Right hand instrument", lf ? lf->theme() : Themes::all().front());
 }
 
 void InstrumentPanel::resized()
 {
+    if (compact)
+    {
+        auto r = getLocalBounds();
+        auto row1 = r.removeFromTop (30);
+        pluginBox.setBounds (row1.removeFromLeft (row1.getWidth() - 120).reduced (2));
+        loadBtn.setBounds (row1.reduced (2));
+        auto row2 = r.removeFromTop (30);
+        const int w = row2.getWidth() / 4;
+        scanBtn.setBounds (row2.removeFromLeft (w).reduced (2));
+        browseBtn.setBounds (row2.removeFromLeft (w).reduced (2));
+        editorBtn.setBounds (row2.removeFromLeft (w).reduced (2));
+        unloadBtn.setBounds (row2.reduced (2));
+        status.setBounds (r.reduced (2, 2));
+        return;
+    }
     area = getLocalBounds().reduced (6);
     auto r = area.reduced (12).withTrimmedTop (18);
     auto row1 = r.removeFromTop (32);
@@ -152,6 +242,10 @@ void InstrumentPanel::resized()
     editorBtn.setBounds (row1.removeFromLeft (170).reduced (2));
     unloadBtn.setBounds (row1.removeFromLeft (170).reduced (2));
     r.removeFromTop (10);
+    auto row2 = r.removeFromTop (30);
+    templateLabel.setBounds (row2.removeFromLeft (150));
+    templates->setBounds (row2.removeFromLeft (340).reduced (2));
+    r.removeFromTop (8);
     status.setBounds (r);
 }
 } // namespace arp

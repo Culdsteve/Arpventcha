@@ -34,6 +34,25 @@ private:
     bool redo;
 };
 
+/** Picture button with universal symbols (transport, tools, speaker, skull ...).
+    Optionally bound to a bool parameter (e.g. Sound: speaker, crossed out when off). */
+class IconButton : public juce::Button
+{
+public:
+    enum Icon { Play, Stop, Record, Trash, Eraser, Brush, Pencil, Speaker, Skull, Square, Keyboard, Clock,
+                FatUp, FatDown, Pointer, SmallDice };
+    IconButton (Icon i, const juce::String& tip, bool danger = false) : juce::Button ("icon"), icon (i), isDanger (danger) { setTooltip (tip); }
+    void attach (juce::AudioProcessorValueTreeState&, const juce::String& paramId);
+    void paintButton (juce::Graphics&, bool over, bool down) override;
+    /** Draw just the symbol (also used for static icons next to combo boxes). */
+    static void drawIcon (juce::Graphics&, Icon, juce::Rectangle<float>, juce::Colour fg, juce::Colour bg, bool on);
+    bool plain = false;   // no button background (static label icon)
+private:
+    Icon icon;
+    bool isDanger;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> att;
+};
+
 /** The big dice. */
 class DiceButton : public juce::Button
 {

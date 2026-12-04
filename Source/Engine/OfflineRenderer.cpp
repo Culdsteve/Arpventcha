@@ -64,6 +64,124 @@ juce::AudioBuffer<float> render (const Clip& clip, const SynthParams& sp, const 
     return out;
 }
 
+Clip bake (const Clip& clip, ArpPlayer::Settings st, int passes, double sr)
+{
+    constexpr int block = 512;
+    Clip out = clip;
+    out.notes.clear();
+    const double speed = juce::jlimit (0.0625, 8.0, st.speed);
+    const double passBeats = clip.lengthBeats / speed;          // real beats per pass
+    passes = juce::jmax (1, passes);
+    out.lengthBeats = passBeats * passes;
+    if (clip.notes.empty() || clip.lengthBeats <= 0) return out;
+
+    ArpPlayer p;
+    p.prepare (sr);
+    p.setClip (std::make_shared<Clip> (clip));
+    st.transportPlaying = true;
+    st.recording = true;
+    st.loop = false;
+    const double samplesPerBeat = 60.0 / juce::jmax (1.0, clip.bpm) * sr;
+    // one pass, then a tail so pending strum notes and note-offs come out naturally
+    const int total = (int) (passBeats * samplesPerBeat + juce::jmax (2.5, st.strumMs * 0.001 + 0.5) * sr);
+    juce::MidiBuffer m;
+    std::vector<RecEvent> ev;
+    for (int pos = 0; pos < total; pos += block)
+    {
+        m.clear();
+        p.process (m, juce::jmin (block, total - pos), clip.bpm, st);
+        p.recordFifo.drain ([&ev] (const RecEvent& e) { ev.push_back (e); });
+    }
+    std::array<int, 128> open; open.fill (-1);
+    std::vector<Note> one;
+    for (auto& e : ev)
+    {
+        if (e.pitch < 0 || e.pitch > 127) continue;
+        auto& o = open[(size_t) e.pitch];
+        if (o >= 0) { one[(size_t) o].length = juce::jmax (1.0 / 64.0, e.beat - one[(size_t) o].start); o = -1; }
+        if (e.velocity > 0)
+        {
+            Note n;
+            n.pitch = e.pitch;
+            n.start = e.beat;
+            n.velocity = e.velocity;
+            n.length = 0.25;
+            o = (int) one.size();
+            one.push_back (n);
+        }
+    }
+    for (int pass = 0; pass < passes; ++pass)
+        for (auto n : one)
+        {
+            n.start += pass * passBeats;
+            out.notes.push_back (n);
+        }
+    out.sortNotes();
+    out.bpm = clip.bpm;
+    return out;
+}
+
+juce::AudioBuffer<float> renderDry (const Clip& baked, const SynthParams& sp, double sr, double tail)
+{
+    constexpr int block = 512;
+    double lastBeat = baked.lengthBeats;
+    for (auto& n : baked.notes) lastBeat = juce::jmax (lastBeat, n.start + n.playedLength());
+    const int total = (int) ((lastBeat * 60.0 / juce::jmax (1.0, baked.bpm) + tail) * sr);
+    HybridSynth synth;
+    synth.prepare (sr, block);
+    synth.setParams (sp);
+    ArpPlayer player;
+    player.prepare (sr);
+    auto c = baked;
+    c.lengthBeats = lastBeat + 1.0;
+    player.setClip (std::make_shared<Clip> (c));
+    ArpPlayer::Settings st;
+    st.transportPlaying = true;
+    st.loop = false;
+    juce::AudioBuffer<float> out (2, total), tmp (2, block);
+    out.clear();
+    juce::MidiBuffer midi;
+    for (int pos = 0; pos < total; pos += block)
+    {
+        const int n = juce::jmin (block, total - pos);
+        midi.clear();
+        player.process (midi, n, baked.bpm, st);
+        tmp.setSize (2, n, false, false, true);
+        tmp.clear();
+        synth.renderNextBlock (tmp, midi, 0, n);
+        for (int ch = 0; ch < 2; ++ch) out.copyFrom (ch, pos, tmp, ch, 0, n);
+    }
+    return out;
+}
+
+juce::AudioBuffer<float> mixAndMaster (const std::vector<juce::AudioBuffer<float>>& parts, const std::vector<float>& gainsDb,
+                                       const FxParams& fp, double bpm, double sr, bool fxEnabled)
+{
+    constexpr int block = 512;
+    int total = 0;
+    for (auto& p : parts) total = juce::jmax (total, p.getNumSamples());
+    juce::AudioBuffer<float> mix (2, juce::jmax (1, total));
+    mix.clear();
+    for (size_t i = 0; i < parts.size(); ++i)
+    {
+        const float g = juce::Decibels::decibelsToGain (i < gainsDb.size() ? gainsDb[i] : 0.0f);
+        for (int ch = 0; ch < 2; ++ch)
+            mix.addFrom (ch, 0, parts[i], juce::jmin (ch, parts[i].getNumChannels() - 1), 0, parts[i].getNumSamples(), g);
+    }
+    FxChain fx;
+    fx.prepare (sr, block);
+    juce::AudioBuffer<float> tmp (2, block);
+    for (int pos = 0; pos < total; pos += block)
+    {
+        const int n = juce::jmin (block, total - pos);
+        tmp.setSize (2, n, false, false, true);
+        for (int ch = 0; ch < 2; ++ch) tmp.copyFrom (ch, 0, mix, ch, pos, n);
+        fx.process (tmp, fp, bpm, fxEnabled);
+        for (int ch = 0; ch < 2; ++ch) mix.copyFrom (ch, pos, tmp, ch, 0, n);
+    }
+    return mix;
+}
+
 void normalise (juce::AudioBuffer<float>& b, float peakDb)
 {
     const float mag = b.getMagnitude (0, b.getNumSamples());

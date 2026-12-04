@@ -38,6 +38,7 @@ jobs:
           Copy-Item packaging/README-Windows.txt $out/README.txt
           Copy-Item PROMPT.md $out/
           Copy-Item PROMPT-UPDATE-1.1.md $out/
+          Copy-Item PROMPT-UPDATE-1.2.md $out/
           Compress-Archive -Path "$out/*" -DestinationPath Arpventcha-Windows-x64.zip -Force
 
       - uses: actions/upload-artifact@v4
@@ -48,14 +49,16 @@ jobs:
       - name: Publish GitHub release (latest)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.${{ github.run_number }}
-          name: Arpventcha 1.1.${{ github.run_number }} (Windows x64)
+          tag_name: v1.2.${{ github.run_number }}
+          name: Arpventcha 1.2.${{ github.run_number }} (Windows x64)
           target_commitish: ${{ github.sha }}
           make_latest: true
           body: |
-            Arpventcha 1.1 — ambient fantasy arpeggio & motif generator.
-            New: strum types, keyed arp playback, restart on release, octave, velocity/gate lanes,
-            loop & overdub recording, Clear All, MIDI import, Mixer (ear-safety presets) and tape Echo.
+            Arpventcha 1.2 — ambient fantasy arpeggio & motif generator.
+            New: Left Hand tab (matching second part with its own preset / VST3), chords and strum in
+            exported MIDI / MP3 and recordings, Play fixed in chord mode, Rest and Loop End knobs,
+            velocity / gate locks + randomise, instrument templates with VST3 state, Batch tab,
+            export key / octave, key + tempo in file names, icons, octave transpose buttons.
             **Download:** `Arpventcha-Windows-x64.zip` below (Standalone `Arpventcha.exe` + `Arpventcha.vst3`).
             Built from ${{ github.sha }}.
           files: Arpventcha-Windows-x64.zip

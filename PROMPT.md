@@ -3,7 +3,9 @@
 > This is the engineering prompt the Arpventcha codebase was written from.
 > It turns the original feature wish-list into a precise, buildable spec.
 > The 1.1 update (strum, keyed playback, lanes, loop/overdub recording, mixer, echo) is specified in
-> [`PROMPT-UPDATE-1.1.md`](PROMPT-UPDATE-1.1.md).
+> [`PROMPT-UPDATE-1.1.md`](PROMPT-UPDATE-1.1.md), and the 1.2 update (left hand, baked exports with chords and
+> strum, rest / loop end, vel & gate locks, instrument templates with VST3 state, batch tab, export key /
+> octave, icons) in [`PROMPT-UPDATE-1.2.md`](PROMPT-UPDATE-1.2.md).
 
 ---
 

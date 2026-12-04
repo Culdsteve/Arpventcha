@@ -26,5 +26,14 @@ namespace Generator
     Clip variation (const Clip& source, juce::Random& rng);
 
     int rangeOctaves (float range);
+
+    /** Left hand that matches a right-hand clip: same key, scale, signature, bpm, progression and
+        length, generated `octavesBelow` octaves lower with the left hand's own mode/style/density. */
+    Clip generateLeftHand (const Clip& rightHand, const GenParams& p, int octavesBelow = 2);
+
+    /** Remove notes at random (0..1). Seeded: a higher amount removes a superset of the notes. */
+    void applyRests (Clip&, float amount, juce::int64 seed);
+    /** Delete notes that start in the last `beats` of the clip so FX tails can ring out. */
+    void applyLoopEnd (Clip&, double beats);
 }
 } // namespace arp

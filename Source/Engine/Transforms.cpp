@@ -154,4 +154,53 @@ Clip chain (const std::vector<Clip>& clips, const std::vector<int>& repeats)
     out.clampToLength();
     return out;
 }
+void transposeOctave (Clip& c, int octaves)
+{
+    const bool any = c.anySelected();
+    for (auto& n : c.notes)
+        if (! any || n.selected) n.pitch = juce::jlimit (0, 127, n.pitch + 12 * octaves);
+}
+
+void randomizeVelocities (Clip& c, juce::Random& r)
+{
+    const bool any = c.anySelected();
+    const double bpb = c.beatsPerBar();
+    const float base = 0.5f + r.nextFloat() * 0.2f, spread = 0.15f + r.nextFloat() * 0.25f;
+    for (auto& n : c.notes)
+    {
+        if (any && ! n.selected) continue;
+        float v = base + (r.nextFloat() * 2.0f - 1.0f) * spread * 0.5f;
+        if (std::abs (std::fmod (n.start + 1.0e-6, 1.0)) < 2.0e-6) v += 0.1f;   // on the beat
+        if (std::abs (std::fmod (n.start + 1.0e-6, bpb)) < 2.0e-6) v += 0.08f;  // downbeat
+        n.velocity = juce::jlimit (0.15f, 1.0f, v);
+    }
+}
+
+void randomizeGates (Clip& c, juce::Random& r)
+{
+    static const float feels[] = { 0.35f, 0.55f, 0.8f, 1.0f, 1.3f };   // staccato .. legato
+    const float feel = feels[r.nextInt (5)];
+    const bool any = c.anySelected();
+    for (auto& n : c.notes)
+    {
+        if (any && ! n.selected) continue;
+        float g = feel * (0.75f + r.nextFloat() * 0.5f);
+        if (r.nextFloat() < 0.15f) g = feels[r.nextInt (5)];             // the odd surprise
+        n.gate = juce::jlimit (0.1f, 2.0f, g);
+    }
+}
+
+void transposeForExport (Clip& c, int key, int octaves)
+{
+    int delta = 0;
+    if (key >= 0 && key < 12)
+    {
+        delta = ((key - c.key) % 12 + 12) % 12;
+        if (delta > 6) delta -= 12;            // nearest instance of the key
+        c.key = key;
+    }
+    delta += 12 * juce::jlimit (-4, 4, octaves);
+    if (delta == 0) return;
+    for (auto& n : c.notes) n.pitch = juce::jlimit (0, 127, n.pitch + delta);
+}
 } // namespace arp::Transforms

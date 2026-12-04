@@ -66,6 +66,10 @@ namespace ClipIO
     juce::File userSubDir (const juce::String&);  // Documents/Arpventcha/<sub>
     juce::String safeFileName (const juce::String& name);
     bool writeMidi (const Clip&, const juce::File&);
+    /** One track per clip (channel = track index + 1). Tempo / time signature from the first clip. */
+    bool writeMidiTracks (const std::vector<Clip>&, const juce::File&);
+    /** "D Lydian 90bpm - Name": key, scale and tempo in front of the clip name. */
+    juce::String exportBaseName (const Clip&);
     juce::File writeTempMidiForDrag (const Clip&);
 }
 } // namespace arp
