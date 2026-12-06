@@ -41,13 +41,20 @@ private:
     juce::TextButton saveClip { "Save Current Clip" }, loadClip { "Load To Sequencer" }, deleteClip { "Delete" },
                      selectBtn { "Select" }, selectAll { "Select All" }, addToChain { "Add Selected  >>" },
                      up { "Up" }, down { "Down" }, remove { "Remove" }, repPlus { "Repeat +" }, repMinus { "Repeat -" },
-                     clearChain { "Clear" }, build { "Build Chain" };
+                     clearChain { "Clear" }, build { "Build Chain" }, addSeq { "+ Add Sequencer to Chain" },
+                     exportMidi { "MIDI" }, exportMp3 { "MP3" }, exportWav { "WAV" };
+    IconButton chainPlay { IconButton::Play, "Play the chain (the sequencer clip is left untouched)" },
+               chainStop { IconButton::Stop, "Stop the chain and return to the sequencer clip" };
+    juce::Label exportLabel { {}, "Export chain:" };
+    std::unique_ptr<juce::FileChooser> chooser;
+    void exportChain (const juce::String& ext);
     juce::ComboBox keyBox, scaleBox, progBox;
     juce::Slider bpm;
     juce::Label chainInfo;
     juce::Rectangle<int> libArea, chainArea, ctxArea;
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override { refresh(); }
+    void status (const juce::String& s) { if (onStatus) onStatus (s); }
     void applyChainContext();
 };
 } // namespace arp

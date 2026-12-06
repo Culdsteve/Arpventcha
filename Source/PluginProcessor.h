@@ -28,20 +28,9 @@ namespace IDs
     inline const juce::String strumVary = "p_strumVary";
     inline const juce::String octave    = "p_octave";
     inline const juce::String restart   = "p_restart";
-    // left hand
-    inline const juce::String lhOn        = "lh_on";
-    inline const juce::String lhDensity   = "lh_density";
-    inline const juce::String lhRange     = "lh_range";
-    inline const juce::String lhRest      = "lh_rest";
-    inline const juce::String lhOctave    = "lh_octave";
-    inline const juce::String lhChord     = "lh_chord";
-    inline const juce::String lhChordType = "lh_chordType";
-    inline const juce::String lhLevel     = "lh_level";
 }
 
 struct ChainEntry { int clipIndex = 0; int repeats = 1; };
-
-enum Hand { RightHand = 0, LeftHand = 1 };
 
 class ArpventchaProcessor : public juce::AudioProcessor,
                             public juce::ChangeBroadcaster,
@@ -75,38 +64,34 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     juce::MidiKeyboardState keyboardState;
 
-    // ---- hands: which one the sequencer edits
-    int getActiveHand() const { return activeHand; }
-    void setActiveHand (int h);
-    bool isLeftHandOn() const { return apvts.getRawParameterValue (IDs::lhOn)->load() > 0.5f; }
-
-    // ---- clip & history (message thread). hand = -1 means the active hand.
-    const arp::Clip& getClip (int hand = -1) const { return H (hand).clip; }
-    void commitClip (arp::Clip c, bool pushUndo = true, int hand = -1);
-    void updateClipNoUndo (arp::Clip c, int hand = -1);  // live edits while dragging
-    void beginEditGesture();                              // snapshot for undo before a drag
-    bool canUndo() const { return H().historyIndex > 0; }
-    bool canRedo() const { return H().historyIndex < (int) H().history.size() - 1; }
+    // ---- clip & history (message thread)
+    const arp::Clip& getClip() const { return clip; }
+    void commitClip (arp::Clip c, bool pushUndo = true);
+    void updateClipNoUndo (arp::Clip c);     // live edits while dragging
+    void beginEditGesture();                 // snapshot for undo before a drag
+    bool canUndo() const { return historyIndex > 0; }
+    bool canRedo() const { return historyIndex < (int) history.size() - 1; }
     void undo();
     void redo();
 
     // ---- generator
-    arp::GenParams genParams (int hand) const;
-    void generateNew (bool newSeed = true);            // right hand (+ matching left hand)
+    arp::GenParams genParams() const;
+    void generateNew (bool newSeed = true);
     void regenerateFromKnobs();
-    void generateLeftHand (bool newSeed);
     void makeVariation();
     void rollDice();
-    void setGenMode (arp::GenMode m, int hand = RightHand) { hands[(size_t) hand]->genMode = m; }
-    arp::GenMode getGenMode (int hand = RightHand) const { return hands[(size_t) hand]->genMode; }
-    void setGenStyle (int s, int hand = RightHand) { hands[(size_t) hand]->genStyle = s; }
-    int getGenStyle (int hand = RightHand) const { return hands[(size_t) hand]->genStyle; }
+    void setGenMode (arp::GenMode m) { genMode = m; }
+    arp::GenMode getGenMode() const { return genMode; }
+    void setGenStyle (int s) { genStyle = s; }
+    int getGenStyle() const { return genStyle; }
+    void setGenSection (int s) { genSection = juce::jlimit (0, arp::Generator::sectionNames().size() - 1, s); }
+    int getGenSection() const { return genSection; }
 
-    // locks: keys like "key", "scale", "density", "vel", "gate", "lh"; true = protected from dice
+    // locks: keys like "key", "scale", "section", "density", "vel", "gate"; true = protected from dice
     bool isLocked (const juce::String& k) const { return locks.count (k) > 0 && locks.at (k); }
     void setLocked (const juce::String& k, bool v) { locks[k] = v; }
 
-    // ---- velocity / gate randomise (active hand, selected or all)
+    // ---- velocity / gate randomise (selected or all)
     void randomizeVelocities();
     void randomizeGates();
 
@@ -118,26 +103,23 @@ public:
     void seek (double beat);
     void setRecording (bool);
     void panic() { panicRequested.store (true); }
-    double getPlayheadBeat() const { return hands[0]->player.getPlayheadBeat(); }
-    /** Audition a note on the active hand's instrument without going through the arp. */
+    double getPlayheadBeat() const { return player.getPlayheadBeat(); }
+    /** Audition a note on the instrument without going through the arp. */
     void previewNote (int pitch, bool on);
     bool recLoop = false, recOverdub = false;
-    /** Notes captured so far in the current take for the active hand. */
-    const std::vector<arp::Note>& getRecordPreview() const { return H().recPreview; }
+    /** Notes captured so far in the current take. */
+    const std::vector<arp::Note>& getRecordPreview() const { return recPreview; }
     int getRecordPreviewVersion() const { return recPreviewVersion; }
-    std::array<bool, 128> getActiveOutNotes() const { return H().player.getActiveOut(); }
+    std::array<bool, 128> getActiveOutNotes() const { return player.getActiveOut(); }
     float getOutputLevel() const { return outLevel.load(); }
     bool snapRecording = true;
 
     // ---- synth presets & templates
-    void applySynthPreset (const arp::SynthPreset&);          // right hand (APVTS)
-    void applyLeftPreset (const arp::SynthPreset&);           // left hand
+    void applySynthPreset (const arp::SynthPreset&);
     arp::SynthPreset currentSynthAsPreset (const juce::String& name) const;
     juce::String currentPresetName { "Elven Aurora" }, currentPresetCategory { "Fantasy Pad" };
-    juce::String leftPresetName { "Felt Lullaby Piano" }, leftPresetCategory { "Dreamy Piano" };
     void applyEqPreset (int index);
     void randomSynthPreset (const juce::String& category = {});
-    void randomLeftPreset();
 
     bool saveInstrumentTemplate (const juce::String& name);
     bool loadInstrumentTemplate (const juce::File&);
@@ -154,27 +136,34 @@ public:
     // ---- export ("what you hear": chords, strum, octave, gate baked in)
     int exportKey = -1;       // -1 = original, 0..11 = C..B
     int exportOctave = 0;     // -2..+2
-    std::vector<arp::Clip> bakedClips (int passes = 1) const;         // [right, left?] transposed for export
-    std::vector<arp::Clip> bakeClips (const arp::Clip& right, const arp::Clip& left, int passes) const;
-    juce::String exportBaseName() const;                               // "D Lydian 90bpm - Name"
-    bool exportMidi (const juce::File&);
-    bool exportAudio (const juce::File&, int passes, double tailSeconds);
+    /** The clip as you hear it (performance settings baked in), transposed for export. */
+    arp::Clip bakeClip (const arp::Clip&, int passes = 1) const;
+    juce::String exportBaseName() const { return exportBaseName (clip); }   // "D Lydian 90bpm - Name"
+    juce::String exportBaseName (const arp::Clip&) const;
+    bool exportMidi (const juce::File& f) { return exportClipMidi (clip, f); }
+    bool exportAudio (const juce::File& f, int passes, double tail) { return exportClipAudio (clip, f, passes, tail); }
+    bool exportClipMidi (const arp::Clip&, const juce::File&);
+    bool exportClipAudio (const arp::Clip&, const juce::File&, int passes, double tailSeconds);
     juce::File writeTempMidiForDrag();
-    /** Render both hands (built-in synth or hosted VST3) + FX + mixer. Thread-safe w.r.t. the UI. */
-    juce::AudioBuffer<float> renderAudio (const std::vector<arp::Clip>& baked, double tailSeconds);
+    /** Render a baked clip (built-in synth or hosted VST3) + FX + mixer. */
+    juce::AudioBuffer<float> renderAudio (const arp::Clip& baked, double tailSeconds);
 
     // ---- batch
-    struct BatchItem { arp::Clip right, left; };
-    /** Fresh random right + matching left hand (thread-safe: reads only atomics and `context`). */
-    BatchItem makeRandomPair (const arp::Clip& context, juce::Random&, bool dice) const;
-    /** Bakes and writes one batch item; returns the base file name used, or empty on failure. */
-    juce::String exportItem (const BatchItem&, const juce::File& folder, bool midi, bool mp3, bool wav);
+    /** Fresh random clip (thread-safe: reads only atomics and `context`). */
+    arp::Clip makeRandomClip (const arp::Clip& context, juce::Random&, bool dice) const;
+    /** Bakes and writes one clip; returns the base file name used, or empty on failure. */
+    juce::String exportItem (const arp::Clip&, const juce::File& folder, bool midi, bool mp3, bool wav);
 
     // ---- pattern section
     std::vector<arp::Clip> library;
     std::vector<ChainEntry> chain;
     void saveClipToLibrary();
+    void addSequencerToChain();
     void buildChainIntoSequencer();
+    arp::Clip chainClip() const;            // the chain as one clip (empty if no chain)
+    bool playChain();                       // plays the chain without touching the sequencer clip
+    void stopChain();
+    bool isChainPlaying() const { return chainPlaying; }
 
     // ---- editing / import
     void clearAll();
@@ -186,12 +175,12 @@ public:
     float getCompReductionDb() const { return fxChain.getMixer().getCompReductionDb(); }
     float getLimiterReductionDb() const { return fxChain.getMixer().getLimiterReductionDb(); }
 
-    // ---- hosted VST3 instruments (one slot per hand)
+    // ---- hosted VST3 instrument
     juce::AudioPluginFormatManager formatManager;
     juce::KnownPluginList knownPlugins;
-    bool loadHostedPlugin (const juce::PluginDescription&, juce::String& error, int hand = RightHand);
-    void unloadHostedPlugin (int hand = RightHand);
-    juce::AudioPluginInstance* getHostedPlugin (int hand = RightHand) const { return hands[(size_t) hand]->hosted.get(); }
+    bool loadHostedPlugin (const juce::PluginDescription&, juce::String& error);
+    void unloadHostedPlugin();
+    juce::AudioPluginInstance* getHostedPlugin() const { return hosted.get(); }
     juce::File knownPluginsFile() const { return arp::ClipIO::userDir().getChildFile ("KnownPlugins.xml"); }
     void saveKnownPlugins();
 
@@ -200,48 +189,39 @@ public:
     float uiScale = 1.0f;
 
     arp::SynthParams synthParamsSnapshot() const;
-    arp::SynthParams leftSynthParams() const;
     arp::FxParams fxParamsSnapshot() const;
-    arp::ArpPlayer::Settings playerSettings (int hand, bool transport) const;
+    arp::ArpPlayer::Settings playerSettings (bool transport) const;
 
 private:
-    struct HandState
-    {
-        arp::Clip clip;
-        std::vector<arp::Clip> history;
-        int historyIndex = -1;
-        std::vector<std::shared_ptr<const arp::Clip>> retired;
-        arp::ArpPlayer player;
-        arp::HybridSynth synth;
-        arp::GenMode genMode = arp::GenMode::Arp;
-        int genStyle = 0;
-        juce::int64 seed = 1;
-        std::vector<arp::RecEvent> recEvents;
-        std::vector<arp::Note> recPreview;
-        double recStartPos = 0;
-        std::unique_ptr<juce::AudioPluginInstance> hosted;
-        juce::CriticalSection hostedLock;
-        juce::AudioBuffer<float> hostBuffer, mixBuffer;
-        juce::MidiBuffer midi, hostedMidi;
-    };
-    std::array<std::unique_ptr<HandState>, 2> hands;
-    int activeHand = RightHand;
-    HandState& H (int hand = -1) { return *hands[(size_t) (hand < 0 ? activeHand : juce::jlimit (0, 1, hand))]; }
-    const HandState& H (int hand = -1) const { return *hands[(size_t) (hand < 0 ? activeHand : juce::jlimit (0, 1, hand))]; }
+    arp::Clip clip;
+    std::vector<arp::Clip> history;
+    int historyIndex = -1;
+    std::vector<std::shared_ptr<const arp::Clip>> retired;   // keeps audio-side clips alive
+    arp::ArpPlayer player;
+    arp::HybridSynth synth;
+    arp::GenMode genMode = arp::GenMode::Arp;
+    int genStyle = 0, genSection = 0;
+    juce::int64 seed = 1;
+    std::vector<arp::RecEvent> recEvents;
+    std::vector<arp::Note> recPreview;
+    double recStartPos = 0;
+    std::unique_ptr<juce::AudioPluginInstance> hosted;
+    juce::CriticalSection hostedLock;
+    juce::AudioBuffer<float> hostBuffer;
+    juce::MidiBuffer hostedMidi;
+    bool chainPlaying = false;
 
     void timerCallback() override;
     void parameterChanged (const juce::String&, float) override;
-    void pushClipToAudio (int hand);
-    void syncLeftContext();
-    arp::Clip postProcess (arp::Clip, int hand, juce::int64 seed) const;
-    static void adoptContext (arp::Clip& left, const arp::Clip& right);
-    void replaceCurrent (int hand, arp::Clip c);   // change without a new undo step
+    void pushClipToAudio();
+    arp::Clip postProcess (arp::Clip, juce::int64 seed) const;
+    void replaceCurrent (arp::Clip c);   // change without a new undo step
     void diceContext (arp::Clip&, juce::Random&) const;
-    juce::AudioBuffer<float> renderHostedPart (const arp::Clip& baked, int hand, double sr, double tail);
+    juce::AudioBuffer<float> renderHosted (const arp::Clip& baked, double sr, double tail);
     juce::ValueTree extraState() const;
     void restoreExtraState (const juce::ValueTree&);
-    juce::ValueTree hostedState (int hand) const;
-    void restoreHosted (const juce::ValueTree&, int hand);
+    juce::ValueTree hostedState() const;
+    void restoreHosted (const juce::ValueTree&);
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
@@ -251,25 +231,20 @@ private:
     arp::FxChain fxChain;
     std::atomic<bool> panicRequested { false };
     std::atomic<float> outLevel { 0 };
-    juce::MidiBuffer inMidi, outMidi;
 
     std::vector<std::pair<std::atomic<float>*, float arp::SynthParams::*>> synthRaw;
     std::vector<std::pair<std::atomic<float>*, float arp::FxParams::*>> fxRaw;
-
-    // left-hand built-in synth parameters (not APVTS): swapped under a spin lock
-    arp::SynthParams leftParams, leftParamsAudio;
-    juce::SpinLock leftParamsLock;
 
     // recording
     bool wasRecordingUi = false;
     int recPreviewVersion = 0;
     struct TakeNote { arp::Note note; double onBeat; double strum; };
-    std::vector<TakeNote> takeNotes (int hand, double nowBeat) const;
+    std::vector<TakeNote> takeNotes (double nowBeat) const;
     void finishRecording();
     juce::MidiMessageCollector previewCollector;
     juce::MidiBuffer previewMidi;
 
-    std::atomic<bool> regenPending { false }, lhRegenPending { false };
+    std::atomic<bool> regenPending { false };
     std::atomic<juce::uint32> lastKnobChange { 0 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ArpventchaProcessor)

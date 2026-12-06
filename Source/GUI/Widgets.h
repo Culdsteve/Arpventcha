@@ -39,7 +39,7 @@ private:
 class IconButton : public juce::Button
 {
 public:
-    enum Icon { Play, Stop, Record, Trash, Eraser, Brush, Pencil, Speaker, Skull, Square, Keyboard, Clock,
+    enum Icon { Play, Stop, Record, Trash, Eraser, Brush, Pencil, Speaker, Skull, Square, SelectAll, Cancel,
                 FatUp, FatDown, Pointer, SmallDice };
     IconButton (Icon i, const juce::String& tip, bool danger = false) : juce::Button ("icon"), icon (i), isDanger (danger) { setTooltip (tip); }
     void attach (juce::AudioProcessorValueTreeState&, const juce::String& paramId);

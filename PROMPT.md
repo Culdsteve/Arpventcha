@@ -5,7 +5,9 @@
 > The 1.1 update (strum, keyed playback, lanes, loop/overdub recording, mixer, echo) is specified in
 > [`PROMPT-UPDATE-1.1.md`](PROMPT-UPDATE-1.1.md), and the 1.2 update (left hand, baked exports with chords and
 > strum, rest / loop end, vel & gate locks, instrument templates with VST3 state, batch tab, export key /
-> octave, icons) in [`PROMPT-UPDATE-1.2.md`](PROMPT-UPDATE-1.2.md).
+> octave, icons) in [`PROMPT-UPDATE-1.2.md`](PROMPT-UPDATE-1.2.md). The 1.3 update (back to one track without the
+> left hand, song sections, pattern chain play / stop / export, toolbar icons) is in
+> [`PROMPT-UPDATE-1.3.md`](PROMPT-UPDATE-1.3.md).
 
 ---
 

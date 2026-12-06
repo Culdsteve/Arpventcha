@@ -14,28 +14,40 @@ The zip contains `Arpventcha.exe` (standalone) and `Arpventcha.vst3` (copy to
 
 ![Arpventcha main window](docs/images/main-elven-dusk.png)
 
-![Left Hand tab](docs/images/left-hand-tab.png)
+## ✨ New in 1.3
+
+Spec: [`PROMPT-UPDATE-1.3.md`](PROMPT-UPDATE-1.3.md).
+
+- **Song sections**: a new **Section** dropdown (with 🔒) above Arpeggio / Motif — *Free, Intro,
+  Verse, Pre-Chorus, Chorus, Bridge, Breakdown, Build-Up, Interlude, Outro, Ending*. The generated
+  MIDI is shaped to the section: an Intro starts thin and soft and grows in, a Chorus is dense, wide,
+  loud and accented, a Build-Up goes from sparse to very dense with a crescendo, an Ending thins out
+  and lands on a long tonic in the last bar, and so on. The Dice picks a section unless it is locked.
+- **Pattern chain**: **+ Add Sequencer to Chain** (one click), chain **▶ Play / ■ Stop** (plays the
+  chain without replacing the sequencer clip), and **Export MIDI / MP3 / WAV** of the whole chain.
+- **Back to one track**: the left hand is gone (tab, RIGHT / LEFT switch, second synth / VST3,
+  MIDI channel 2, second export track). The sequencer is the original single track again; 1.2
+  sessions and templates still load (their left-hand parts are ignored).
+- **Toolbar**: Draw, Paint, Erase, then **Select** as a mouse-pointer icon next to **Select All**
+  (dotted square) and **None** (cancel symbol). The keyboard and clock icons by Key and Time
+  signature are removed.
+
+![Patterns tab with a chain built from song sections](docs/images/patterns-ember-forge.png)
 
 ## ✨ New in 1.2
 
 Spec: [`PROMPT-UPDATE-1.2.md`](PROMPT-UPDATE-1.2.md).
 
-- **Left Hand** tab: a second, matching part. It follows the same rules as the right hand
-  (Arp / Motif, style, **Density**, **Range**, **Rest**, **Octave** (default −1), **Play As
-  Chord**), is generated from the right hand's key, scale, chords, tempo and length, and
-  regenerates with it (🔒 to keep it). Pick its own **synth preset** or its own **VST3**.
-  A **RIGHT / LEFT** switch in the toolbar chooses which hand the sequencer edits; the other
-  hand shows faintly behind. MIDI out: right hand channel 1, left hand channel 2.
+- *(A left hand part was added in 1.2 and removed again in 1.3.)*
 - **What you hear is what you export**: MIDI, MP3, WAV, drag-to-DAW and batch files now contain
-  the **chords from Play Arp As Chord**, the **strum**, octave and gate (two MIDI tracks, one per
-  hand). **Recording keeps the strum** too (Rec Quantize snaps the chord, not each strummed note).
+  the **chords from Play Arp As Chord**, the **strum**, octave and gate. **Recording keeps the strum** too (Rec Quantize snaps the chord, not each strummed note).
 - **Play button fixed with Play Arp As Chord**: Play now plays every note as the chord; Record
   starts the transport and records the chords.
 - **Rest** knob (random rests, seeded) and **Loop End** knob (default 1/4 bar, up to a whole bar)
   that empties the end of the last bar so delay / echo / reverb tails ring out.
 - **Velocity / Gate lanes** get a 🔒 lock and a 🎲 randomise button; the big Dice re-rolls them
   unless locked.
-- **Instrument templates** save both hands: built-in presets *or* VST3 instruments **with their
+- **Instrument templates** save built-in presets *or* VST3 instruments **with their
   current patch / preset state**. One click to load the whole setup (Synth or Instrument tab).
 - **Batch** tab: number of files (1–100), file type (MIDI, MP3, WAV and combinations), *Dice each
   file*, output folder, **Generate** (runs in the background, cancellable).
@@ -44,8 +56,8 @@ Spec: [`PROMPT-UPDATE-1.2.md`](PROMPT-UPDATE-1.2.md).
 - **Click anywhere in the sequencer** to move the playhead there (any tool). **Letter labels** on
   every note. **Octave up / down** transpose buttons (fat arrows).
 - **Icons**: universal ▶ ■ ● transport, trash can (Delete), eraser, paint brush, pencil, speaker
-  (Sound, crossed out when off), skull & crossbones (Panic), square (Maximize), keyboard (Key),
-  clock (Time signature). *Clear All* is now **Clear**.
+  (Sound, crossed out when off), skull & crossbones (Panic), square (Maximize). *Clear All* is
+  now **Clear**.
 
 ## ✨ New in 1.1
 
@@ -96,16 +108,21 @@ Each demo has its MIDI next to it.
 | 14 | **Prophecy of the Ruined Cinderpeak** | [Keyed motif on two keys](docs/audio/14-Prophecy-of-the-Ruined-Cinderpeak.mp3) · [MIDI](docs/audio/14-Prophecy-of-the-Ruined-Cinderpeak.mid) | Moonwell | Motif / Wave | A Natural Minor | 72 | Play-as-chord OFF, holding A + E, Octave -1 |
 | 15 | **Wheel of the Moonlit Willowmere** | [Bright bells, Crystal Bell Tamer](docs/audio/15-Wheel-of-the-Moonlit-Willowmere.mp3) · [MIDI](docs/audio/15-Wheel-of-the-Moonlit-Willowmere.mid) | Starlight Bells | Arp / Cascade (chord: Octave) | E Lydian | 96 | Mixer: Crystal Bell Tamer, Strum: Swell |
 | 16 | **Old Library Stair** | [Lo-fi cassette keys (Down-Up)](docs/audio/16-Old-Library-Stair.mp3) · [MIDI](docs/audio/16-Old-Library-Stair.mid) | Dream Keys | Arp / Broken (chord: Power (5th)) | F Dorian | 80 | Mixer: Lo-Fi Cassette Calm, Strum: Down-Up, Echo |
-| 17 | **Elderglade Spiral** | [Two hands: harp over felt piano](docs/audio/17-D-Lydian-84bpm-Elderglade-Spiral.mp3) · [MIDI, 2 tracks](docs/audio/17-D-Lydian-84bpm-Elderglade-Spiral.mid) | Elven Harp + LH Felt Lullaby Piano | Arp / Up-Down | D Lydian | 84 | Left hand (Arp / Up, Octave -1) + right hand, Rest 10%, Loop End 1/4 |
-| 18 | **Runic Serenade** | [Chord mode from Play + Down strum](docs/audio/18-A-Dorian-76bpm-Runic-Serenade.mp3) · [MIDI, 2 tracks](docs/audio/18-A-Dorian-76bpm-Runic-Serenade.mid) | Silver Dulcimer + LH Warm Hearth Pad | Motif / Arch (chord: Sus2) | A Dorian | 76 | Play As Chord (Sus2) from the Play button, Strum Down 120 ms, LH chords (5th) |
-| 19 | **Lattice of the Feywild Aerie** | [Rests + loop end + tape echo tails](docs/audio/19-G-Major-Pentatonic-92bpm-Lattice-of-the-Feywild-Aerie.mp3) · [MIDI, 2 tracks](docs/audio/19-G-Major-Pentatonic-92bpm-Lattice-of-the-Feywild-Aerie.mid) | Music Box + LH Moonwell | Arp / Sparkle | G Major Pentatonic | 92 | Rest 35%, Loop End 1/2 bar so the echo rings out |
-| 20 | **Duskforged Deepkeep Spiral** | [Export key E, octave +1](docs/audio/20-E-Natural-Minor-88bpm-Duskforged-Deepkeep-Spiral.mp3) · [MIDI, 2 tracks](docs/audio/20-E-Natural-Minor-88bpm-Duskforged-Deepkeep-Spiral.mid) | Crystal Chime + LH Rhodes of Rivendale | Arp / Broken | E Natural Minor | 88 | Generated in A minor, exported in E (+1 octave): file name says E |
+| 17 | **Runic Serenade** | [Chord mode from Play + Down strum](docs/audio/17-A-Dorian-76bpm-Runic-Serenade.mp3) · [MIDI](docs/audio/17-A-Dorian-76bpm-Runic-Serenade.mid) | Silver Dulcimer | Motif / Arch (chord: Sus2) | A Dorian | 76 | Play As Chord (Sus2) from the Play button, Strum Down 120 ms |
+| 18 | **Lattice of the Feywild Aerie** | [Rests + loop end + tape echo tails](docs/audio/18-G-Major-Pentatonic-92bpm-Lattice-of-the-Feywild-Aerie.mp3) · [MIDI](docs/audio/18-G-Major-Pentatonic-92bpm-Lattice-of-the-Feywild-Aerie.mid) | Music Box | Arp / Sparkle | G Major Pentatonic | 92 | Rest 35%, Loop End 1/2 bar so the echo rings out |
+| 19 | **Duskforged Deepkeep Spiral** | [Export key E, octave +1](docs/audio/19-E-Natural-Minor-88bpm-Duskforged-Deepkeep-Spiral.mp3) · [MIDI](docs/audio/19-E-Natural-Minor-88bpm-Duskforged-Deepkeep-Spiral.mid) | Crystal Chime | Arp / Broken | E Natural Minor | 88 | Generated in A minor, exported in E (+1 octave): file name says E |
+| 20 | **Spiral of the Moonlit Faewood Intro** | [Section: Intro](docs/audio/20-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Intro.mp3) · [MIDI](docs/audio/20-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Intro.mid) | Elven Harp | Arp / Up-Down, Section Intro | D Lydian | 84 | Song section "Intro" (same seed as the other sections) |
+| 21 | **Spiral of the Moonlit Faewood Chorus** | [Section: Chorus](docs/audio/21-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Chorus.mp3) · [MIDI](docs/audio/21-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Chorus.mid) | Elven Harp | Arp / Up-Down, Section Chorus | D Lydian | 84 | Song section "Chorus" (same seed as the other sections) |
+| 22 | **Spiral of the Moonlit Faewood Build-Up** | [Section: Build-Up](docs/audio/22-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-BuildUp.mp3) · [MIDI](docs/audio/22-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-BuildUp.mid) | Elven Harp | Arp / Up-Down, Section Build-Up | D Lydian | 84 | Song section "Build-Up" (same seed as the other sections) |
+| 23 | **Spiral of the Moonlit Faewood Ending** | [Section: Ending](docs/audio/23-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Ending.mp3) · [MIDI](docs/audio/23-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Ending.mid) | Elven Harp | Arp / Up-Down, Section Ending | D Lydian | 84 | Song section "Ending" (same seed as the other sections) |
+| 24 | **Spiral of the Moonlit Faewood Saga** | [Song from sections (pattern chain)](docs/audio/24-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Saga.mp3) · [MIDI](docs/audio/24-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Saga.mid) | Elven Harp | Arp / Up-Down, chained sections | D Lydian | 84 | Intro, Verse x2, Chorus x2, Ending chained in the pattern chain, tape echo |
 
 Demos 11–16 show the 1.1 features (strum, tape echo, keyed playback, mixer presets).
-Demos 17–20 show 1.2: **both hands** (right hand + matching left hand with its own instrument),
-chord mode played from the Play button with strum, rests + loop end letting the echo ring out, and
-export key / octave. Their files are named the 1.2 way (key, scale, tempo first) and their MIDI
-files have **two tracks** (right hand, left hand) with the chords and strums baked in. Every demo
+Demos 17–19 show 1.2: chord mode played from the Play button with strum, rests + loop end letting
+the echo ring out, and export key / octave. Demos 20–23 show 1.3 **song sections**: the same seed
+and style generated as Intro, Chorus, Build-Up and Ending. Demo 24 is a small **song built in the
+pattern chain** from sections (Intro, Verse ×2, Chorus ×2, Ending). Files from 17 on are named the
+1.2 way (key, scale, tempo first) with the chords and strums baked into the MIDI. Every demo
 runs through the new **Mixer** (default preset *Ear-Safe Ambient*) and is mastered with 2 dB of
 headroom so MP3 playback never clips (true peak ≤ −0.8 dBTP, about −12 LUFS).
 
@@ -125,18 +142,20 @@ A player page with all demos is in [`docs/index.html`](docs/index.html) (enable 
 - **Random mood-matched names** for every arp/motif ("Moonlit Elderglade Lullaby",
   "Ashen Throne Procession", …). The name is shown on the main screen and used as the file name
   for MIDI, MP3, WAV and preset export.
+- **Song sections** (Intro, Verse, Pre-Chorus, Chorus, Bridge, Breakdown, Build-Up, Interlude,
+  Outro, Ending) shape density, register, dynamics and phrase endings to fit the part of the song.
 - 🎲 **Dice** randomizes every unlocked setting. Every generator control has a 🔒 lock.
 - **Variation** button: in-scale mutation of the current clip.
 
-**Sequencer / piano roll** (two polyphonic tracks: right hand and left hand)
-- Select (marquee, move, resize), Draw, Paint (single-note paint), Erase, Select All / None,
+**Sequencer / piano roll** (polyphonic)
+- Draw, Paint (single-note paint), Erase, Select (pointer: marquee, move, resize), Select All / None,
   Delete, Duplicate, snap (1/4 … 1/32, triplets, off), zoom, Alt+wheel velocity.
 - Quantize, Humanize, **Lengths**, **Slide** (random left/right), **Scatter** (random up/down in
   scale), and ← → ↑ ↓ arrow buttons. MIDI is quantized to grid by default.
 - Shows Note, Key, Scale, Sig, BPM and a clickable **chord progression lane**; all editable.
 - **Velocity** and **Gate** lanes (paint by dragging, or click one stem).
 - Click anywhere in the sequencer to move the playhead; letter labels on every note;
-  octave up / down buttons; RIGHT / LEFT hand switch.
+  octave up / down buttons.
 - **Clear**, **Import MIDI** (button or drag-and-drop).
 - Undo / Redo arrow buttons (Ctrl+Z / Ctrl+Y).
 
@@ -158,7 +177,7 @@ A player page with all demos is in [`docs/index.html`](docs/index.html) (enable 
   with envelope), 2-op **FM** with feedback, **physical modeling** (Karplus-Strong string + struck
   bar), and a **formant choir**. 45 factory presets (pads, fantasy pads, bells, dreamy piano, choir,
   ambience, harps, music box, flutes, strings, drones) + **intelligent random preset generator**.
-- Or load any **VST3 instrument** on either hand (scan / browse / open its editor).
+- Or load any **VST3 instrument** (scan / browse / open its editor).
 - FX: **EQ** with presets matched to instrument types, **Unison** ensemble, **Chorus**,
   tempo-synced ping-pong **Delay**, tape **Echo** (wow & flutter), **Reverb** with pre-delay.
 - **Mixer**: rumble cut, bass mono, harshness tamer, de-esser, smooth highs, compressor, warmth,
@@ -170,7 +189,9 @@ A player page with all demos is in [`docs/index.html`](docs/index.html) (enable 
 **Patterns**
 - Library of saved clips and recordings with **Select** / **Select All**, a **chain** with
   repeats, and key/scale/BPM/progression controls. The chain is conformed to the first clip's
-  key, scale and BPM, then built into the sequencer as one long motif.
+  key, scale and BPM.
+- **+ Add Sequencer to Chain**, chain **Play / Stop** (the sequencer clip stays as it is),
+  **Export MIDI / MP3 / WAV** of the chain, or **Build Chain** into the sequencer as one long motif.
 
 **GUI**
 - Scalable (50–200 %, free resize) with a **Maximize** button.
@@ -203,8 +224,9 @@ build/ArpventchaRender_artefacts/Release/ArpventchaRender docs/audio    # re-ren
 | `PROMPT.md` | The build prompt/spec this code was written from |
 | `PROMPT-UPDATE-1.1.md` | The 1.1 update prompt (strum, keyed playback, lanes, recording modes, mixer, echo) |
 | `PROMPT-UPDATE-1.2.md` | The 1.2 update prompt (left hand, baked exports, rest / loop end, batch, export key, icons) |
+| `PROMPT-UPDATE-1.3.md` | The 1.3 update prompt (one track again, song sections, chain play / export, toolbar icons) |
 | `Source/Engine/` | Music theory, clip model, generator, names, transforms, real-time player (keyed / chord mode, strum, recording), mixer, hybrid synth + presets, FX chain, MP3 writer, offline renderer |
-| `Source/GUI/` | Themes/look-and-feel, piano roll, synth/FX/pattern/instrument/left-hand/batch panels, icon widgets |
+| `Source/GUI/` | Themes/look-and-feel, piano roll, synth/FX/pattern/instrument/batch panels, icon widgets |
 | `Source/PluginProcessor.*` | Parameters, state, undo history, recording, VST3 hosting, export |
 | `Source/PluginEditor.*` | Scalable main window |
 | `Tools/RenderDemos.cpp` | Headless demo renderer and engine self-test |

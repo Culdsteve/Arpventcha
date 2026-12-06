@@ -30,9 +30,9 @@
   <p class="tag">Ambient fantasy arpeggio &amp; motif generator &mdash; Windows standalone + VST3 for RPG soundtracks.</p>
   <a class="dl" href="https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-Windows-x64.zip">Download for Windows (x64)</a>
   <img src="images/main-elven-dusk.png" alt="Arpventcha main window">
-  <img src="images/left-hand-tab.png" alt="Arpventcha Left Hand tab">
+  <img src="images/patterns-ember-forge.png" alt="Arpventcha Patterns tab: a chain built from song sections">
   <h2>Audio demos</h2>
-  <p class="tag">Rendered by the plugin's own engine. Each title is the name Arpventcha generated for that clip. Demos 11&ndash;16 show the 1.1 features: strum, tape echo, keyed playback and mixer presets. Demos 17&ndash;20 show 1.2: right hand + matching left hand, chord mode from the Play button with strum, rests + loop end with echo tails, and export key / octave (file names start with key, scale and tempo; MIDI has one track per hand).</p>
+  <p class="tag">Rendered by the plugin's own engine. Each title is the name Arpventcha generated for that clip. Demos 11&ndash;16 show the 1.1 features: strum, tape echo, keyed playback and mixer presets. Demos 17&ndash;19 show 1.2: chord mode from the Play button with strum, rests + loop end with echo tails, and export key / octave (file names start with key, scale and tempo). Demos 20&ndash;23 show the 1.3 song sections (Intro, Chorus, Build-Up, Ending from the same seed) and demo 24 is a song built in the pattern chain from sections.</p>
     <article class="demo">
       <div class="meta"><span class="num">01</span><div><h3>Stair of the Starlit Willowmere</h3><p>Elven harp arpeggio &middot; Elven Harp &middot; Arp / Harp Sweep &middot; D Lydian &middot; 84 bpm</p></div></div>
       <audio controls preload="none" src="audio/01-Stair-of-the-Starlit-Willowmere.mp3"></audio>
@@ -114,24 +114,44 @@
       <a class="mid" href="audio/16-Old-Library-Stair.mid" download>MIDI</a>
     </article>
     <article class="demo">
-      <div class="meta"><span class="num">17</span><div><h3>Elderglade Spiral</h3><p>Two hands: harp over felt piano &middot; Elven Harp + LH Felt Lullaby Piano &middot; Arp / Up-Down &middot; D Lydian &middot; 84 bpm &middot; <b>Left hand (Arp / Up, Octave -1) + right hand, Rest 10%, Loop End 1/4</b></p></div></div>
-      <audio controls preload="none" src="audio/17-D-Lydian-84bpm-Elderglade-Spiral.mp3"></audio>
-      <a class="mid" href="audio/17-D-Lydian-84bpm-Elderglade-Spiral.mid" download>MIDI (2 tracks)</a>
+      <div class="meta"><span class="num">17</span><div><h3>Runic Serenade</h3><p>Chord mode from Play + Down strum &middot; Silver Dulcimer &middot; Motif / Arch (chord: Sus2) &middot; A Dorian &middot; 76 bpm &middot; <b>Play As Chord (Sus2) from the Play button, Strum Down 120 ms</b></p></div></div>
+      <audio controls preload="none" src="audio/17-A-Dorian-76bpm-Runic-Serenade.mp3"></audio>
+      <a class="mid" href="audio/17-A-Dorian-76bpm-Runic-Serenade.mid" download>MIDI</a>
     </article>
     <article class="demo">
-      <div class="meta"><span class="num">18</span><div><h3>Runic Serenade</h3><p>Chord mode from Play + Down strum &middot; Silver Dulcimer + LH Warm Hearth Pad &middot; Motif / Arch (chord: Sus2) &middot; A Dorian &middot; 76 bpm &middot; <b>Play As Chord (Sus2) from the Play button, Strum Down 120 ms, LH chords (5th)</b></p></div></div>
-      <audio controls preload="none" src="audio/18-A-Dorian-76bpm-Runic-Serenade.mp3"></audio>
-      <a class="mid" href="audio/18-A-Dorian-76bpm-Runic-Serenade.mid" download>MIDI (2 tracks)</a>
+      <div class="meta"><span class="num">18</span><div><h3>Lattice of the Feywild Aerie</h3><p>Rests + loop end + tape echo tails &middot; Music Box &middot; Arp / Sparkle &middot; G Major Pentatonic &middot; 92 bpm &middot; <b>Rest 35%, Loop End 1/2 bar so the echo rings out</b></p></div></div>
+      <audio controls preload="none" src="audio/18-G-Major-Pentatonic-92bpm-Lattice-of-the-Feywild-Aerie.mp3"></audio>
+      <a class="mid" href="audio/18-G-Major-Pentatonic-92bpm-Lattice-of-the-Feywild-Aerie.mid" download>MIDI</a>
     </article>
     <article class="demo">
-      <div class="meta"><span class="num">19</span><div><h3>Lattice of the Feywild Aerie</h3><p>Rests + loop end + tape echo tails &middot; Music Box + LH Moonwell &middot; Arp / Sparkle &middot; G Major Pentatonic &middot; 92 bpm &middot; <b>Rest 35%, Loop End 1/2 bar so the echo rings out</b></p></div></div>
-      <audio controls preload="none" src="audio/19-G-Major-Pentatonic-92bpm-Lattice-of-the-Feywild-Aerie.mp3"></audio>
-      <a class="mid" href="audio/19-G-Major-Pentatonic-92bpm-Lattice-of-the-Feywild-Aerie.mid" download>MIDI (2 tracks)</a>
+      <div class="meta"><span class="num">19</span><div><h3>Duskforged Deepkeep Spiral</h3><p>Export key E, octave +1 &middot; Crystal Chime &middot; Arp / Broken &middot; E Natural Minor &middot; 88 bpm &middot; <b>Generated in A minor, exported in E (+1 octave): file name says E</b></p></div></div>
+      <audio controls preload="none" src="audio/19-E-Natural-Minor-88bpm-Duskforged-Deepkeep-Spiral.mp3"></audio>
+      <a class="mid" href="audio/19-E-Natural-Minor-88bpm-Duskforged-Deepkeep-Spiral.mid" download>MIDI</a>
     </article>
     <article class="demo">
-      <div class="meta"><span class="num">20</span><div><h3>Duskforged Deepkeep Spiral</h3><p>Export key E, octave +1 &middot; Crystal Chime + LH Rhodes of Rivendale &middot; Arp / Broken &middot; E Natural Minor &middot; 88 bpm &middot; <b>Generated in A minor, exported in E (+1 octave): file name says E</b></p></div></div>
-      <audio controls preload="none" src="audio/20-E-Natural-Minor-88bpm-Duskforged-Deepkeep-Spiral.mp3"></audio>
-      <a class="mid" href="audio/20-E-Natural-Minor-88bpm-Duskforged-Deepkeep-Spiral.mid" download>MIDI (2 tracks)</a>
+      <div class="meta"><span class="num">20</span><div><h3>Spiral of the Moonlit Faewood Intro</h3><p>Section: Intro &middot; Elven Harp &middot; Arp / Up-Down, Section Intro &middot; D Lydian &middot; 84 bpm &middot; <b>Song section &quot;Intro&quot; (same seed as the other sections)</b></p></div></div>
+      <audio controls preload="none" src="audio/20-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Intro.mp3"></audio>
+      <a class="mid" href="audio/20-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Intro.mid" download>MIDI</a>
+    </article>
+    <article class="demo">
+      <div class="meta"><span class="num">21</span><div><h3>Spiral of the Moonlit Faewood Chorus</h3><p>Section: Chorus &middot; Elven Harp &middot; Arp / Up-Down, Section Chorus &middot; D Lydian &middot; 84 bpm &middot; <b>Song section &quot;Chorus&quot; (same seed as the other sections)</b></p></div></div>
+      <audio controls preload="none" src="audio/21-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Chorus.mp3"></audio>
+      <a class="mid" href="audio/21-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Chorus.mid" download>MIDI</a>
+    </article>
+    <article class="demo">
+      <div class="meta"><span class="num">22</span><div><h3>Spiral of the Moonlit Faewood Build-Up</h3><p>Section: Build-Up &middot; Elven Harp &middot; Arp / Up-Down, Section Build-Up &middot; D Lydian &middot; 84 bpm &middot; <b>Song section &quot;Build-Up&quot; (same seed as the other sections)</b></p></div></div>
+      <audio controls preload="none" src="audio/22-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-BuildUp.mp3"></audio>
+      <a class="mid" href="audio/22-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-BuildUp.mid" download>MIDI</a>
+    </article>
+    <article class="demo">
+      <div class="meta"><span class="num">23</span><div><h3>Spiral of the Moonlit Faewood Ending</h3><p>Section: Ending &middot; Elven Harp &middot; Arp / Up-Down, Section Ending &middot; D Lydian &middot; 84 bpm &middot; <b>Song section &quot;Ending&quot; (same seed as the other sections)</b></p></div></div>
+      <audio controls preload="none" src="audio/23-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Ending.mp3"></audio>
+      <a class="mid" href="audio/23-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Ending.mid" download>MIDI</a>
+    </article>
+    <article class="demo">
+      <div class="meta"><span class="num">24</span><div><h3>Spiral of the Moonlit Faewood Saga</h3><p>Song from sections (pattern chain) &middot; Elven Harp &middot; Arp / Up-Down, chained sections &middot; D Lydian &middot; 84 bpm &middot; <b>Intro, Verse x2, Chorus x2, Ending chained in the pattern chain, tape echo</b></p></div></div>
+      <audio controls preload="none" src="audio/24-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Saga.mp3"></audio>
+      <a class="mid" href="audio/24-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Saga.mid" download>MIDI</a>
     </article>
 </main>
 </body>

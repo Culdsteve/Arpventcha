@@ -82,7 +82,7 @@ namespace
     }
 }
 
-Clip generate (const Clip& context, const GenParams& p)
+static Clip generateBase (const Clip& context, const GenParams& p)
 {
     Clip c = context;
     c.notes.clear();
@@ -313,16 +313,98 @@ Clip variation (const Clip& src, juce::Random& rng)
     c.name = NameGenerator::generate (c, rng);
     return c;
 }
-Clip generateLeftHand (const Clip& rightHand, const GenParams& p, int octavesBelow)
+juce::StringArray sectionNames()
 {
-    Clip ctx = rightHand;
-    ctx.notes.clear();
-    ctx.rootOctave = juce::jlimit (1, 6, rightHand.rootOctave - octavesBelow);
-    auto lp = p;
-    lp.lengthBars = juce::jmax (1, (int) std::round (rightHand.lengthBeats / rightHand.beatsPerBar()));
-    auto c = generate (ctx, lp);
-    c.name = rightHand.name;
-    c.grid = rightHand.grid;
+    return { "Free", "Intro", "Verse", "Pre-Chorus", "Chorus", "Bridge", "Breakdown", "Build-Up", "Interlude", "Outro", "Ending" };
+}
+
+namespace
+{
+struct SectionShape
+{
+    float density = 1, range = 1;   // multipliers on the knobs
+    float keepStart = 1, keepEnd = 1; // probability a note survives at the start / end of the clip
+    float velStart = 0, velEnd = 0;   // velocity offset at the start / end
+    int degreeShift = 0;              // in-scale contour shift
+    float accent = 0;                 // extra velocity on downbeats
+    double lengthMul = 1;             // note length multiplier
+};
+
+SectionShape shapeFor (int s)
+{
+    SectionShape x;
+    switch ((Section) s)
+    {
+        case Section::Intro:     x.density = 0.6f;  x.range = 0.7f; x.keepStart = 0.45f; x.keepEnd = 1.0f; x.velStart = -0.25f; x.velEnd = -0.05f; break;
+        case Section::Verse:     x.density = 0.8f;  x.range = 0.75f; x.velStart = -0.1f; x.velEnd = -0.1f; x.degreeShift = -1; break;
+        case Section::PreChorus: x.density = 0.95f; x.keepStart = 0.6f; x.keepEnd = 1.0f; x.velStart = -0.12f; x.velEnd = 0.08f; break;
+        case Section::Chorus:    x.density = 1.3f;  x.range = 1.25f; x.velStart = 0.08f; x.velEnd = 0.08f; x.accent = 0.12f; x.degreeShift = 2; break;
+        case Section::Bridge:    x.density = 0.85f; x.range = 1.1f; x.velStart = -0.04f; x.velEnd = -0.04f; x.degreeShift = 2; break;
+        case Section::Breakdown: x.density = 0.4f;  x.range = 0.6f; x.keepStart = 0.75f; x.keepEnd = 0.75f; x.velStart = -0.22f; x.velEnd = -0.22f; x.lengthMul = 2.0; break;
+        case Section::BuildUp:   x.density = 1.25f; x.range = 1.0f; x.keepStart = 0.25f; x.keepEnd = 1.0f; x.velStart = -0.3f; x.velEnd = 0.15f; x.degreeShift = 1; break;
+        case Section::Interlude: x.density = 0.7f;  x.range = 0.85f; x.velStart = -0.12f; x.velEnd = -0.12f; break;
+        case Section::Outro:     x.density = 0.8f;  x.keepStart = 1.0f; x.keepEnd = 0.35f; x.velStart = -0.05f; x.velEnd = -0.3f; break;
+        case Section::Ending:    x.density = 0.75f; x.keepStart = 0.9f; x.keepEnd = 0.3f; x.velStart = -0.05f; x.velEnd = -0.3f; break;
+        default: break;
+    }
+    return x;
+}
+} // namespace
+
+Clip generate (const Clip& context, const GenParams& p)
+{
+    if (p.section <= 0 || p.section >= sectionNames().size()) return generateBase (context, p);
+    const auto x = shapeFor (p.section);
+    auto q = p;
+    q.density = juce::jlimit (0.0f, 1.0f, p.density * x.density);
+    q.range = juce::jlimit (0.0f, 1.0f, p.range * x.range);
+    Clip c = generateBase (context, q);
+    if (c.notes.empty() || c.lengthBeats <= 0) return c;
+
+    c.sortNotes();
+    juce::Random r (p.seed * 7919 + p.section * 131 + 5);
+    const auto& sc = c.scale();
+    const double bpb = c.beatsPerBar();
+    std::vector<Note> out;
+    for (size_t i = 0; i < c.notes.size(); ++i)
+    {
+        Note n = c.notes[i];
+        const float t = (float) juce::jlimit (0.0, 1.0, n.start / c.lengthBeats);
+        const float keep = x.keepStart + (x.keepEnd - x.keepStart) * t;
+        const float roll = r.nextFloat();
+        if (i > 0 && roll > keep) continue;                       // always keep the first note
+        if (x.degreeShift != 0)
+        {
+            const int deg = Theory::pitchToDegree (c.rootMidi(), sc, Theory::snapToScale (n.pitch, c.key, sc));
+            n.pitch = juce::jlimit (0, 127, Theory::degreeToPitch (c.rootMidi(), sc, deg + x.degreeShift));
+        }
+        float v = n.velocity + x.velStart + (x.velEnd - x.velStart) * t;
+        if (x.accent > 0 && std::abs (std::fmod (n.start + 1.0e-6, bpb)) < 2.0e-6) v += x.accent;
+        n.velocity = juce::jlimit (0.12f, 1.0f, v);
+        n.length = juce::jmin (n.length * x.lengthMul, c.lengthBeats - n.start);
+        out.push_back (n);
+    }
+    c.notes = out;
+
+    if ((Section) p.section == Section::Ending)
+    {
+        // Resolve: the last bar is a single long tonic (plus its octave below).
+        const double lastBar = juce::jmax (0.0, c.lengthBeats - bpb);
+        c.notes.erase (std::remove_if (c.notes.begin(), c.notes.end(), [lastBar] (const Note& n) { return n.start >= lastBar - 1.0e-9; }),
+                       c.notes.end());
+        for (auto& n : c.notes) n.length = juce::jmin (n.length, lastBar - n.start);
+        Note tonic;
+        tonic.pitch = c.rootMidi();
+        tonic.start = lastBar;
+        tonic.length = bpb;
+        tonic.velocity = 0.55f;
+        c.notes.push_back (tonic);
+        Note low = tonic;
+        low.pitch = c.rootMidi() - 12;
+        low.velocity = 0.45f;
+        c.notes.push_back (low);
+    }
+    c.clampToLength();
     return c;
 }
 

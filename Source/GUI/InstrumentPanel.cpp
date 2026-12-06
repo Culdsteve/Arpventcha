@@ -15,8 +15,8 @@ struct ClosableWindow : juce::DocumentWindow
 InstrumentTemplateBox::InstrumentTemplateBox (ArpventchaProcessor& p) : proc (p)
 {
     setTextWhenNothingSelected ("Instrument templates...");
-    setTooltip ("Instrument templates store both hands: built-in synth presets, or the loaded VST3 instruments\n"
-                "together with their current patch / preset state. Load one to set everything up in one click.");
+    setTooltip ("Instrument templates store the built-in synth preset, or the loaded VST3 instrument\n"
+                "together with its current patch / preset state. Load one to set everything up in one click.");
     onChange = [this] { picked(); };
     refresh();
 }
@@ -39,7 +39,7 @@ void InstrumentTemplateBox::picked()
     if (id == 1)
     {
         juce::String def = proc.currentPresetName;
-        if (auto* h = proc.getHostedPlugin (0)) def = h->getName();
+        if (auto* h = proc.getHostedPlugin()) def = h->getName();
         auto* w = new juce::AlertWindow ("Save Instrument Template", "Template name:", juce::MessageBoxIconType::NoIcon);
         w->addTextEditor ("name", def);
         w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
@@ -52,7 +52,7 @@ void InstrumentTemplateBox::picked()
             if (name.isNotEmpty() && safe->proc.saveInstrumentTemplate (name))
             {
                 safe->refresh();
-                if (safe->onStatus) safe->onStatus ("Instrument template \"" + name + "\" saved (both hands, VST3 state included)");
+                if (safe->onStatus) safe->onStatus ("Instrument template \"" + name + "\" saved (VST3 state included)");
             }
         }), true);
     }
@@ -66,7 +66,7 @@ void InstrumentTemplateBox::picked()
     }
 }
 
-InstrumentPanel::InstrumentPanel (ArpventchaProcessor& p, int h, bool c) : proc (p), hand (h), compact (c)
+InstrumentPanel::InstrumentPanel (ArpventchaProcessor& p, bool c) : proc (p), compact (c)
 {
     if (! compact)
     {
@@ -134,7 +134,7 @@ InstrumentPanel::InstrumentPanel (ArpventchaProcessor& p, int h, bool c) : proc 
     unloadBtn.onClick = [this]
     {
         pluginWindow.reset();
-        proc.unloadHostedPlugin (hand);
+        proc.unloadHostedPlugin();
         if (onStatus) onStatus ("Using the built-in hybrid synth");
     };
 
@@ -166,27 +166,26 @@ void InstrumentPanel::refreshList()
 void InstrumentPanel::changeListenerCallback (juce::ChangeBroadcaster* src)
 {
     if (src == &proc.knownPlugins) { proc.saveKnownPlugins(); refreshList(); }
-    const juce::String who = hand == 0 ? "Right hand" : "Left hand";
-    if (auto* h = proc.getHostedPlugin (hand))
-        status.setText (who + " instrument: VST3  \"" + h->getName() + "\""
+    if (auto* h = proc.getHostedPlugin())
+        status.setText ("Instrument: VST3  \"" + h->getName() + "\""
                         + (compact ? juce::String() : "\nThe generated MIDI drives this plugin; FX chain and Mixer still apply."),
                         juce::dontSendNotification);
     else
-        status.setText (who + " instrument: built-in Hybrid Synth"
-                        + (compact ? juce::String (" (preset \"" + proc.leftPresetName + "\")")
+        status.setText ("Instrument: built-in Hybrid Synth"
+                        + (compact ? juce::String (" (preset \"" + proc.currentPresetName + "\")")
                                    : juce::String (" (subtractive + FM + physical model + choir).\n"
-                                                   "Load a VST3 instrument to play this hand with it instead.")),
+                                                   "Load a VST3 instrument to play with it instead.")),
                         juce::dontSendNotification);
     if (templates != nullptr && src == nullptr) templates->refresh();
-    editorBtn.setEnabled (proc.getHostedPlugin (hand) != nullptr);
-    unloadBtn.setEnabled (proc.getHostedPlugin (hand) != nullptr);
+    editorBtn.setEnabled (proc.getHostedPlugin() != nullptr);
+    unloadBtn.setEnabled (proc.getHostedPlugin() != nullptr);
 }
 
 void InstrumentPanel::load (const juce::PluginDescription& d)
 {
     pluginWindow.reset();
     juce::String err;
-    if (proc.loadHostedPlugin (d, err, hand))
+    if (proc.loadHostedPlugin (d, err))
     {
         if (onStatus) onStatus ("Loaded VST3 instrument \"" + d.name + "\"");
         openEditor();
@@ -196,7 +195,7 @@ void InstrumentPanel::load (const juce::PluginDescription& d)
 
 void InstrumentPanel::openEditor()
 {
-    auto* h = proc.getHostedPlugin (hand);
+    auto* h = proc.getHostedPlugin();
     if (h == nullptr) return;
     if (pluginWindow != nullptr) { pluginWindow->setVisible (true); pluginWindow->toFront (true); return; }
     juce::AudioProcessorEditor* content = h->hasEditor() ? h->createEditorIfNeeded() : nullptr;
@@ -212,7 +211,7 @@ void InstrumentPanel::openEditor()
 void InstrumentPanel::paint (juce::Graphics& g)
 {
     const auto* lf = dynamic_cast<FantasyLookAndFeel*> (&getLookAndFeel());
-    if (! compact) drawSection (g, area, "Right hand instrument", lf ? lf->theme() : Themes::all().front());
+    if (! compact) drawSection (g, area, "Instrument", lf ? lf->theme() : Themes::all().front());
 }
 
 void InstrumentPanel::resized()

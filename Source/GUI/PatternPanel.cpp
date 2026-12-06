@@ -52,8 +52,35 @@ PatternPanel::PatternPanel (ArpventchaProcessor& p) : proc (p)
         addAndMakeVisible (*l);
     }
     chainList.setMultipleSelectionEnabled (false);
-    for (auto* b : { &saveClip, &loadClip, &deleteClip, &selectBtn, &selectAll, &addToChain, &up, &down, &remove, &repPlus, &repMinus, &clearChain, &build })
+    for (auto* b : { &saveClip, &loadClip, &deleteClip, &selectBtn, &selectAll, &addToChain, &up, &down, &remove, &repPlus, &repMinus, &clearChain, &build,
+                     &addSeq, &exportMidi, &exportMp3, &exportWav })
         addAndMakeVisible (*b);
+    addAndMakeVisible (chainPlay);
+    addAndMakeVisible (chainStop);
+    addAndMakeVisible (exportLabel);
+    exportLabel.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
+    exportLabel.setJustificationType (juce::Justification::centredRight);
+    chainPlay.setClickingTogglesState (false);
+    addSeq.setTooltip ("Save the current sequencer clip to the library and add it to the end of the chain");
+    addSeq.onClick = [this]
+    {
+        proc.addSequencerToChain();
+        refresh();
+        status ("Added \"" + proc.getClip().name + "\" to the chain (part " + juce::String (proc.chain.size()) + ")");
+    };
+    chainPlay.onClick = [this]
+    {
+        if (proc.playChain()) status ("Playing the chain: \"" + proc.chainClip().name + "\"");
+        else status ("Add clips to the chain first");
+        refresh();
+    };
+    chainStop.onClick = [this] { proc.stopChain(); refresh(); status ("Chain stopped - back to the sequencer clip"); };
+    exportMidi.setTooltip ("Export the chain as MIDI (baked: chords, strum, octave, export key / octave)");
+    exportMp3.setTooltip ("Render the chain to MP3 (instrument, FX and Mixer)");
+    exportWav.setTooltip ("Render the chain to WAV (instrument, FX and Mixer)");
+    exportMidi.onClick = [this] { exportChain ("mid"); };
+    exportMp3.onClick = [this] { exportChain ("mp3"); };
+    exportWav.onClick = [this] { exportChain ("wav"); };
     build.setToggleState (true, juce::dontSendNotification);
     selectBtn.setTooltip ("Toggle selection of the highlighted clip (multi-select)");
 
@@ -138,6 +165,26 @@ PatternPanel::PatternPanel (ArpventchaProcessor& p) : proc (p)
 
 PatternPanel::~PatternPanel() { proc.removeChangeListener (this); }
 
+void PatternPanel::exportChain (const juce::String& ext)
+{
+    const auto c = proc.chainClip();
+    if (c.notes.empty()) { status ("Add clips to the chain first"); return; }
+    auto def = ClipIO::userSubDir ("Exports").getChildFile (ClipIO::safeFileName (proc.exportBaseName (c)) + "." + ext);
+    chooser = std::make_unique<juce::FileChooser> ("Export pattern chain", def, "*." + ext);
+    juce::Component::SafePointer<PatternPanel> safe (this);
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
+        [safe, ext, c] (const juce::FileChooser& fc)
+        {
+            if (safe == nullptr) return;
+            auto f = fc.getResult();
+            if (f == juce::File()) return;
+            f = f.withFileExtension (ext);
+            safe->status ("Exporting " + f.getFileName() + "...");
+            const bool ok = ext == "mid" ? safe->proc.exportClipMidi (c, f) : safe->proc.exportClipAudio (c, f, 1, 5.0);
+            safe->status (ok ? "Exported chain " + f.getFileName() : "Chain export failed");
+        });
+}
+
 void PatternPanel::applyChainContext()
 {
     if (proc.chain.empty()) return;
@@ -158,6 +205,9 @@ void PatternPanel::refresh()
     chainList.updateContent();
     libList.repaint();
     chainList.repaint();
+    chainPlay.setToggleState (proc.isChainPlaying(), juce::dontSendNotification);
+    for (auto* b : { &exportMidi, &exportMp3, &exportWav, &build }) b->setEnabled (! proc.chain.empty());
+    chainPlay.setEnabled (! proc.chain.empty());
     const bool has = ! proc.chain.empty() && proc.chain.front().clipIndex < (int) proc.library.size();
     for (auto* c : { (juce::Component*) &keyBox, (juce::Component*) &scaleBox, (juce::Component*) &progBox, (juce::Component*) &bpm })
         c->setEnabled (has);
@@ -174,7 +224,7 @@ void PatternPanel::refresh()
         chainInfo.setText ("Chain: " + juce::String (proc.chain.size()) + " parts, " + juce::String (beats / f.beatsPerBar(), 1)
                            + " bars. All parts follow the first clip's key, scale and BPM.", juce::dontSendNotification);
     }
-    else chainInfo.setText ("Save clips/recordings, select them, then add them to the chain.", juce::dontSendNotification);
+    else chainInfo.setText ("Click \"+ Add Sequencer to Chain\", or save clips, select them and add them.", juce::dontSendNotification);
 }
 
 void PatternPanel::paint (juce::Graphics& g)
@@ -204,6 +254,16 @@ void PatternPanel::resized()
     }
     {
         auto a = chainArea.reduced (8).withTrimmedTop (16);
+        auto top = a.removeFromTop (30);
+        chainPlay.setBounds (top.removeFromLeft (38).reduced (2, 1));
+        chainStop.setBounds (top.removeFromLeft (38).reduced (2, 1));
+        top.removeFromLeft (4);
+        addSeq.setBounds (top.removeFromLeft (190).reduced (2, 1));
+        exportWav.setBounds (top.removeFromRight (52).reduced (2, 1));
+        exportMp3.setBounds (top.removeFromRight (52).reduced (2, 1));
+        exportMidi.setBounds (top.removeFromRight (52).reduced (2, 1));
+        exportLabel.setBounds (top.removeFromRight (100));
+        a.removeFromTop (4);
         auto btns = a.removeFromBottom (30);
         const int bw = btns.getWidth() / 8;
         for (auto* b : { &up, &down, &remove, &repPlus, &repMinus, &clearChain })

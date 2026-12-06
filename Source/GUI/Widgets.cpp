@@ -262,28 +262,26 @@ void IconButton::drawIcon (juce::Graphics& g, Icon icon, juce::Rectangle<float> 
             g.drawRoundedRectangle (juce::Rectangle<float> (P (0.12f, 0.12f), P (0.88f, 0.88f)), s * 0.06f, s * 0.1f);
             g.fillRect (juce::Rectangle<float> (P (0.12f, 0.12f), P (0.88f, 0.28f)));
             break;
-        case Keyboard:
+        case SelectAll:
         {
-            auto body = juce::Rectangle<float> (P (0.04f, 0.18f), P (0.96f, 0.84f));
-            g.drawRoundedRectangle (body, s * 0.04f, s * 0.07f);
-            for (int k = 1; k < 5; ++k)
+            // dotted (marquee) square
+            const float lo = 0.1f, hi = 0.9f, d = 0.08f;
+            for (int i = 0; i < 6; ++i)
             {
-                const float u = 0.04f + 0.92f * (float) k / 5.0f;
-                g.drawLine (x + u * s, y + 0.2f * s, x + u * s, y + 0.82f * s, s * 0.05f);
+                const float u = lo + (hi - lo) * (float) i / 5.0f;
+                for (auto pt : { P (u, lo), P (u, hi), P (lo, u), P (hi, u) })
+                    g.fillEllipse (pt.x - d * 0.5f * s, pt.y - d * 0.5f * s, d * s, d * s);
             }
-            for (int k : { 1, 2, 4 })
-            {
-                const float u = 0.04f + 0.92f * (float) k / 5.0f;
-                g.fillRect (juce::Rectangle<float> (P (u - 0.06f, 0.18f), P (u + 0.06f, 0.56f)));
-            }
+            g.fillRoundedRectangle (juce::Rectangle<float> (P (0.34f, 0.34f), P (0.66f, 0.66f)), s * 0.05f);
             break;
         }
-        case Clock:
+        case Cancel:
         {
-            g.drawEllipse (juce::Rectangle<float> (P (0.08f, 0.08f), P (0.92f, 0.92f)), s * 0.08f);
-            juce::Path h;
-            h.startNewSubPath (P (0.5f, 0.22f)); h.lineTo (P (0.5f, 0.5f)); h.lineTo (P (0.7f, 0.62f));
-            stroke (h, 0.08f);
+            // circle with a diagonal slash
+            g.drawEllipse (juce::Rectangle<float> (P (0.1f, 0.1f), P (0.9f, 0.9f)), s * 0.1f);
+            juce::Path sl;
+            sl.startNewSubPath (P (0.24f, 0.24f)); sl.lineTo (P (0.76f, 0.76f));
+            stroke (sl, 0.1f);
             break;
         }
         case FatUp:

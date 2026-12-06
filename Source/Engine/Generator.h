@@ -3,6 +3,9 @@
 
 namespace arp
 {
+/** Song sections: the generated MIDI is shaped to fit the part of the song. */
+enum class Section { Free = 0, Intro, Verse, PreChorus, Chorus, Bridge, Breakdown, BuildUp, Interlude, Outro, Ending };
+
 struct GenParams
 {
     GenMode mode = GenMode::Arp;
@@ -11,6 +14,7 @@ struct GenParams
     float range = 0.4f;     // 0..1  -> 1..4 octaves
     int lengthBars = 4;     // 1..16
     juce::int64 seed = 1;
+    int section = 0;        // Section (0 = Free: no shaping)
 };
 
 namespace Generator
@@ -27,9 +31,8 @@ namespace Generator
 
     int rangeOctaves (float range);
 
-    /** Left hand that matches a right-hand clip: same key, scale, signature, bpm, progression and
-        length, generated `octavesBelow` octaves lower with the left hand's own mode/style/density. */
-    Clip generateLeftHand (const Clip& rightHand, const GenParams& p, int octavesBelow = 2);
+    /** "Free", "Intro", "Verse", ... (index = Section). */
+    juce::StringArray sectionNames();
 
     /** Remove notes at random (0..1). Seeded: a higher amount removes a superset of the notes. */
     void applyRests (Clip&, float amount, juce::int64 seed);
