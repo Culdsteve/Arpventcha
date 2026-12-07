@@ -87,6 +87,22 @@ public:
     void setGenSection (int s) { genSection = juce::jlimit (0, arp::Generator::sectionNames().size() - 1, s); }
     int getGenSection() const { return genSection; }
 
+    // ---- bass track: while on, every generated clip gets a matching bass (Clip::bass)
+    bool isBassOn() const { return bassOn; }
+    void setBassOn (bool on);
+    /** Rebuilds (or clears, when bass is off) the bass of `c` from its notes and progression. */
+    void refreshBass (arp::Clip& c) const;
+
+    // ---- note length (index into Transforms::noteLengthNames(); 0 = Free)
+    int getNoteLength() const { return noteLength; }
+    void setNoteLength (int index);
+
+    // ---- generator templates: every setting incl. locks, no notes
+    bool saveGeneratorTemplate (const juce::File&);
+    bool loadGeneratorTemplate (const juce::File&);
+    static juce::File generatorTemplateDir() { return arp::ClipIO::userSubDir ("Generator Templates"); }
+    static juce::String generatorTemplateExt() { return ".arpgen"; }
+
     // locks: keys like "key", "scale", "section", "density", "vel", "gate"; true = protected from dice
     bool isLocked (const juce::String& k) const { return locks.count (k) > 0 && locks.at (k); }
     void setLocked (const juce::String& k, bool v) { locks[k] = v; }
@@ -144,7 +160,7 @@ public:
     bool exportAudio (const juce::File& f, int passes, double tail) { return exportClipAudio (clip, f, passes, tail); }
     bool exportClipMidi (const arp::Clip&, const juce::File&);
     bool exportClipAudio (const arp::Clip&, const juce::File&, int passes, double tailSeconds);
-    juce::File writeTempMidiForDrag();
+    juce::StringArray writeTempMidiForDrag();   // melody (+ "... Bass.mid" when there is a bass)
     /** Render a baked clip (built-in synth or hosted VST3) + FX + mixer. */
     juce::AudioBuffer<float> renderAudio (const arp::Clip& baked, double tailSeconds);
 
@@ -214,7 +230,9 @@ private:
     void timerCallback() override;
     void parameterChanged (const juce::String&, float) override;
     void pushClipToAudio();
-    arp::Clip postProcess (arp::Clip, juce::int64 seed) const;
+    arp::Clip postProcess (arp::Clip, juce::int64 seed, int noteLen = -1) const;   // -1 = current note length
+    bool bassOn = false;
+    int noteLength = 0;
     void replaceCurrent (arp::Clip c);   // change without a new undo step
     void diceContext (arp::Clip&, juce::Random&) const;
     juce::AudioBuffer<float> renderHosted (const arp::Clip& baked, double sr, double tail);

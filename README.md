@@ -14,6 +14,32 @@ The zip contains `Arpventcha.exe` (standalone) and `Arpventcha.vst3` (copy to
 
 ![Arpventcha main window](docs/images/main-elven-dusk.png)
 
+## ✨ New in 1.4
+
+Spec: [`PROMPT-UPDATE-1.4.md`](PROMPT-UPDATE-1.4.md).
+
+- **Bass** button in the toolbar, between **FX** and **Quantize**. It adds a bass line that matches the
+  sequence: the chord root (from the progression lane) on every bar's downbeat, plus root / fifth /
+  octave on the beats where the melody plays, kept under the melody. Bass notes are drawn in **their own
+  colour** in the sequencer. While Bass is on, every new clip (New, Variation, knobs, Dice, sections,
+  import, Batch) gets a fresh matching bass; switching it off removes it (both undoable). The bass plays
+  through the instrument, FX and Mixer but is never chorded, strummed or recorded.
+- **Bass MIDI export:** when the clip has a bass, MIDI export (button, drag-to-DAW and Batch) writes
+  **two files**: the melody, and the bass with **Bass** after the name, e.g.
+  `D Lydian 84bpm Intro - Spiral of the Moonlit Faewood Bass.mid`. MP3 / WAV include the bass.
+- **Song type in file names:** the section (Intro, Verse, Pre-Chorus, Chorus, Bridge, Breakdown,
+  Build-Up, Interlude, Outro, Ending) goes after the BPM and right before the name:
+  `D Lydian 84bpm Ending - Name.mid`. "Free" adds nothing.
+- **Generator templates** (top bar → **Templates**): save the current app settings **including every
+  lock** (all knobs, performance, synth, FX and mixer parameters, mode / style / section, key, scale,
+  time signature, BPM, progression, note length, Bass on/off, export key / octave) to
+  `Documents/Arpventcha/Generator Templates/*.arpgen`, and load them back. No notes are stored; loading
+  regenerates the clip with the template's settings (undoable).
+- **Note length** dropdown with a 🔒 lock next to the chord progression: Free, 1/1, 1/2, 1/4., 1/4,
+  1/4 T, 1/8., 1/8, 1/8 T, 1/16, 1/16 T, 1/32, Legato. It sets every note in the sequencer (and the bass)
+  to that length and keeps applying to new clips; the Dice rolls it unless locked.
+- The rendered MP3 demos were removed from the repository to save space; the demo MIDI files stay.
+
 ## ✨ New in 1.3
 
 Spec: [`PROMPT-UPDATE-1.3.md`](PROMPT-UPDATE-1.3.md).
@@ -225,6 +251,7 @@ build/ArpventchaRender_artefacts/Release/ArpventchaRender docs/audio    # re-ren
 | `PROMPT-UPDATE-1.1.md` | The 1.1 update prompt (strum, keyed playback, lanes, recording modes, mixer, echo) |
 | `PROMPT-UPDATE-1.2.md` | The 1.2 update prompt (left hand, baked exports, rest / loop end, batch, export key, icons) |
 | `PROMPT-UPDATE-1.3.md` | The 1.3 update prompt (one track again, song sections, chain play / export, toolbar icons) |
+| `PROMPT-UPDATE-1.4.md` | The 1.4 update prompt (bass, song type in file names, generator templates, note length, audio clean-up) |
 | `Source/Engine/` | Music theory, clip model, generator, names, transforms, real-time player (keyed / chord mode, strum, recording), mixer, hybrid synth + presets, FX chain, MP3 writer, offline renderer |
 | `Source/GUI/` | Themes/look-and-feel, piano roll, synth/FX/pattern/instrument/batch panels, icon widgets |
 | `Source/PluginProcessor.*` | Parameters, state, undo history, recording, VST3 hosting, export |

@@ -40,6 +40,7 @@ jobs:
           Copy-Item PROMPT-UPDATE-1.1.md $out/
           Copy-Item PROMPT-UPDATE-1.2.md $out/
           Copy-Item PROMPT-UPDATE-1.3.md $out/
+          Copy-Item PROMPT-UPDATE-1.4.md $out/
           Compress-Archive -Path "$out/*" -DestinationPath Arpventcha-Windows-x64.zip -Force
 
       # The zip is published as a release asset below; no workflow artifact is stored
@@ -48,16 +49,16 @@ jobs:
       - name: Publish GitHub release (latest)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.${{ github.run_number }}
-          name: Arpventcha 1.3.${{ github.run_number }} (Windows x64)
+          tag_name: v1.4.${{ github.run_number }}
+          name: Arpventcha 1.4.${{ github.run_number }} (Windows x64)
           target_commitish: ${{ github.sha }}
           make_latest: true
           body: |
-            Arpventcha 1.3 — ambient fantasy arpeggio & motif generator.
-            New: Song Section dropdown + lock (Intro, Verse, Pre-Chorus, Chorus, Bridge, Breakdown,
-            Build-Up, Interlude, Outro, Ending) that shapes the generated MIDI; pattern chain
-            "+ Add Sequencer to Chain", Play / Stop and MIDI / MP3 / WAV export; back to one track
-            (left hand removed); Select pointer, Select All (dotted square) and None (cancel) icons.
+            Arpventcha 1.4 — ambient fantasy arpeggio & motif generator.
+            New: Bass button (a matching bass line in its own colour, exported as a separate
+            "... Bass.mid" file); song type (section) in export names after the BPM; generator
+            templates that save every setting including the locks; Note length dropdown + lock.
+            The rendered audio demos were removed from the repository (MIDI demos stay).
             **Download:** `Arpventcha-Windows-x64.zip` below (Standalone `Arpventcha.exe` + `Arpventcha.vst3`).
             Built from ${{ github.sha }}.
           files: Arpventcha-Windows-x64.zip
