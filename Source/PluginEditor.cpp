@@ -202,12 +202,7 @@ public:
         auto transform = [this] (juce::TextButton& b, const juce::String& tip, std::function<void (Clip&)> fn)
         {
             b.setTooltip (tip);
-            b.onClick = [this, fn]
-            {
-                auto c = proc.getClip();
-                fn (c);
-                proc.commitClip (c);
-            };
+            b.onClick = [this, fn] { proc.applyTransform (fn); };   // the selected bar only, or all
         };
         transform (quantizeBtn, "Quantize selected (or all) notes to the grid", [this] (Clip& c) { Transforms::quantize (c, roll.getSnap()); });
         transform (humanizeBtn, "Humanize timing, length and velocity", [this] (Clip& c) { Transforms::humanize (c, rng, 0.7f); });
@@ -233,7 +228,7 @@ public:
         toolDraw.onClick   = [this] { roll.setTool (PianoRoll::Tool::Draw); };
         toolPaint.onClick  = [this] { roll.setTool (PianoRoll::Tool::Paint); };
         toolErase.onClick  = [this] { roll.setTool (PianoRoll::Tool::Erase); };
-        selectAllBtn.onClick = [this] { auto c = proc.getClip(); Transforms::selectAll (c, true); proc.commitClip (c); };
+        selectAllBtn.onClick = [this] { proc.applyTransform ([] (Clip& c) { Transforms::selectAll (c, true); }); };
         selectNoneBtn.onClick = [this] { auto c = proc.getClip(); Transforms::selectAll (c, false); proc.commitClip (c); };
         deleteBtn.onClick = [this] { auto c = proc.getClip(); Transforms::deleteSelected (c); proc.commitClip (c); };
         dupBtn.onClick = [this] { auto c = proc.getClip(); Transforms::duplicateSelected (c); proc.commitClip (c); };
@@ -245,7 +240,21 @@ public:
         dupBtn.setTooltip ("Duplicate the selected notes");
         octUpBtn.onClick = [this] { applyMove ([] (Clip& c) { Transforms::transposeOctave (c, 1); }); };
         octDownBtn.onClick = [this] { applyMove ([] (Clip& c) { Transforms::transposeOctave (c, -1); }); };
-        clearAllBtn.onClick = [this] { proc.clearAll(); status ("Cleared all notes (Undo brings them back)"); };
+        clearAllBtn.onClick = [this]
+        {
+            proc.clearAll();
+            status (proc.getSelectedBar() >= 0 ? "Cleared bar " + juce::String (proc.getSelectedBar() + 1) + " (Undo brings it back)"
+                                               : juce::String ("Cleared all notes (Undo brings them back)"));
+        };
+        barBtn.setTooltip ("Bar select: pick one bar. While a bar is selected, the dice, knobs and buttons change only that bar.\n"
+                           "Double-click a bar number in the sequencer's bar ruler to select it too.");
+        barBtn.onClick = [this] { showBarMenu(); };
+        roll.onBarSelect = [this] (int bar)
+        {
+            proc.setSelectedBar (bar == proc.getSelectedBar() ? -1 : bar);
+            status (proc.getSelectedBar() >= 0 ? "Bar " + juce::String (proc.getSelectedBar() + 1) + " selected: only this bar changes"
+                                               : juce::String ("All bars"));
+        };
         importBtn.setTooltip ("Import a MIDI file into the sequencer (or drag a .mid file onto the window)");
         importBtn.onClick = [this] { importMidiDialog(); };
         recLoopBtn.setClickingTogglesState (true);
@@ -389,7 +398,7 @@ public:
                  &restartBtn, &strumTypeBox, &strumKnob, &strumVaryKnob, &octaveKnob, &clearAllBtn, &importBtn, &recLoopBtn, &overdubBtn,
                  &playBtn, &stopBtn, &recBtn, &soundBtn, &fxBtn, &bassBtn, &quantizeBtn, &humanizeBtn, &lengthsBtn, &slideBtn, &scatterBtn,
                  &leftBtn, &rightBtn, &upBtn, &downBtn, &toolSelect, &toolDraw, &toolPaint, &toolErase,
-                 &selectAllBtn, &selectNoneBtn, &deleteBtn, &dupBtn, &snapBox, &fitBtn, &octUpBtn, &octDownBtn,
+                 &selectAllBtn, &selectNoneBtn, &deleteBtn, &dupBtn, &barBtn, &snapBox, &fitBtn, &octUpBtn, &octDownBtn,
                  &noteInfo, &keyBox, &keyLock, &scaleBox, &scaleLock, &sigBox, &sigLock, &bpmSlider, &bpmLock, &progBox, &progLock, &noteLenBox, &noteLenLock,
                  &recQuantize, &roll, &tabs, &statusLabel, &keyboard })
             addAndMakeVisible (c);
@@ -526,6 +535,7 @@ public:
             put (octUpBtn, 34); put (octDownBtn, 34); gap (10);
             put (toolDraw, 38); put (toolPaint, 38); put (toolErase, 38); gap (6);
             put (toolSelect, 38); put (selectAllBtn, 38); put (selectNoneBtn, 38); put (deleteBtn, 38); put (dupBtn, 76); put (clearAllBtn, 58); gap (6);
+            put (barBtn, 74); gap (4);
             put (snapBox, 74); put (fitBtn, 42);
         }
         r.removeFromTop (4);
@@ -581,6 +591,8 @@ public:
         bpmSlider.setValue (c.bpm, juce::dontSendNotification);
         progBox.setText (Theory::progressionToText (c.progression, c.scale()), juce::dontSendNotification);
         noteLenBox.setSelectedId (proc.getNoteLength() + 1, juce::dontSendNotification);
+        barBtn.setButtonText (proc.getSelectedBar() >= 0 ? "Bar " + juce::String (proc.getSelectedBar() + 1) : juce::String ("Bar: All"));
+        barBtn.setToggleState (proc.getSelectedBar() >= 0, juce::dontSendNotification);
         bassBtn.setToggleState (proc.isBassOn(), juce::dontSendNotification);
         bassBtn.setColour (juce::TextButton::buttonOnColourId, Themes::bassColour (editor.getLnf().theme()));
         undoBtn.setEnabled (proc.canUndo());
@@ -663,7 +675,7 @@ private:
 
     juce::Label nameLabel;
     juce::TextButton renameBtn { "Rename" }, presetsBtn { "Presets" }, templatesBtn { "Templates" };
-    juce::TextButton bassBtn { "Bass" };
+    juce::TextButton bassBtn { "Bass" }, barBtn { "Bar: All" };
     juce::ComboBox noteLenBox;
     LockButton noteLenLock;
     IconButton maxBtn { IconButton::Square, "Maximize" }, panicBtn { IconButton::Skull, "Panic", true };
@@ -724,12 +736,7 @@ private:
         styleBox.setSelectedId (proc.getGenStyle() + 1, juce::dontSendNotification);
     }
 
-    void applyMove (std::function<void (Clip&)> fn)
-    {
-        auto c = proc.getClip();
-        fn (c);
-        proc.commitClip (c);
-    }
+    void applyMove (std::function<void (Clip&)> fn) { proc.applyTransform (fn); }   // the selected bar only, or all
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override { syncFromProcessor(); }
 
@@ -812,6 +819,25 @@ private:
                 const bool ok = proc.exportAudio (f, loop ? 2 : 1, 5.0);
                 status (ok ? "Exported " + f.getFileName() : "Audio export failed");
             });
+    }
+
+    void showBarMenu()
+    {
+        juce::PopupMenu m;
+        const int sel = proc.getSelectedBar();
+        m.addItem (1, "All bars", true, sel < 0);
+        m.addSeparator();
+        for (int b = 0; b < proc.getClip().numBars(); ++b)
+            m.addItem (100 + b, "Bar " + juce::String (b + 1) + "  (" + Theory::diatonicChordName (proc.getClip().key, proc.getClip().scale(),
+                                                                                                     proc.getClip().degreeAtBeat (b * proc.getClip().beatsPerBar() + 0.001)) + ")",
+                       true, sel == b);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&barBtn), [this] (int r)
+        {
+            if (r == 0) return;
+            proc.setSelectedBar (r == 1 ? -1 : r - 100);
+            status (proc.getSelectedBar() >= 0 ? "Bar " + juce::String (proc.getSelectedBar() + 1) + " selected: dice, knobs and buttons change only this bar"
+                                               : juce::String ("All bars"));
+        });
     }
 
     void showTemplatesMenu()
@@ -936,7 +962,7 @@ ArpventchaEditor::ArpventchaEditor (ArpventchaProcessor& p) : AudioProcessorEdit
     setSize ((int) (baseW * s), (int) (baseH * s));
     view->firstLayoutDone();
 
-    // Developer hook used to produce the README screenshots: ARPV_SNAPSHOT=out.png [ARPV_THEME=name] [ARPV_TAB=n] [ARPV_SONG=1] [ARPV_BASS=1]
+    // Developer hook used to produce the README screenshots: ARPV_SNAPSHOT=out.png [ARPV_THEME=name] [ARPV_TAB=n] [ARPV_SONG=1] [ARPV_BASS=1] [ARPV_BAR=n]
     const auto snap = juce::SystemStats::getEnvironmentVariable ("ARPV_SNAPSHOT", {});
     if (snap.isNotEmpty())
     {
@@ -956,6 +982,8 @@ ArpventchaEditor::ArpventchaEditor (ArpventchaProcessor& p) : AudioProcessorEdit
             proc.sendChangeMessage();
         }
         if (juce::SystemStats::getEnvironmentVariable ("ARPV_BASS", {}).isNotEmpty()) { proc.setBassOn (true); view->firstLayoutDone(); }
+        const int barEnv = juce::SystemStats::getEnvironmentVariable ("ARPV_BAR", "0").getIntValue();
+        if (barEnv > 0) { proc.setSelectedBar (barEnv - 1); proc.rollDice(); }
         juce::Timer::callAfterDelay (2500, [this, snap]
         {
             proc.uiScale = 1.0f;          // the view is captured at 100 %

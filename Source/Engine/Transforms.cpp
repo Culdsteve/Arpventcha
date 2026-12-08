@@ -248,4 +248,64 @@ void setNoteLength (Clip& c, int index, bool includeBass)
     if (includeBass) setLengths (c.bass, len, c.lengthBeats);
     c.sortNotes();
 }
+
+void barRange (const Clip& c, int bar, double& b0, double& b1)
+{
+    const double bpb = c.beatsPerBar();
+    b0 = juce::jlimit (0.0, c.lengthBeats, bar * bpb);
+    b1 = juce::jlimit (b0, c.lengthBeats, (bar + 1) * bpb);
+}
+
+static void replaceRange (std::vector<Note>& dst, const std::vector<Note>& src, double b0, double b1)
+{
+    dst.erase (std::remove_if (dst.begin(), dst.end(), [b0, b1] (const Note& n) { return n.start >= b0 - 1.0e-9 && n.start < b1 - 1.0e-9; }),
+               dst.end());
+    for (auto n : src)
+        if (n.start >= b0 - 1.0e-9 && n.start < b1 - 1.0e-9)
+        {
+            n.length = juce::jmax (1.0 / 64.0, juce::jmin (n.length, b1 - n.start));
+            dst.push_back (n);
+        }
+}
+
+Clip mergeBar (const Clip& before, const Clip& after, int bar)
+{
+    if (bar < 0) return after;
+    Clip out = before;
+    double b0, b1;
+    barRange (before, bar, b0, b1);
+    if (b1 <= b0) return out;
+    replaceRange (out.notes, after.notes, b0, b1);
+    replaceRange (out.bass, after.bass, b0, b1);
+    out.sortNotes();
+    return out;
+}
+
+void applyInBar (Clip& c, int bar, const std::function<void (Clip&)>& fn)
+{
+    if (bar < 0) { fn (c); return; }
+    double b0, b1;
+    barRange (c, bar, b0, b1);
+    if (b1 <= b0) return;
+    auto cut = [b0, b1] (const std::vector<Note>& v)
+    {
+        std::vector<Note> o;
+        for (auto n : v)
+            if (n.start >= b0 - 1.0e-9 && n.start < b1 - 1.0e-9) { n.start -= b0; o.push_back (n); }
+        return o;
+    };
+    Clip sub = c;
+    sub.notes = cut (c.notes);
+    sub.bass = cut (c.bass);
+    sub.lengthBeats = b1 - b0;
+    sub.progression = { c.degreeAtBeat (b0 + 1.0e-3) };
+    fn (sub);
+    sub.clampToLength();
+    for (auto* v : { &sub.notes, &sub.bass })
+        for (auto& n : *v) n.start += b0;
+    Clip after = c;
+    after.notes = sub.notes;
+    after.bass = sub.bass;
+    c = mergeBar (c, after, bar);
+}
 } // namespace arp::Transforms

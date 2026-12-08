@@ -304,6 +304,7 @@ void ArpventchaProcessor::commitClip (Clip c, bool pushUndo)
 {
     c.clampToLength();
     clip = std::move (c);
+    if (selectedBar >= clip.numBars()) selectedBar = -1;   // the selected bar no longer exists
     if (pushUndo)
     {
         if (historyIndex >= 0 && historyIndex < (int) history.size() && history[(size_t) historyIndex].sameContent (clip)
@@ -401,15 +402,32 @@ void ArpventchaProcessor::setNoteLength (int index)
 {
     noteLength = juce::jlimit (0, Transforms::noteLengthNames().size() - 1, index);
     if (noteLength == 0) { sendChangeMessage(); return; }   // Free: leave the current notes alone
+    const int len = noteLength;
+    applyTransform ([len] (Clip& c) { Transforms::setNoteLength (c, len, true); });
+}
+
+Clip ArpventchaProcessor::confine (Clip c) const
+{
+    return selectedBar >= 0 ? Transforms::mergeBar (clip, c, selectedBar) : c;
+}
+
+void ArpventchaProcessor::setSelectedBar (int bar)
+{
+    selectedBar = bar >= 0 && bar < clip.numBars() ? bar : -1;
+    sendChangeMessage();
+}
+
+void ArpventchaProcessor::applyTransform (const std::function<void (Clip&)>& fn)
+{
     Clip c = clip;
-    Transforms::setNoteLength (c, noteLength, true);
+    Transforms::applyInBar (c, selectedBar, fn);
     commitClip (c);
 }
 
 void ArpventchaProcessor::generateNew (bool newSeed)
 {
     if (newSeed) seed = rng.nextInt64() & 0x7fffffff;
-    commitClip (postProcess (Generator::generate (clip, genParams()), seed));
+    commitClip (confine (postProcess (Generator::generate (clip, genParams()), seed)));
 }
 
 void ArpventchaProcessor::regenerateFromKnobs()
@@ -417,14 +435,14 @@ void ArpventchaProcessor::regenerateFromKnobs()
     // Same seed => density/range/length/rest changes reshape the current idea instead of replacing it.
     auto c = postProcess (Generator::generate (clip, genParams()), seed);
     c.name = clip.name;
-    commitClip (c);
+    commitClip (confine (c));
 }
 
 void ArpventchaProcessor::makeVariation()
 {
     auto c = Generator::variation (clip, rng);
     refreshBass (c);
-    commitClip (c);
+    commitClip (confine (c));
 }
 
 void ArpventchaProcessor::diceContext (Clip& c, juce::Random& r) const
@@ -455,25 +473,36 @@ void ArpventchaProcessor::rollDice()
     if (! isLocked ("mode"))    genMode = rng.nextFloat() < 0.55f ? GenMode::Arp : GenMode::Motif;
     if (! isLocked ("style"))   genStyle = rng.nextInt (Generator::stylesFor (genMode).size());
     else                        genStyle = juce::jlimit (0, Generator::stylesFor (genMode).size() - 1, genStyle);
-    diceContext (c, rng);
+    const bool inBar = selectedBar >= 0;   // a selected bar: only its notes change, the clip's context stays
+    if (! inBar) diceContext (c, rng);
     if (! isLocked ("density")) setParamValue (apvts, IDs::density, r (0.25f, 0.9f));
     if (! isLocked ("range"))   setParamValue (apvts, IDs::range, r (0.1f, 0.8f));
     if (! isLocked ("rest"))    setParamValue (apvts, IDs::rest, rng.nextFloat() < 0.5f ? 0.0f : r (0.05f, 0.4f));
-    if (! isLocked ("speed"))
+    if (! isLocked ("speed") && ! inBar)
     {
         static const float speeds[] = { 0.5f, 1.0f, 1.0f, 1.0f, 1.5f, 2.0f };
         setParamValue (apvts, IDs::speed, speeds[rng.nextInt (6)]);
     }
-    if (! isLocked ("length"))
+    if (! isLocked ("length") && ! inBar)
     {
         static const int bars[] = { 2, 4, 4, 4, 8 };
         setParamValue (apvts, IDs::length, (float) bars[rng.nextInt (5)]);
     }
     if (! isLocked ("noteLength")) noteLength = rng.nextFloat() < 0.5f ? 0 : 1 + rng.nextInt (Transforms::noteLengthNames().size() - 1);
-    if (! isLocked ("chordType")) setParamValue (apvts, IDs::chordType, (float) rng.nextInt ((int) Theory::chordTypes().size()));
-    if (! isLocked ("instrument") && hosted == nullptr) randomSynthPreset();
+    if (! isLocked ("chordType") && ! inBar) setParamValue (apvts, IDs::chordType, (float) rng.nextInt ((int) Theory::chordTypes().size()));
+    if (! isLocked ("instrument") && hosted == nullptr && ! inBar) randomSynthPreset();
 
     regenPending.store (false); // we regenerate right now
+    if (inBar)
+    {
+        seed = rng.nextInt64() & 0x7fffffff;
+        Clip full = postProcess (Generator::generate (clip, genParams()), seed);
+        Transforms::selectAll (full, false);
+        if (! isLocked ("vel"))  Transforms::randomizeVelocities (full, rng);
+        if (! isLocked ("gate")) Transforms::randomizeGates (full, rng);
+        commitClip (confine (full));
+        return;
+    }
     clip = c;
     generateNew (true);
 
@@ -487,16 +516,12 @@ void ArpventchaProcessor::rollDice()
 
 void ArpventchaProcessor::randomizeVelocities()
 {
-    Clip c = clip;
-    Transforms::randomizeVelocities (c, rng);
-    commitClip (c);
+    applyTransform ([this] (Clip& c) { Transforms::randomizeVelocities (c, rng); });
 }
 
 void ArpventchaProcessor::randomizeGates()
 {
-    Clip c = clip;
-    Transforms::randomizeGates (c, rng);
-    commitClip (c);
+    applyTransform ([this] (Clip& c) { Transforms::randomizeGates (c, rng); });
 }
 
 void ArpventchaProcessor::parameterChanged (const juce::String&, float)
@@ -1207,10 +1232,7 @@ juce::String ArpventchaProcessor::exportItem (const Clip& item, const juce::File
 // ============================================================================ editing / import / mixer
 void ArpventchaProcessor::clearAll()
 {
-    auto c = clip;
-    c.notes.clear();
-    c.bass.clear();
-    commitClip (c);
+    applyTransform ([] (Clip& c) { c.notes.clear(); c.bass.clear(); });
 }
 
 bool ArpventchaProcessor::importMidi (const juce::File& f, juce::String& error)

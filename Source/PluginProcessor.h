@@ -93,6 +93,12 @@ public:
     /** Rebuilds (or clears, when bass is off) the bass of `c` from its notes and progression. */
     void refreshBass (arp::Clip& c) const;
 
+    // ---- bar select: while a bar is selected (0-based; -1 = all), it is the only bar that changes
+    int getSelectedBar() const { return selectedBar; }
+    void setSelectedBar (int bar);
+    /** Runs a note transform on the selected bar only (or on the whole clip), as one undo step. */
+    void applyTransform (const std::function<void (arp::Clip&)>& fn);
+
     // ---- note length (index into Transforms::noteLengthNames(); 0 = Free)
     int getNoteLength() const { return noteLength; }
     void setNoteLength (int index);
@@ -233,6 +239,8 @@ private:
     arp::Clip postProcess (arp::Clip, juce::int64 seed, int noteLen = -1) const;   // -1 = current note length
     bool bassOn = false;
     int noteLength = 0;
+    int selectedBar = -1;
+    arp::Clip confine (arp::Clip) const;   // keeps everything but the selected bar from the current clip
     void replaceCurrent (arp::Clip c);   // change without a new undo step
     void diceContext (arp::Clip&, juce::Random&) const;
     juce::AudioBuffer<float> renderHosted (const arp::Clip& baked, double sr, double tail);

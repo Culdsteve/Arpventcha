@@ -14,6 +14,27 @@ The zip contains `Arpventcha.exe` (standalone) and `Arpventcha.vst3` (copy to
 
 ![Arpventcha main window](docs/images/main-elven-dusk.png)
 
+## ✨ New in 1.5
+
+Spec: [`PROMPT-UPDATE-1.5.md`](PROMPT-UPDATE-1.5.md).
+
+- **Bar select**: a new **Bar** button in the toolbar (between **Clear** and the grid box) opens
+  **All bars / Bar 1 … Bar N** (each with its chord). You can also **double-click a bar number** in the
+  sequencer's bar ruler (double-click it again for all bars). The other bars are dimmed and the selected
+  one is outlined.
+- **While a bar is selected, only that bar changes.** The **Dice** re-rolls the generator knobs, mode,
+  style, section and note length (unless locked) and re-generates just that bar with a new seed. The
+  clip's key, scale, metre, tempo, progression, length, instrument, chord type and speed stay as they
+  are. The **knobs**, **New**, **Variation**, **Quantize / Humanize / Lengths / Slide / Scatter**, the
+  arrows, octave up / down, the velocity and gate dice, **Note length**, **Select All** and **Clear** all
+  act on that bar only. Slide and the left / right arrows wrap inside the bar, and the bar's bass is
+  re-generated with it. Use it to add a variation to one bar without touching the rest. Undo works as usual.
+
+  ![Bar 3 selected: the other bars are dimmed](docs/images/bar-select.png)
+- **Audio examples are back** as [release downloads](https://github.com/culdsteve/arpventcha/releases/latest):
+  every build renders all demos with the real engine and attaches the MP3s and MIDI to the release
+  (they are not stored in the repository). See the table below.
+
 ## ✨ New in 1.4
 
 Spec: [`PROMPT-UPDATE-1.4.md`](PROMPT-UPDATE-1.4.md).
@@ -110,38 +131,42 @@ Spec: [`PROMPT-UPDATE-1.1.md`](PROMPT-UPDATE-1.1.md).
 - **Echo**: tape echo in the FX chain with wow & flutter and darkening, saturated repeats.
 - The project moved to [`culdsteve/arpventcha`](https://github.com/culdsteve/arpventcha).
 
-## 🎼 Demo MIDI
+## 🎧 Audio examples
 
-Written by the real generator (`Tools/RenderDemos.cpp`). The file names are the names Arpventcha generated
-for each clip. The rendered MP3s were removed from the repository to save space; run the demo renderer
-(see Building) to make them again.
+Rendered by the real generator and synth engine (`Tools/RenderDemos.cpp`). Click a demo name to play or
+download its MP3. Every build renders the audio and attaches it to the
+[latest release](https://github.com/culdsteve/arpventcha/releases/latest) (the MP3s are not stored in the
+repository; the MIDI files are in [`docs/audio`](docs/audio)). The file names are the names Arpventcha
+generated for each clip.
 
 | # | Generated name | Demo | Instrument | Mode / Style | Key & scale | BPM | Shows |
 |---|---|---|---|---|---|---|---|
-| 1 | **Stair of the Starlit Willowmere** | Elven harp arpeggio · [MIDI](docs/audio/01-Stair-of-the-Starlit-Willowmere.mid) | Elven Harp | Arp / Harp Sweep | D Lydian | 84 | Ear-Safe Ambient mixer |
-| 2 | **Oath of the Ashen Ashfall** | Fantasy pad motif · [MIDI](docs/audio/02-Oath-of-the-Ashen-Ashfall.mid) | Moonwell | Motif / Arch | D Dorian | 70 | Ear-Safe Ambient mixer |
-| 3 | **Willowmere Lights** | Music-box lullaby · [MIDI](docs/audio/03-Willowmere-Lights.mid) | Music Box | Arp / Up-Down | G Major Pentatonic | 96 | Ear-Safe Ambient mixer |
-| 4 | **Requiem of the Withered Grimhold** | Monastery choir lament · [MIDI](docs/audio/04-Requiem-of-the-Withered-Grimhold.mid) | Monastery Ahh | Motif / Falling Lament | E Harmonic Minor | 64 | Ear-Safe Ambient mixer |
-| 5 | **Procession of the Hollow Deepkeep** | Dreamy piano question & answer · [MIDI](docs/audio/05-Procession-of-the-Hollow-Deepkeep.mid) | Dream Keys | Motif / Question & Answer | A Natural Minor | 78 | Ear-Safe Ambient mixer |
-| 6 | **Elderglade Glissade** | Chord-play: octave crystal arp · [MIDI](docs/audio/06-Elderglade-Glissade.mid) | Crystal Chime | Arp / Broken (chord: Octave) | C Major (Ionian) | 100 | Ear-Safe Ambient mixer |
-| 7 | **Spectral Lantern Road Chime** | Chord-play: sus4 harp · [MIDI](docs/audio/07-Spectral-Lantern-Road-Chime.mid) | Silver Dulcimer | Arp / Pendulum (chord: Sus4) | F Mixolydian | 92 | Ear-Safe Ambient mixer |
-| 8 | **Orbit of the Nightbound Deepkeep** | Dragon's lair cascade · [MIDI](docs/audio/08-Orbit-of-the-Nightbound-Deepkeep.mid) | Dragon's Breath | Arp / Cascade | E Phrygian Dominant | 88 | Ear-Safe Ambient mixer |
-| 9 | **Lattice of the Blooming Elderglade** | Starlight bells (half speed) · [MIDI](docs/audio/09-Lattice-of-the-Blooming-Elderglade.mid) | Starlight Bells | Arp / Sparkle | B Elven (Lydian b7) | 110 | Ear-Safe Ambient mixer |
-| 10 | **Omen of the Sunken Throne** | Wanderer's flute in 6/8 · [MIDI](docs/audio/10-Omen-of-the-Sunken-Throne.mid) | Shepherd Flute | Motif / Wanderer | D Celtic (Hexatonic) | 100 | Ear-Safe Ambient mixer |
-| 11 | **Spiral of the Veiled Silent Lake** | Strummed harp chords (Down strum) · [MIDI](docs/audio/11-Spiral-of-the-Veiled-Silent-Lake.mid) | Elven Harp | Arp / Pendulum (chord: Power + Oct) | D Dorian | 76 | Chord mode + Strum: Down 90 ms, Vary 30% |
-| 12 | **Lullaby of the Morning Skyharbor** | Slow harp-glide rolls · [MIDI](docs/audio/12-Lullaby-of-the-Morning-Skyharbor.mid) | Silver Dulcimer | Motif / Arch (chord: Double Octave) | G Lydian | 66 | Chord mode + Strum: Harp Glide 900 ms |
-| 13 | **Crystal Sunhollow Lights** | Tape-echo music box · [MIDI](docs/audio/13-Crystal-Sunhollow-Lights.mid) | Music Box | Arp / Sparkle | C Major Pentatonic | 84 | Echo: 1/8 dot, feedback 65%, wow 50% |
-| 14 | **Prophecy of the Ruined Cinderpeak** | Keyed motif on two keys · [MIDI](docs/audio/14-Prophecy-of-the-Ruined-Cinderpeak.mid) | Moonwell | Motif / Wave | A Natural Minor | 72 | Play-as-chord OFF, holding A + E, Octave -1 |
-| 15 | **Wheel of the Moonlit Willowmere** | Bright bells, Crystal Bell Tamer · [MIDI](docs/audio/15-Wheel-of-the-Moonlit-Willowmere.mid) | Starlight Bells | Arp / Cascade (chord: Octave) | E Lydian | 96 | Mixer: Crystal Bell Tamer, Strum: Swell |
-| 16 | **Old Library Stair** | Lo-fi cassette keys (Down-Up) · [MIDI](docs/audio/16-Old-Library-Stair.mid) | Dream Keys | Arp / Broken (chord: Power (5th)) | F Dorian | 80 | Mixer: Lo-Fi Cassette Calm, Strum: Down-Up, Echo |
-| 17 | **Runic Serenade** | Chord mode from Play + Down strum · [MIDI](docs/audio/17-A-Dorian-76bpm-Runic-Serenade.mid) | Silver Dulcimer | Motif / Arch (chord: Sus2) | A Dorian | 76 | Play As Chord (Sus2) from the Play button, Strum Down 120 ms |
-| 18 | **Lattice of the Feywild Aerie** | Rests + loop end + tape echo tails · [MIDI](docs/audio/18-G-Major-Pentatonic-92bpm-Lattice-of-the-Feywild-Aerie.mid) | Music Box | Arp / Sparkle | G Major Pentatonic | 92 | Rest 35%, Loop End 1/2 bar so the echo rings out |
-| 19 | **Duskforged Deepkeep Spiral** | Export key E, octave +1 · [MIDI](docs/audio/19-E-Natural-Minor-88bpm-Duskforged-Deepkeep-Spiral.mid) | Crystal Chime | Arp / Broken | E Natural Minor | 88 | Generated in A minor, exported in E (+1 octave): file name says E |
-| 20 | **Spiral of the Moonlit Faewood Intro** | Section: Intro · [MIDI](docs/audio/20-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Intro.mid) | Elven Harp | Arp / Up-Down, Section Intro | D Lydian | 84 | Song section "Intro" (same seed as the other sections) |
-| 21 | **Spiral of the Moonlit Faewood Chorus** | Section: Chorus · [MIDI](docs/audio/21-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Chorus.mid) | Elven Harp | Arp / Up-Down, Section Chorus | D Lydian | 84 | Song section "Chorus" (same seed as the other sections) |
-| 22 | **Spiral of the Moonlit Faewood Build-Up** | Section: Build-Up · [MIDI](docs/audio/22-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-BuildUp.mid) | Elven Harp | Arp / Up-Down, Section Build-Up | D Lydian | 84 | Song section "Build-Up" (same seed as the other sections) |
-| 23 | **Spiral of the Moonlit Faewood Ending** | Section: Ending · [MIDI](docs/audio/23-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Ending.mid) | Elven Harp | Arp / Up-Down, Section Ending | D Lydian | 84 | Song section "Ending" (same seed as the other sections) |
-| 24 | **Spiral of the Moonlit Faewood Saga** | Song from sections (pattern chain) · [MIDI](docs/audio/24-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Saga.mid) | Elven Harp | Arp / Up-Down, chained sections | D Lydian | 84 | Intro, Verse x2, Chorus x2, Ending chained in the pattern chain, tape echo |
+| 1 | **Stair of the Starlit Willowmere** | 🔊 [Elven harp arpeggio](https://github.com/culdsteve/arpventcha/releases/latest/download/01-Stair-of-the-Starlit-Willowmere.mp3) · [MIDI](docs/audio/01-Stair-of-the-Starlit-Willowmere.mid) | Elven Harp | Arp / Harp Sweep | D Lydian | 84 | Ear-Safe Ambient mixer |
+| 2 | **Oath of the Ashen Ashfall** | 🔊 [Fantasy pad motif](https://github.com/culdsteve/arpventcha/releases/latest/download/02-Oath-of-the-Ashen-Ashfall.mp3) · [MIDI](docs/audio/02-Oath-of-the-Ashen-Ashfall.mid) | Moonwell | Motif / Arch | D Dorian | 70 | Ear-Safe Ambient mixer |
+| 3 | **Willowmere Lights** | 🔊 [Music-box lullaby](https://github.com/culdsteve/arpventcha/releases/latest/download/03-Willowmere-Lights.mp3) · [MIDI](docs/audio/03-Willowmere-Lights.mid) | Music Box | Arp / Up-Down | G Major Pentatonic | 96 | Ear-Safe Ambient mixer |
+| 4 | **Requiem of the Withered Grimhold** | 🔊 [Monastery choir lament](https://github.com/culdsteve/arpventcha/releases/latest/download/04-Requiem-of-the-Withered-Grimhold.mp3) · [MIDI](docs/audio/04-Requiem-of-the-Withered-Grimhold.mid) | Monastery Ahh | Motif / Falling Lament | E Harmonic Minor | 64 | Ear-Safe Ambient mixer |
+| 5 | **Procession of the Hollow Deepkeep** | 🔊 [Dreamy piano question & answer](https://github.com/culdsteve/arpventcha/releases/latest/download/05-Procession-of-the-Hollow-Deepkeep.mp3) · [MIDI](docs/audio/05-Procession-of-the-Hollow-Deepkeep.mid) | Dream Keys | Motif / Question & Answer | A Natural Minor | 78 | Ear-Safe Ambient mixer |
+| 6 | **Elderglade Glissade** | 🔊 [Chord-play: octave crystal arp](https://github.com/culdsteve/arpventcha/releases/latest/download/06-Elderglade-Glissade.mp3) · [MIDI](docs/audio/06-Elderglade-Glissade.mid) | Crystal Chime | Arp / Broken (chord: Octave) | C Major (Ionian) | 100 | Ear-Safe Ambient mixer |
+| 7 | **Spectral Lantern Road Chime** | 🔊 [Chord-play: sus4 harp](https://github.com/culdsteve/arpventcha/releases/latest/download/07-Spectral-Lantern-Road-Chime.mp3) · [MIDI](docs/audio/07-Spectral-Lantern-Road-Chime.mid) | Silver Dulcimer | Arp / Pendulum (chord: Sus4) | F Mixolydian | 92 | Ear-Safe Ambient mixer |
+| 8 | **Orbit of the Nightbound Deepkeep** | 🔊 [Dragon's lair cascade](https://github.com/culdsteve/arpventcha/releases/latest/download/08-Orbit-of-the-Nightbound-Deepkeep.mp3) · [MIDI](docs/audio/08-Orbit-of-the-Nightbound-Deepkeep.mid) | Dragon's Breath | Arp / Cascade | E Phrygian Dominant | 88 | Ear-Safe Ambient mixer |
+| 9 | **Lattice of the Blooming Elderglade** | 🔊 [Starlight bells (half speed)](https://github.com/culdsteve/arpventcha/releases/latest/download/09-Lattice-of-the-Blooming-Elderglade.mp3) · [MIDI](docs/audio/09-Lattice-of-the-Blooming-Elderglade.mid) | Starlight Bells | Arp / Sparkle | B Elven (Lydian b7) | 110 | Ear-Safe Ambient mixer |
+| 10 | **Omen of the Sunken Throne** | 🔊 [Wanderer's flute in 6/8](https://github.com/culdsteve/arpventcha/releases/latest/download/10-Omen-of-the-Sunken-Throne.mp3) · [MIDI](docs/audio/10-Omen-of-the-Sunken-Throne.mid) | Shepherd Flute | Motif / Wanderer | D Celtic (Hexatonic) | 100 | Ear-Safe Ambient mixer |
+| 11 | **Spiral of the Veiled Silent Lake** | 🔊 [Strummed harp chords (Down strum)](https://github.com/culdsteve/arpventcha/releases/latest/download/11-Spiral-of-the-Veiled-Silent-Lake.mp3) · [MIDI](docs/audio/11-Spiral-of-the-Veiled-Silent-Lake.mid) | Elven Harp | Arp / Pendulum (chord: Power + Oct) | D Dorian | 76 | Chord mode + Strum: Down 90 ms, Vary 30% |
+| 12 | **Lullaby of the Morning Skyharbor** | 🔊 [Slow harp-glide rolls](https://github.com/culdsteve/arpventcha/releases/latest/download/12-Lullaby-of-the-Morning-Skyharbor.mp3) · [MIDI](docs/audio/12-Lullaby-of-the-Morning-Skyharbor.mid) | Silver Dulcimer | Motif / Arch (chord: Double Octave) | G Lydian | 66 | Chord mode + Strum: Harp Glide 900 ms |
+| 13 | **Crystal Sunhollow Lights** | 🔊 [Tape-echo music box](https://github.com/culdsteve/arpventcha/releases/latest/download/13-Crystal-Sunhollow-Lights.mp3) · [MIDI](docs/audio/13-Crystal-Sunhollow-Lights.mid) | Music Box | Arp / Sparkle | C Major Pentatonic | 84 | Echo: 1/8 dot, feedback 65%, wow 50% |
+| 14 | **Prophecy of the Ruined Cinderpeak** | 🔊 [Keyed motif on two keys](https://github.com/culdsteve/arpventcha/releases/latest/download/14-Prophecy-of-the-Ruined-Cinderpeak.mp3) · [MIDI](docs/audio/14-Prophecy-of-the-Ruined-Cinderpeak.mid) | Moonwell | Motif / Wave | A Natural Minor | 72 | Play-as-chord OFF, holding A + E, Octave -1 |
+| 15 | **Wheel of the Moonlit Willowmere** | 🔊 [Bright bells, Crystal Bell Tamer](https://github.com/culdsteve/arpventcha/releases/latest/download/15-Wheel-of-the-Moonlit-Willowmere.mp3) · [MIDI](docs/audio/15-Wheel-of-the-Moonlit-Willowmere.mid) | Starlight Bells | Arp / Cascade (chord: Octave) | E Lydian | 96 | Mixer: Crystal Bell Tamer, Strum: Swell |
+| 16 | **Old Library Stair** | 🔊 [Lo-fi cassette keys (Down-Up)](https://github.com/culdsteve/arpventcha/releases/latest/download/16-Old-Library-Stair.mp3) · [MIDI](docs/audio/16-Old-Library-Stair.mid) | Dream Keys | Arp / Broken (chord: Power (5th)) | F Dorian | 80 | Mixer: Lo-Fi Cassette Calm, Strum: Down-Up, Echo |
+| 17 | **Runic Serenade** | 🔊 [Chord mode from Play + Down strum](https://github.com/culdsteve/arpventcha/releases/latest/download/17-A-Dorian-76bpm-Runic-Serenade.mp3) · [MIDI](docs/audio/17-A-Dorian-76bpm-Runic-Serenade.mid) | Silver Dulcimer | Motif / Arch (chord: Sus2) | A Dorian | 76 | Play As Chord (Sus2) from the Play button, Strum Down 120 ms |
+| 18 | **Lattice of the Feywild Aerie** | 🔊 [Rests + loop end + tape echo tails](https://github.com/culdsteve/arpventcha/releases/latest/download/18-G-Major-Pentatonic-92bpm-Lattice-of-the-Feywild-Aerie.mp3) · [MIDI](docs/audio/18-G-Major-Pentatonic-92bpm-Lattice-of-the-Feywild-Aerie.mid) | Music Box | Arp / Sparkle | G Major Pentatonic | 92 | Rest 35%, Loop End 1/2 bar so the echo rings out |
+| 19 | **Duskforged Deepkeep Spiral** | 🔊 [Export key E, octave +1](https://github.com/culdsteve/arpventcha/releases/latest/download/19-E-Natural-Minor-88bpm-Duskforged-Deepkeep-Spiral.mp3) · [MIDI](docs/audio/19-E-Natural-Minor-88bpm-Duskforged-Deepkeep-Spiral.mid) | Crystal Chime | Arp / Broken | E Natural Minor | 88 | Generated in A minor, exported in E (+1 octave): file name says E |
+| 20 | **Spiral of the Moonlit Faewood Intro** | 🔊 [Section: Intro](https://github.com/culdsteve/arpventcha/releases/latest/download/20-D-Lydian-84bpm-Intro-Spiral-of-the-Moonlit-Faewood-Intro.mp3) · [MIDI](docs/audio/20-D-Lydian-84bpm-Intro-Spiral-of-the-Moonlit-Faewood-Intro.mid) | Elven Harp | Arp / Up-Down, Section Intro | D Lydian | 84 | Song section "Intro" (same seed as the other sections) |
+| 21 | **Spiral of the Moonlit Faewood Chorus** | 🔊 [Section: Chorus](https://github.com/culdsteve/arpventcha/releases/latest/download/21-D-Lydian-84bpm-Chorus-Spiral-of-the-Moonlit-Faewood-Chorus.mp3) · [MIDI](docs/audio/21-D-Lydian-84bpm-Chorus-Spiral-of-the-Moonlit-Faewood-Chorus.mid) | Elven Harp | Arp / Up-Down, Section Chorus | D Lydian | 84 | Song section "Chorus" (same seed as the other sections) |
+| 22 | **Spiral of the Moonlit Faewood Build-Up** | 🔊 [Section: Build-Up](https://github.com/culdsteve/arpventcha/releases/latest/download/22-D-Lydian-84bpm-BuildUp-Spiral-of-the-Moonlit-Faewood-BuildUp.mp3) · [MIDI](docs/audio/22-D-Lydian-84bpm-BuildUp-Spiral-of-the-Moonlit-Faewood-BuildUp.mid) | Elven Harp | Arp / Up-Down, Section Build-Up | D Lydian | 84 | Song section "Build-Up" (same seed as the other sections) |
+| 23 | **Spiral of the Moonlit Faewood Ending** | 🔊 [Section: Ending](https://github.com/culdsteve/arpventcha/releases/latest/download/23-D-Lydian-84bpm-Ending-Spiral-of-the-Moonlit-Faewood-Ending.mp3) · [MIDI](docs/audio/23-D-Lydian-84bpm-Ending-Spiral-of-the-Moonlit-Faewood-Ending.mid) | Elven Harp | Arp / Up-Down, Section Ending | D Lydian | 84 | Song section "Ending" (same seed as the other sections) |
+| 24 | **Spiral of the Moonlit Faewood Saga** | 🔊 [Song from sections (pattern chain)](https://github.com/culdsteve/arpventcha/releases/latest/download/24-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Saga.mp3) · [MIDI](docs/audio/24-D-Lydian-84bpm-Spiral-of-the-Moonlit-Faewood-Saga.mid) | Elven Harp | Arp / Up-Down, chained sections | D Lydian | 84 | Intro, Verse x2, Chorus x2, Ending chained in the pattern chain, tape echo |
+| 25 | **Runic Driftwood Shore Spiral** | 🔊 [Harp arp + Bass](https://github.com/culdsteve/arpventcha/releases/latest/download/25-A-Dorian-80bpm-Verse-Runic-Driftwood-Shore-Spiral.mp3) · [MIDI](docs/audio/25-A-Dorian-80bpm-Verse-Runic-Driftwood-Shore-Spiral.mid) · [Bass MIDI](docs/audio/25-A-Dorian-80bpm-Verse-Runic-Driftwood-Shore-Spiral-Bass.mid) | Elven Harp | Arp / Pendulum + Bass | A Dorian | 80 | Bass button: a matching bass line on the chord roots and the melody's onsets (separate Bass MIDI) |
+| 26 | **Runic Driftwood Shore Spiral (bar 3 variation)** | 🔊 [Bar select: bar 3 re-rolled](https://github.com/culdsteve/arpventcha/releases/latest/download/26-A-Dorian-80bpm-Verse-Runic-Driftwood-Shore-Spiral-bar-3-variation.mp3) · [MIDI](docs/audio/26-A-Dorian-80bpm-Verse-Runic-Driftwood-Shore-Spiral-bar-3-variation.mid) · [Bass MIDI](docs/audio/26-A-Dorian-80bpm-Verse-Runic-Driftwood-Shore-Spiral-bar-3-variation-Bass.mid) | Elven Harp | Arp / Pendulum + Bass | A Dorian | 80 | Bar select: the clip, then the same clip with only bar 3 re-generated by the dice; bars 1, 2 and 4 unchanged |
 
 Demos 11–16 show the 1.1 features (strum, tape echo, keyed playback, mixer presets).
 Demos 17–19 show 1.2: chord mode played from the Play button with strum, rests + loop end letting
@@ -150,7 +175,9 @@ and style generated as Intro, Chorus, Build-Up and Ending. Demo 24 is a small **
 pattern chain** from sections (Intro, Verse ×2, Chorus ×2, Ending). Files from 17 on are named the
 1.2 way (key, scale, tempo first) with the chords and strums baked into the MIDI. Every demo
 runs through the new **Mixer** (default preset *Ear-Safe Ambient*) and is mastered with 2 dB of
-headroom so MP3 playback never clips (true peak ≤ −0.8 dBTP, about −12 LUFS).
+headroom so MP3 playback never clips (true peak ≤ −0.8 dBTP, about −12 LUFS). Demos 25–26 show 1.4's
+**Bass** (with its own `-Bass.mid`) and 1.5's **bar select**: the clip, then the same clip with only
+bar 3 re-rolled by the dice.
 
 A player page with all demos is in [`docs/index.html`](docs/index.html) (enable GitHub Pages on
 `/docs` to host it).
@@ -252,6 +279,7 @@ build/ArpventchaRender_artefacts/Release/ArpventchaRender docs/audio    # re-ren
 | `PROMPT-UPDATE-1.2.md` | The 1.2 update prompt (left hand, baked exports, rest / loop end, batch, export key, icons) |
 | `PROMPT-UPDATE-1.3.md` | The 1.3 update prompt (one track again, song sections, chain play / export, toolbar icons) |
 | `PROMPT-UPDATE-1.4.md` | The 1.4 update prompt (bass, song type in file names, generator templates, note length, audio clean-up) |
+| `PROMPT-UPDATE-1.5.md` | The 1.5 update prompt (bar select, audio examples as release downloads) |
 | `Source/Engine/` | Music theory, clip model, generator, names, transforms, real-time player (keyed / chord mode, strum, recording), mixer, hybrid synth + presets, FX chain, MP3 writer, offline renderer |
 | `Source/GUI/` | Themes/look-and-feel, piano roll, synth/FX/pattern/instrument/batch panels, icon widgets |
 | `Source/PluginProcessor.*` | Parameters, state, undo history, recording, VST3 hosting, export |

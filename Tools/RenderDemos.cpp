@@ -497,6 +497,49 @@ static int selfTest()
         auto f = c; Transforms::setNoteLength (f, 0);
         check (f.notes == c.notes, "note length Free leaves the notes alone");
     }
+    // ---- 1.5 bar select
+    {
+        Clip ctx; ctx.key = 2; ctx.scaleIndex = scaleByName ("Dorian"); ctx.progression = Theory::parseProgression ("i IV i VII");
+        GenParams g; g.seed = 41; g.lengthBars = 4; g.density = 0.7f;
+        auto a = Generator::generate (ctx, g);
+        a.bass = Generator::makeBass (a);
+        g.seed = 42;
+        auto b = Generator::generate (ctx, g);
+        b.bass = Generator::makeBass (b);
+        const int bar = 2;
+        double b0, b1; Transforms::barRange (a, bar, b0, b1);
+        auto outside = [&] (const std::vector<Note>& v)
+        {
+            std::vector<Note> o;
+            for (auto& n : v) if (n.start < b0 - 1.0e-9 || n.start >= b1 - 1.0e-9) o.push_back (n);
+            return o;
+        };
+        auto inside = [&] (const std::vector<Note>& v)
+        {
+            std::vector<Note> o;
+            for (auto& n : v) if (n.start >= b0 - 1.0e-9 && n.start < b1 - 1.0e-9) o.push_back (n);
+            return o;
+        };
+        auto m = Transforms::mergeBar (a, b, bar);
+        check (outside (m.notes) == outside (a.notes) && outside (m.bass) == outside (a.bass),
+               "bar merge leaves every other bar untouched (melody and bass)");
+        bool inB = ! inside (m.notes).empty() && inside (m.notes).size() == inside (b.notes).size();
+        for (auto& n : inside (m.notes)) inB &= n.start + n.length <= b1 + 1.0e-9;
+        check (inB, "bar merge takes the new bar's notes, cut at the bar line");
+        check (Transforms::mergeBar (a, b, -1).notes == b.notes, "no bar selected: the whole clip changes");
+
+        auto t = a;
+        Transforms::applyInBar (t, bar, [] (Clip& c) { Transforms::moveTime (c, 3); });
+        bool wrapped = outside (t.notes) == outside (a.notes) && inside (t.notes).size() == inside (a.notes).size();
+        for (auto& n : inside (t.notes)) wrapped &= n.start >= b0 - 1.0e-9 && n.start < b1;
+        check (wrapped, "arrows inside a bar wrap inside the bar, other bars untouched");
+        auto q = a;
+        Transforms::applyInBar (q, 0, [] (Clip& c) { c.notes.clear(); c.bass.clear(); });
+        double c0, c1; Transforms::barRange (a, 0, c0, c1);
+        bool cleared = true;
+        for (auto& n : q.notes) cleared &= n.start >= c1 - 1.0e-9;
+        check (cleared && q.notes.size() + 0 < a.notes.size() && q.bass.size() < a.bass.size(), "Clear in bar 1 empties only bar 1");
+    }
 
     std::cout << (failures == 0 ? "All self-tests passed\n" : "Self-tests FAILED\n");
     return failures == 0 ? 0 : 1;
@@ -632,10 +675,18 @@ int main (int argc, char** argv)
         const auto fileName = juce::String (num).paddedLeft ('0', 2) + "-" + slug (base) + ".mp3";
         auto f = outDir.getChildFile (fileName);
         const bool ok = OfflineRenderer::writeAudioFile (audio, sr, f);
-        ClipIO::writeMidiTracks ({ baked }, f.withFileExtension ("mid"));
+        Clip melody = baked; melody.bass.clear();
+        ClipIO::writeMidiTracks ({ melody }, f.withFileExtension ("mid"));
         std::cout << (ok ? "wrote " : "FAILED ") << f.getFullPathName() << "  (" << baked.notes.size() << " notes, \"" << base << "\")\n";
         index << "| " << num << " | **" << name << "** | [" << title << "](docs/audio/" << fileName << ") · [MIDI](docs/audio/"
-              << f.withFileExtension ("mid").getFileName() << ") | " << preset << " | " << modeText
+              << f.withFileExtension ("mid").getFileName() << ")";
+        if (! baked.bass.empty())   // the bass as its own file, as the app exports it (no spaces: release asset names)
+        {
+            auto bf = f.getSiblingFile (f.getFileNameWithoutExtension() + "-Bass.mid");
+            ClipIO::writeMidi (ClipIO::bassClip (baked), bf);
+            index << " · [Bass MIDI](docs/audio/" << bf.getFileName() << ")";
+        }
+        index << " | " << preset << " | " << modeText
               << " | " << Theory::keyNames()[baked.key] << " " << Theory::scales()[(size_t) baked.scaleIndex].name << " | " << (int) baked.bpm
               << " | " << feature << " |\n";
         ++num;
@@ -717,6 +768,32 @@ int main (int argc, char** argv)
         auto song = Transforms::chain (parts, { 1, 2, 2, 1 });
         writeBaked (OfflineRenderer::bake (song, rs, 1), preset, fxFor (preset, true, 2), "Song from sections (pattern chain)", song.name,
                     "Arp / Up-Down, chained sections", "Intro, Verse x2, Chorus x2, Ending chained in the pattern chain, tape echo");
+    }
+    // ---- 1.5: bass + bar select
+    {
+        Clip ctx;
+        ctx.key = 9; ctx.scaleIndex = scaleByName ("Dorian"); ctx.bpm = 80;
+        ctx.progression = Theory::parseProgression ("i IV i VII");
+        const char* preset = "Elven Harp";
+        GenParams gp;
+        gp.mode = GenMode::Arp; gp.style = juce::jmax (0, Generator::stylesFor (GenMode::Arp).indexOf ("Pendulum"));
+        gp.density = 0.65f; gp.range = 0.45f; gp.lengthBars = 4; gp.seed = 1501; gp.section = (int) Section::Verse;
+        auto clip = Generator::generate (ctx, gp);
+        clip.bass = Generator::makeBass (clip);
+        ArpPlayer::Settings rs;
+        writeBaked (OfflineRenderer::bake (clip, rs, 2), preset, fxFor (preset, false, 2), "Harp arp + Bass", clip.name,
+                    "Arp / Pendulum + Bass", "Bass button: a matching bass line on the chord roots and the melody's onsets (separate Bass MIDI)");
+
+        // bar select: the same clip, then again with only bar 3 re-rolled by the dice (melody and bass)
+        gp.seed = 1502;
+        auto other = Generator::generate (clip, gp);
+        other.bass = Generator::makeBass (other);
+        auto varied = Transforms::mergeBar (clip, other, 2);
+        auto both = Transforms::chain ({ clip, varied }, { 1, 1 });
+        both.name = clip.name + " (bar 3 variation)";
+        both.section = (int) Section::Verse;
+        writeBaked (OfflineRenderer::bake (both, rs, 1), preset, fxFor (preset, false, 2), "Bar select: bar 3 re-rolled", both.name,
+                    "Arp / Pendulum + Bass", "Bar select: the clip, then the same clip with only bar 3 re-generated by the dice; bars 1, 2 and 4 unchanged");
     }
     outDir.getChildFile ("index.md").replaceWithText (index);
     std::cout << index;

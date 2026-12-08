@@ -272,6 +272,25 @@ void PianoRoll::paint (juce::Graphics& g)
                         ga.reduced (8, 4), juce::Justification::topRight);
         }
 
+        // ---------------- bar select: dim the other bars, outline the selected one
+        if (proc.getSelectedBar() >= 0)
+        {
+            double b0, b1;
+            Transforms::barRange (c, proc.getSelectedBar(), b0, b1);
+            const float x0 = beatToX (b0), x1 = beatToX (b1);
+            const auto gf = ga.toFloat();
+            g.setColour (juce::Colours::black.withAlpha (0.62f));
+            if (x0 > gf.getX()) g.fillRect (juce::Rectangle<float> (gf.getX(), gf.getY(), x0 - gf.getX(), gf.getHeight()));
+            if (x1 < gf.getRight()) g.fillRect (juce::Rectangle<float> (x1, gf.getY(), gf.getRight() - x1, gf.getHeight()));
+            g.setColour (t.accent.withAlpha (0.07f));
+            g.fillRect (juce::Rectangle<float> (x0, gf.getY(), x1 - x0, gf.getHeight()));
+            g.setColour (t.accent);
+            g.drawRect (juce::Rectangle<float> (x0, gf.getY(), x1 - x0, gf.getHeight()), 2.0f);
+            g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
+            g.drawText ("BAR " + juce::String (proc.getSelectedBar() + 1) + " SELECTED",
+                        juce::Rectangle<float> (x0 + 6, gf.getY() + 4, juce::jmax (120.0f, x1 - x0 - 12), 16), juce::Justification::topLeft);
+        }
+
         // ---------------- playhead
         const double ph = proc.getPlayheadBeat();
         if (ph > 0.0 || proc.playing.load())
@@ -807,6 +826,13 @@ void PianoRoll::mouseUp (const juce::MouseEvent&)
 
 void PianoRoll::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if (e.y < rulerH && e.x > keyW)   // bar ruler: select / deselect that bar
+    {
+        const auto& c = proc.getClip();
+        const int bar = (int) std::floor (xToBeat (e.x) / c.beatsPerBar());
+        if (bar >= 0 && bar < c.numBars() && onBarSelect) onBarSelect (bar);
+        return;
+    }
     if (tool != Tool::Select || e.y < headerH || e.x < keyW || e.y > gridArea().getBottom()) return;
     bool edge;
     beginGesture();
