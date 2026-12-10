@@ -1,3 +1,4 @@
+#include <set>
 // Headless demo renderer: uses the exact Arpventcha engine (generator, names, hybrid synth,
 // FX chain, chord-play player and MP3 encoder) to produce the audio demos in docs/audio.
 #include "Engine/Generator.h"
@@ -541,6 +542,78 @@ static int selfTest()
         check (cleared && q.notes.size() + 0 < a.notes.size() && q.bass.size() < a.bass.size(), "Clear in bar 1 empties only bar 1");
     }
 
+    // ---- inversions
+    {
+        Clip c; c.key = 0; c.scaleIndex = 0; c.bpm = 100; c.lengthBeats = 16; c.progression = { 0, 3, 4, 5 };   // C F G Am
+        c.notes = { { 60, 0.0, 0.5, 0.8f }, { 64, 0.5, 0.5, 0.6f }, { 67, 1.0, 0.5, 0.7f }, { 62, 1.5, 0.25, 0.5f },
+                    { 72, 2.0, 1.0, 0.9f }, { 67, 3.0, 0.5, 0.6f },
+                    { 50, 4.0, 1.0, 0.5f }, { 55, 9.0, 1.0, 0.5f } };   // other bars: replaced
+        auto pcIn = [] (int p, std::initializer_list<int> pcs) { for (auto x : pcs) if (p % 12 == x) return true; return false; };
+        const std::vector<std::vector<int>> triads { { 0, 4, 7 }, { 5, 9, 0 }, { 7, 11, 2 }, { 9, 0, 4 } };
+        const auto bar1 = std::vector<Note> (c.notes.begin(), c.notes.begin() + 6);
+        juce::Random rng (11);
+        auto x = c;
+        auto inv = Transforms::inversions (x, rng);
+        bool kinds = inv.size() == 4 && inv[0] == -1, differ = true;
+        for (size_t b = 1; b < inv.size(); ++b) { kinds &= inv[b] >= 0 && inv[b] <= 2; differ &= inv[b] != (b == 1 ? 0 : inv[b - 1]); }
+        check (kinds && differ, "inversions: a random inversion for bars 2-4, never the same twice in a row");
+        check (std::vector<Note> (x.notes.begin(), x.notes.begin() + 6) == bar1, "inversions: bar 1 stays exactly as it is");
+        bool rhythm = x.notes.size() == 24, chordTones = true;
+        for (int b = 1; b < 4 && rhythm; ++b)
+            for (int i = 0; i < 6; ++i)
+            {
+                const auto& n = x.notes[(size_t) (b * 6 + i)];
+                rhythm &= std::abs (n.start - (bar1[(size_t) i].start + b * 4.0)) < 1.0e-9 && n.length == bar1[(size_t) i].length
+                          && n.velocity == bar1[(size_t) i].velocity;
+                if (i != 3) { const auto& t = triads[(size_t) b]; chordTones &= pcIn (n.pitch, { t[0], t[1], t[2] }); }
+            }
+        check (rhythm, "inversions: every bar plays bar 1's rhythm, lengths and velocities");
+        check (chordTones, "inversions: bar 1's chord tones land on the chord tones of each bar's chord");
+        auto lowestChordTone = [&] (int bar, int k)
+        {
+            auto f = Transforms::invertedFigure (c, bar, k);
+            int lo = 127;
+            for (size_t i = 0; i < f.size(); ++i) if (i != 3) lo = juce::jmin (lo, f[i].pitch);
+            return lo % 12;
+        };
+        check (lowestChordTone (1, 0) == 5 && lowestChordTone (1, 1) == 9 && lowestChordTone (1, 2) == 0,
+               "inversions: root position / 1st / 2nd put the root / third / fifth lowest (F major: F, A, C)");
+        auto f0 = Transforms::invertedFigure (c, 1, 0), f2 = Transforms::invertedFigure (c, 1, 2);
+        double m0 = 0, m2 = 0, m1 = 0;
+        for (auto& n : f0) m0 += n.pitch;
+        for (auto& n : f2) m2 += n.pitch;
+        for (auto& n : bar1) m1 += n.pitch;
+        check (std::abs (m0 - m1) / 6.0 <= 6.0 && std::abs (m2 - m1) / 6.0 <= 6.0, "inversions: stay in bar 1's register");
+        std::set<std::vector<int>> seen;
+        for (int sd = 1; sd <= 12; ++sd) { juce::Random r2 (sd); auto y = c; seen.insert (Transforms::inversions (y, r2)); }
+        check (seen.size() >= 3, "inversions: random, different on every click");
+        auto one = c;
+        juce::Random r3 (5);
+        auto invOne = Transforms::inversions (one, r3, 2);
+        bool onlyThird = invOne[0] == -1 && invOne[1] == -1 && invOne[2] >= 0 && invOne[3] == -1;
+        for (auto& n : one.notes) if (n.start < 8.0 || n.start >= 12.0) onlyThird &= std::find (c.notes.begin(), c.notes.end(), n) != c.notes.end();
+        check (onlyThird, "inversions with bar 3 selected: only bar 3 changes");
+        auto first = c;
+        juce::Random r4 (6);
+        auto invFirst = Transforms::inversions (first, r4, 0);
+        bool firstInv = invFirst[0] == 1 || invFirst[0] == 2;
+        bool changed = false;
+        for (int i = 0; i < 6; ++i) changed |= first.notes[(size_t) i].pitch != bar1[(size_t) i].pitch;
+        check (firstInv && changed, "inversions with bar 1 selected: bar 1 gets a 1st or 2nd inversion of its own chord");
+        Clip pent = c; pent.scaleIndex = 0;
+        for (int i = 0; i < (int) Theory::scales().size(); ++i) if (Theory::scales()[(size_t) i].steps.size() == 5) { pent.scaleIndex = i; break; }
+        for (auto& n : pent.notes) n.pitch = Theory::snapToScale (n.pitch, pent.key, pent.scale());
+        juce::Random r5 (8);
+        Transforms::inversions (pent, r5);
+        bool inScale = true;
+        for (auto& n : pent.notes) inScale &= Theory::isInScale (n.pitch, pent.key, pent.scale());
+        check (inScale && pent.scale().steps.size() == 5, "inversions: stay in a pentatonic scale too");
+        Clip empty = c; empty.notes.erase (empty.notes.begin(), empty.notes.begin() + 6);
+        juce::Random r6 (1);
+        auto none = Transforms::inversions (empty, r6);
+        check (std::all_of (none.begin(), none.end(), [] (int k) { return k < 0; }), "inversions: empty bar 1 changes nothing");
+    }
+
     std::cout << (failures == 0 ? "All self-tests passed\n" : "Self-tests FAILED\n");
     return failures == 0 ? 0 : 1;
 }
@@ -794,6 +867,30 @@ int main (int argc, char** argv)
         both.section = (int) Section::Verse;
         writeBaked (OfflineRenderer::bake (both, rs, 1), preset, fxFor (preset, false, 2), "Bar select: bar 3 re-rolled", both.name,
                     "Arp / Pendulum + Bass", "Bar select: the clip, then the same clip with only bar 3 re-generated by the dice; bars 1, 2 and 4 unchanged");
+    }
+    // ---- 1.6: the Inversion button
+    {
+        Clip ctx;
+        ctx.key = 2; ctx.scaleIndex = scaleByName ("Lydian"); ctx.bpm = 84;
+        ctx.progression = Theory::parseProgression ("I vi IV V");
+        const char* preset = "Silver Dulcimer";
+        GenParams gp;
+        gp.mode = GenMode::Arp; gp.style = juce::jmax (0, Generator::stylesFor (GenMode::Arp).indexOf ("Up-Down"));
+        gp.density = 0.6f; gp.range = 0.4f; gp.lengthBars = 4; gp.seed = 1601; gp.section = (int) Section::Verse;
+        auto clip = Generator::generate (ctx, gp);
+        clip.bass = Generator::makeBass (clip);
+        auto inv = clip;
+        juce::Random r (1602);
+        const auto kinds = Transforms::inversions (inv, r);
+        inv.bass = Generator::makeBass (inv);
+        juce::StringArray names;
+        for (size_t b = 1; b < kinds.size(); ++b) names.add ("bar " + juce::String ((int) b + 1) + " " + Transforms::inversionName (kinds[b]));
+        auto both = Transforms::chain ({ clip, inv }, { 1, 1 });
+        both.name = clip.name + " (inversions)";
+        both.section = (int) Section::Verse;
+        writeBaked (OfflineRenderer::bake (both, ArpPlayer::Settings(), 1), preset, fxFor (preset, false, 2), "Inversion button", both.name,
+                    "Arp / Up-Down + Bass", "Inversion: the clip as generated, then after the Inversion button (bar 1's figure on every chord: "
+                    + names.joinIntoString (", ") + ")");
     }
     outDir.getChildFile ("index.md").replaceWithText (index);
     std::cout << index;

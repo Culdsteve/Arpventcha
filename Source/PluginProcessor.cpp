@@ -438,6 +438,18 @@ void ArpventchaProcessor::regenerateFromKnobs()
     commitClip (confine (c));
 }
 
+std::vector<int> ArpventchaProcessor::makeInversions()
+{
+    Clip c = clip;
+    auto inv = Transforms::inversions (c, rng, selectedBar);
+    bool any = false;
+    for (auto k : inv) any |= k >= 0;
+    if (! any) return {};
+    refreshBass (c);
+    commitClip (confine (c));
+    return inv;
+}
+
 void ArpventchaProcessor::makeVariation()
 {
     auto c = Generator::variation (clip, rng);
