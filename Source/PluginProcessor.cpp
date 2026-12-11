@@ -1,6 +1,8 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "Engine/NameGenerator.h"
+#include "Engine/ExtraModes.h"
+#include "Engine/HostedPresets.h"
 
 using namespace arp;
 
@@ -430,6 +432,24 @@ void ArpventchaProcessor::generateNew (bool newSeed)
     commitClip (confine (postProcess (Generator::generate (clip, genParams()), seed)));
 }
 
+void ArpventchaProcessor::applyMoodContext (Clip& c, int mood, juce::Random& r) const
+{
+    const auto m = ExtraModes::moodContext (mood, r);
+    if (! isLocked ("scale"))       c.scaleIndex = m.scaleIndex;
+    if (! isLocked ("bpm"))         c.bpm = m.bpm;
+    if (! isLocked ("progression") && m.progression.isNotEmpty()) c.progression = Theory::parseProgression (m.progression);
+}
+
+void ArpventchaProcessor::pickMood (int mood)
+{
+    genMode = GenMode::Theme;
+    genStyle = juce::jlimit (0, (int) ExtraModes::moods().size() - 1, mood);
+    Clip ctx = clip;
+    applyMoodContext (ctx, genStyle, rng);
+    seed = rng.nextInt64() & 0x7fffffff;
+    commitClip (confine (postProcess (Generator::generate (ctx, genParams()), seed)));
+}
+
 void ArpventchaProcessor::regenerateFromKnobs()
 {
     // Same seed => density/range/length/rest changes reshape the current idea instead of replacing it.
@@ -482,11 +502,12 @@ void ArpventchaProcessor::rollDice()
     auto r = [this] (float lo, float hi) { return lo + rng.nextFloat() * (hi - lo); };
     Clip c = clip;
     if (! isLocked ("section")) genSection = rng.nextInt (Generator::sectionNames().size());
-    if (! isLocked ("mode"))    genMode = rng.nextFloat() < 0.55f ? GenMode::Arp : GenMode::Motif;
+    if (! isLocked ("mode"))    genMode = Generator::randomMode (rng);
     if (! isLocked ("style"))   genStyle = rng.nextInt (Generator::stylesFor (genMode).size());
     else                        genStyle = juce::jlimit (0, Generator::stylesFor (genMode).size() - 1, genStyle);
     const bool inBar = selectedBar >= 0;   // a selected bar: only its notes change, the clip's context stays
     if (! inBar) diceContext (c, rng);
+    if (! inBar && genMode == GenMode::Theme) applyMoodContext (c, genStyle, rng);
     if (! isLocked ("density")) setParamValue (apvts, IDs::density, r (0.25f, 0.9f));
     if (! isLocked ("range"))   setParamValue (apvts, IDs::range, r (0.1f, 0.8f));
     if (! isLocked ("rest"))    setParamValue (apvts, IDs::rest, rng.nextFloat() < 0.5f ? 0.0f : r (0.05f, 0.4f));
@@ -503,6 +524,8 @@ void ArpventchaProcessor::rollDice()
     if (! isLocked ("noteLength")) noteLength = rng.nextFloat() < 0.5f ? 0 : 1 + rng.nextInt (Transforms::noteLengthNames().size() - 1);
     if (! isLocked ("chordType") && ! inBar) setParamValue (apvts, IDs::chordType, (float) rng.nextInt ((int) Theory::chordTypes().size()));
     if (! isLocked ("instrument") && hosted == nullptr && ! inBar) randomSynthPreset();
+    diceHostedPreset = {};
+    if (! isLocked ("vstPreset") && hosted != nullptr && ! inBar) diceHostedPreset = randomHostedPreset();
 
     regenPending.store (false); // we regenerate right now
     if (inBar)
@@ -945,7 +968,7 @@ bool ArpventchaProcessor::loadGeneratorTemplate (const juce::File& f)
                 setParamValue (apvts, p.getProperty ("id").toString(), (float) (double) p.getProperty ("value"));
 
     auto x = v.getChildWithName ("SETTINGS");
-    genMode = (GenMode) (int) x.getProperty ("genMode", (int) genMode);
+    genMode = genModeFromInt ((int) x.getProperty ("genMode", (int) genMode));
     genStyle = juce::jlimit (0, Generator::stylesFor (genMode).size() - 1, (int) x.getProperty ("genStyle", genStyle));
     setGenSection (x.getProperty ("genSection", genSection));
     bassOn = x.getProperty ("bassOn", bassOn);
@@ -1025,7 +1048,7 @@ juce::ValueTree ArpventchaProcessor::extraState() const
 
 void ArpventchaProcessor::restoreExtraState (const juce::ValueTree& v)
 {
-    genMode = (GenMode) (int) v.getProperty ("genMode", 0);
+    genMode = genModeFromInt ((int) v.getProperty ("genMode", 0));
     genStyle = v.getProperty ("genStyle", 0);
     setGenSection (v.getProperty ("genSection", 0));
     seed = (juce::int64) v.getProperty ("seed", 1);
@@ -1202,9 +1225,10 @@ Clip ArpventchaProcessor::makeRandomClip (const Clip& context, juce::Random& r, 
     {
         diceContext (ctx, r);
         if (! isLocked ("section")) g.section = r.nextInt (Generator::sectionNames().size());
-        if (! isLocked ("mode"))    g.mode = r.nextFloat() < 0.55f ? GenMode::Arp : GenMode::Motif;
+        if (! isLocked ("mode"))    g.mode = Generator::randomMode (r);
         if (! isLocked ("style"))   g.style = r.nextInt (Generator::stylesFor (g.mode).size());
         g.style = juce::jlimit (0, Generator::stylesFor (g.mode).size() - 1, g.style);
+        if (g.mode == GenMode::Theme) applyMoodContext (ctx, g.style, r);
         if (! isLocked ("density")) g.density = rr (0.25f, 0.9f);
         if (! isLocked ("range"))   g.range = rr (0.1f, 0.8f);
         if (! isLocked ("length"))  { static const int bars[] = { 2, 4, 4, 4, 8 }; g.lengthBars = bars[r.nextInt (5)]; }
@@ -1360,6 +1384,39 @@ bool ArpventchaProcessor::loadHostedPlugin (const juce::PluginDescription& d, ju
     if (inst != nullptr) inst->releaseResources();
     sendChangeMessage();
     return true;
+}
+
+juce::String ArpventchaProcessor::randomHostedPreset()
+{
+    auto* h = hosted.get();
+    if (h == nullptr) return {};
+    const int n = h->getNumPrograms();
+    if (n > 1)
+    {
+        const int k = HostedPresets::pickOther (n, h->getCurrentProgram(), rng);
+        {
+            const juce::ScopedLock sl (hostedLock);
+            h->setCurrentProgram (k);
+        }
+        sendChangeMessage();
+        const auto name = h->getProgramName (k).trim();
+        return name.isNotEmpty() ? name : "Program " + juce::String (k + 1);
+    }
+    const auto d = h->getPluginDescription();
+    const auto files = HostedPresets::find (d.manufacturerName, d.name, HostedPresets::standardRoots(), juce::File::isAbsolutePath (d.fileOrIdentifier) ? juce::File (d.fileOrIdentifier) : juce::File());
+    if (files.isEmpty()) return {};
+    const int k = HostedPresets::pickOther (files.size(), files.indexOf (lastHostedPresetFile), rng);
+    juce::MemoryBlock mb;
+    if (! files[k].loadFileAsData (mb)) return {};
+    bool ok = false;
+    {
+        const juce::ScopedLock sl (hostedLock);
+        ok = juce::VST3PluginFormat::setStateFromVSTPresetFile (h, mb);
+    }
+    if (! ok) return {};
+    lastHostedPresetFile = files[k];
+    sendChangeMessage();
+    return files[k].getFileNameWithoutExtension();
 }
 
 void ArpventchaProcessor::unloadHostedPlugin()

@@ -81,10 +81,12 @@ InstrumentPanel::InstrumentPanel (ArpventchaProcessor& p, bool c) : proc (p), co
         browseBtn.setButtonText ("Load .vst3...");
         editorBtn.setButtonText ("Plugin Editor");
         unloadBtn.setButtonText ("Built-in Synth");
+        randomPresetBtn.setButtonText ("Rnd Preset");
         status.setFont (juce::Font (juce::FontOptions (13.0f)));
     }
     for (auto* c : { (juce::Component*) &pluginBox, (juce::Component*) &scanBtn, (juce::Component*) &browseBtn,
-                     (juce::Component*) &loadBtn, (juce::Component*) &editorBtn, (juce::Component*) &unloadBtn, (juce::Component*) &status })
+                     (juce::Component*) &loadBtn, (juce::Component*) &editorBtn, (juce::Component*) &unloadBtn, (juce::Component*) &status,
+                     (juce::Component*) &randomPresetBtn, (juce::Component*) &presetLock })
         addAndMakeVisible (*c);
     status.setFont (juce::Font (juce::FontOptions (15.0f)));
     status.setJustificationType (juce::Justification::topLeft);
@@ -131,6 +133,18 @@ InstrumentPanel::InstrumentPanel (ArpventchaProcessor& p, bool c) : proc (p), co
         if (i >= 0 && i < listed.size()) load (listed.getReference (i));
     };
     editorBtn.onClick = [this] { openEditor(); };
+    randomPresetBtn.setTooltip ("Pick a random preset of the loaded VST3 instrument: one of its own programs, or a .vstpreset\n"
+                                "from the standard VST3 preset folders. The lock next to it decides whether the big dice does this too.");
+    randomPresetBtn.onClick = [this]
+    {
+        const auto name = proc.randomHostedPreset();
+        if (onStatus) onStatus (name.isNotEmpty() ? "VST3 preset: " + name
+                                                  : juce::String ("This VST3 has no programs or .vstpreset files to pick from"));
+    };
+    presetLock.setTooltip ("Lock the VST3 preset. Unlocked: every roll of the big dice also picks a random preset\n"
+                           "of the loaded VST3 instrument. Locked: the dice leaves it alone.");
+    presetLock.setToggleState (proc.isLocked ("vstPreset"), juce::dontSendNotification);
+    presetLock.onClick = [this] { proc.setLocked ("vstPreset", presetLock.getToggleState()); };
     unloadBtn.onClick = [this]
     {
         pluginWindow.reset();
@@ -178,6 +192,8 @@ void InstrumentPanel::changeListenerCallback (juce::ChangeBroadcaster* src)
                         juce::dontSendNotification);
     if (templates != nullptr && src == nullptr) templates->refresh();
     editorBtn.setEnabled (proc.getHostedPlugin() != nullptr);
+    randomPresetBtn.setEnabled (proc.getHostedPlugin() != nullptr);
+    presetLock.setToggleState (proc.isLocked ("vstPreset"), juce::dontSendNotification);
     unloadBtn.setEnabled (proc.getHostedPlugin() != nullptr);
 }
 
@@ -223,11 +239,13 @@ void InstrumentPanel::resized()
         pluginBox.setBounds (row1.removeFromLeft (row1.getWidth() - 120).reduced (2));
         loadBtn.setBounds (row1.reduced (2));
         auto row2 = r.removeFromTop (30);
-        const int w = row2.getWidth() / 4;
+        presetLock.setBounds (row2.removeFromRight (26).reduced (2, 3));
+        const int w = row2.getWidth() / 5;
         scanBtn.setBounds (row2.removeFromLeft (w).reduced (2));
         browseBtn.setBounds (row2.removeFromLeft (w).reduced (2));
         editorBtn.setBounds (row2.removeFromLeft (w).reduced (2));
-        unloadBtn.setBounds (row2.reduced (2));
+        unloadBtn.setBounds (row2.removeFromLeft (w).reduced (2));
+        randomPresetBtn.setBounds (row2.reduced (2));
         status.setBounds (r.reduced (2, 2));
         return;
     }
@@ -244,6 +262,9 @@ void InstrumentPanel::resized()
     auto row2 = r.removeFromTop (30);
     templateLabel.setBounds (row2.removeFromLeft (150));
     templates->setBounds (row2.removeFromLeft (340).reduced (2));
+    row2.removeFromLeft (24);
+    randomPresetBtn.setBounds (row2.removeFromLeft (150).reduced (2));
+    presetLock.setBounds (row2.removeFromLeft (28).reduced (2, 1));
     r.removeFromTop (8);
     status.setBounds (r);
 }

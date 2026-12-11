@@ -47,6 +47,15 @@ QUICK START
   9. Patterns tab: "+ Add Sequencer to Chain" adds the current clip to the
      chain. Play / Stop the chain without touching the sequencer, and export
      the whole chain as MIDI / MP3 / WAV.
+ 10. MODE (above the style box): Arpeggio, Motif, Theme, Groove or Phrase.
+     THEME writes a melody in a mood, chosen in the box below it: Relaxing,
+     Mysterious, Spooky, Suspense, Whimsical, Nostalgic, Scary, Happy or Sad.
+     Picking a mood also sets its scale, tempo and chord progression, unless
+     they are locked. GROOVE plays a riff on the chord roots, and PHRASE
+     writes whole sentences that end in a cadence.
+ 11. Instrument (VST3) tab: RANDOM PRESET loads a random preset of the
+     loaded VST3. While the lock next to it is open, every roll of the big
+     dice picks a random VST3 preset too.
 
 USER FILES
   Documents\Arpventcha\  (Presets, Synth Presets, Instrument Templates, FX Templates, Exports, Batch)

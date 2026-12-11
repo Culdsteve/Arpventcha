@@ -48,6 +48,7 @@ jobs:
           Copy-Item PROMPT-UPDATE-1.4.md $out/
           Copy-Item PROMPT-UPDATE-1.5.md $out/
           Copy-Item PROMPT-UPDATE-1.6.md $out/
+          Copy-Item PROMPT-UPDATE-1.7.md $out/
           Compress-Archive -Path "$out/*" -DestinationPath Arpventcha-Windows-x64.zip -Force
 
       # The zip is published as a release asset below; no workflow artifact is stored
@@ -56,13 +57,17 @@ jobs:
       - name: Publish GitHub release (latest)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.6.${{ github.run_number }}
-          name: Arpventcha 1.6.${{ github.run_number }} (Windows x64)
+          tag_name: v1.7.${{ github.run_number }}
+          name: Arpventcha 1.7.${{ github.run_number }} (Windows x64)
           target_commitish: ${{ github.sha }}
           make_latest: true
           body: |
-            Arpventcha 1.6 — ambient fantasy arpeggio & motif generator.
-            New: **Inversion** button — every bar plays bar 1's figure on its own chord, each in a
+            Arpventcha 1.7 — ambient fantasy arpeggio & motif generator.
+            New: three generator modes — **Theme** (a melody in a mood: Relaxing, Mysterious, Spooky,
+            Suspense, Whimsical, Nostalgic, Scary, Happy, Sad), **Groove** (riffs on the chord roots) and
+            **Phrase** (whole sentences with cadences) — and a **Random Preset** button with a lock for the
+            hosted VST3 (unlocked, the big dice also pick a random VST3 preset).
+            1.6: **Inversion** button — every bar plays bar 1's figure on its own chord, each in a
             random inversion (root, 1st, 2nd; neighbouring bars always differ).
             1.5: **Bar select** — pick one bar (Bar button, or double-click a bar number in the
             sequencer); the dice, knobs and buttons then change only that bar.

@@ -31,6 +31,9 @@ namespace
     const juce::StringArray motifFast { "Call", "Flight", "Chase", "Quest", "Gallop", "Overture", "Fanfare",
         "Escape", "Dance", "Reel", "Pursuit", "Voyage" };
 
+    const juce::StringArray grooveNoun { "Stomp", "Strut", "Shuffle", "Bounce", "Swagger", "Stride", "Jig", "Drive",
+        "Shimmy", "Prance", "Groove", "Sway" };
+
     const juce::String& pick (const juce::StringArray& a, juce::Random& r) { return a.getReference (r.nextInt (a.size())); }
 }
 
@@ -44,6 +47,7 @@ juce::String generate (const Clip& clip, juce::Random& rng)
 
     juce::String noun;
     if (clip.mode == GenMode::Arp)          noun = pick (arpNoun, rng);
+    else if (clip.mode == GenMode::Groove)  noun = pick (grooveNoun, rng);
     else if (fast)                          noun = pick (motifFast, rng);
     else                                    noun = pick (b < -0.2f ? motifDark : motifCalm, rng);
 

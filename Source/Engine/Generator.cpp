@@ -1,5 +1,6 @@
 #include "Generator.h"
 #include "NameGenerator.h"
+#include "ExtraModes.h"
 
 namespace arp::Generator
 {
@@ -13,7 +14,27 @@ juce::StringArray motifStyles()
     return { "Rising Call", "Falling Lament", "Arch", "Wave", "Question & Answer", "Ostinato", "Drone Bells", "Wanderer" };
 }
 
-juce::StringArray stylesFor (GenMode m) { return m == GenMode::Arp ? arpStyles() : motifStyles(); }
+juce::StringArray stylesFor (GenMode m)
+{
+    switch (m)
+    {
+        case GenMode::Arp:    return arpStyles();
+        case GenMode::Motif:  return motifStyles();
+        case GenMode::Theme:  return ExtraModes::moodNames();
+        case GenMode::Groove: return ExtraModes::grooveNames();
+        case GenMode::Phrase: return ExtraModes::phraseNames();
+    }
+    return arpStyles();
+}
+
+GenMode randomMode (juce::Random& r)
+{
+    const float x = r.nextFloat();   // arps stay the most common, then motif / theme / phrase / groove
+    return x < 0.36f ? GenMode::Arp : x < 0.56f ? GenMode::Motif : x < 0.74f ? GenMode::Theme : x < 0.88f ? GenMode::Phrase : GenMode::Groove;
+}
+
+juce::StringArray modeNames() { return { "Arpeggio", "Motif", "Theme", "Groove", "Phrase" }; }
+juce::String modeShortName (GenMode m) { return juce::StringArray { "Arp", "Motif", "Theme", "Groove", "Phrase" }[(int) m]; }
 
 int rangeOctaves (float r) { return juce::jlimit (1, 4, 1 + (int) std::round (juce::jlimit (0.0f, 1.0f, r) * 3.0f)); }
 
@@ -100,7 +121,13 @@ static Clip generateBase (const Clip& context, const GenParams& p)
     const int base = c.rootMidi() - 12 * (octaves / 2) - (p.mode == GenMode::Arp ? 12 : 0);
     const bool sevenths = pitchR.nextFloat() < 0.5f;
 
-    if (p.mode == GenMode::Arp)
+    if (p.mode == GenMode::Theme || p.mode == GenMode::Groove || p.mode == GenMode::Phrase)
+    {
+        if (p.mode == GenMode::Theme)       ExtraModes::writeTheme (c, p);
+        else if (p.mode == GenMode::Groove) ExtraModes::writeGroove (c, p);
+        else                                ExtraModes::writePhrase (c, p);
+    }
+    else if (p.mode == GenMode::Arp)
     {
         const double step = d < 0.25f ? 0.5 : 0.25;
         const double sustain = 0.9 + rhythmR.nextFloat() * 1.4;   // ambient arps ring over each other
