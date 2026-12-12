@@ -6,6 +6,12 @@ chords from your MIDI keyboard, record everything you hear, chain clips into lon
 and export MIDI / MP3 / WAV.
 
 ### ⬇️ [Download for Windows (x64)](https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-Windows-x64.zip)
+### 🍎 [Download for macOS (Universal: Apple silicon + Intel)](https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-macOS-Universal.zip)
+
+The Mac zip contains `Arpventcha.app`, `Arpventcha.vst3` and the Audio Unit `Arpventcha.component`
+(Logic Pro / GarageBand). It is not signed with an Apple Developer ID, so the first time macOS blocks it:
+run `xattr -dr com.apple.quarantine` on each file you installed, or use *System Settings → Privacy &
+Security → Open Anyway*. Step-by-step instructions are in the `README.txt` inside the zip.
 
 The zip contains `Arpventcha.exe` (standalone) and `Arpventcha.vst3` (copy to
 `C:\Program Files\Common Files\VST3\`). Every push is built by

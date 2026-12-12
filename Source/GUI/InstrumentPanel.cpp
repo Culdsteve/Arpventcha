@@ -109,8 +109,14 @@ InstrumentPanel::InstrumentPanel (ArpventchaProcessor& p, bool c) : proc (p), co
 
     browseBtn.onClick = [this]
     {
-        chooser = std::make_unique<juce::FileChooser> ("Load a VST3 instrument",
-            juce::File ("C:\\Program Files\\Common Files\\VST3"), "*.vst3");
+       #if JUCE_MAC
+        const juce::File vst3Dir ("/Library/Audio/Plug-Ins/VST3");
+       #elif JUCE_WINDOWS
+        const juce::File vst3Dir ("C:\\Program Files\\Common Files\\VST3");
+       #else
+        const juce::File vst3Dir ("~/.vst3");
+       #endif
+        chooser = std::make_unique<juce::FileChooser> ("Load a VST3 instrument", vst3Dir, "*.vst3");
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
                                   | juce::FileBrowserComponent::canSelectDirectories,
             [this] (const juce::FileChooser& fc)

@@ -1,4 +1,4 @@
-name: Windows build & release
+name: Build & release (Windows + macOS)
 
 on:
   push:
@@ -75,8 +75,69 @@ jobs:
             **Audio examples:** every `.mp3` below is a demo rendered by this build with the real
             engine (MIDI files alongside).
             **Download:** `Arpventcha-Windows-x64.zip` below (Standalone `Arpventcha.exe` + `Arpventcha.vst3`).
+            **Mac:** `Arpventcha-macOS-Universal.zip` (Apple silicon + Intel: `Arpventcha.app`, VST3 and
+            Audio Unit; unsigned, see README-macOS.txt inside). It is added a few minutes after the Windows files.
             Built from ${{ github.sha }}.
           files: |
             Arpventcha-Windows-x64.zip
             demos/*.mp3
             demos/*.mid
+
+  # Universal (Apple silicon + Intel) app, VST3 and Audio Unit, added to the same release.
+  # (macos-14 resolves to an unavailable runner configuration on this account; macos-15 works.)
+  macos:
+    needs: windows
+    runs-on: macos-15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v1.7.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (Universal arm64 + x86_64)
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DARPV_BUILD_RENDER_TOOL=ON -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Build app + VST3 + AU + render tool
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Check architectures
+        run: |
+          A=build/Arpventcha_artefacts/Release
+          lipo -info "$A/Standalone/Arpventcha.app/Contents/MacOS/Arpventcha"
+          lipo -info "$A/VST3/Arpventcha.vst3/Contents/MacOS/Arpventcha"
+          lipo -info "$A/AU/Arpventcha.component/Contents/MacOS/Arpventcha"
+
+      - name: Engine self-test
+        run: build/ArpventchaRender_artefacts/Release/ArpventchaRender --selftest
+
+      - name: Ad-hoc sign and package
+        run: |
+          A=build/Arpventcha_artefacts/Release
+          out=dist/Arpventcha
+          mkdir -p "$out"
+          cp -R "$A/Standalone/Arpventcha.app" "$A/VST3/Arpventcha.vst3" "$A/AU/Arpventcha.component" "$out/"
+          for b in "$out/Arpventcha.app" "$out/Arpventcha.vst3" "$out/Arpventcha.component"; do
+            codesign --force --deep --sign - "$b"
+            codesign --verify --deep --strict "$b"
+          done
+          cp packaging/README-macOS.txt "$out/README.txt"
+          cp PROMPT.md PROMPT-UPDATE-1.*.md "$out/"
+          (cd dist && ditto -c -k --sequesterRsrc --keepParent Arpventcha ../Arpventcha-macOS-Universal.zip)
+          ls -la Arpventcha-macOS-Universal.zip
+
+      - name: Validate the Audio Unit (auval)
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R dist/Arpventcha/Arpventcha.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -a | grep -i arpv || true
+          auval -strict -v aumu Arpv Arpv
+
+      - name: Smoke test - start the app and capture its window
+        run: |
+          ARPV_SNAPSHOT="$PWD/Arpventcha-macOS-screenshot.png" ARPV_MOOD=1 \
+            perl -e 'alarm 120; exec @ARGV' dist/Arpventcha/Arpventcha.app/Contents/MacOS/Arpventcha || true
+          ls -la Arpventcha-macOS-screenshot.png
+
+      - name: Add to the release
+        run: gh release upload "$TAG" Arpventcha-macOS-Universal.zip Arpventcha-macOS-screenshot.png --clobber

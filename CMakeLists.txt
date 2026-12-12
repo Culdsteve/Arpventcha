@@ -13,6 +13,14 @@ endif()
 option(ARPV_BUILD_PLUGIN "Build the VST3 + Standalone plugin" ON)
 option(ARPV_BUILD_RENDER_TOOL "Build the headless demo render tool" OFF)
 
+if (APPLE)
+    # one Universal download for Apple silicon and Intel Macs
+    if (NOT CMAKE_OSX_ARCHITECTURES)
+        set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "" FORCE)
+    endif()
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "")
+endif()
+
 include(FetchContent)
 FetchContent_Declare(JUCE
     GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
@@ -58,13 +66,17 @@ set(ARPV_ENGINE_SOURCES
 
 # ---------------------------------------------------------------- plugin
 if (ARPV_BUILD_PLUGIN)
+    set(ARPV_FORMATS VST3 Standalone)
+    if (APPLE)
+        list(APPEND ARPV_FORMATS AU)   # Audio Unit for Logic Pro / GarageBand
+    endif()
     juce_add_plugin(Arpventcha
         COMPANY_NAME "Arpventcha"
         PRODUCT_NAME "Arpventcha"
         BUNDLE_ID "com.arpventcha.arpventcha"
         PLUGIN_MANUFACTURER_CODE Arpv
         PLUGIN_CODE Arpv
-        FORMATS VST3 Standalone
+        FORMATS ${ARPV_FORMATS}
         IS_SYNTH TRUE
         NEEDS_MIDI_INPUT TRUE
         NEEDS_MIDI_OUTPUT TRUE
@@ -72,6 +84,7 @@ if (ARPV_BUILD_PLUGIN)
         EDITOR_WANTS_KEYBOARD_FOCUS TRUE
         COPY_PLUGIN_AFTER_BUILD FALSE
         VST3_CATEGORIES Instrument Synth Generator
+        AU_MAIN_TYPE kAudioUnitType_MusicDevice
         DESCRIPTION "Ambient fantasy arpeggio & motif generator")
 
     target_sources(Arpventcha PRIVATE
