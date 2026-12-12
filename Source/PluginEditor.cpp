@@ -1333,7 +1333,11 @@ ArpventchaEditor::ArpventchaEditor (ArpventchaProcessor& p) : AudioProcessorEdit
     view->setBounds (0, 0, baseW, baseH);
     addAndMakeVisible (*view);
 
+   #if JUCE_ANDROID || JUCE_IOS
+    setResizable (true, false);    // the app fills the screen: no resize corner
+   #else
     setResizable (true, true);
+   #endif
     applySizeLimits();
 
     float s = proc.uiScale;
