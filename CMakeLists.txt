@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Arpventcha VERSION 1.7.0 LANGUAGES C CXX)
+project(Arpventcha VERSION 1.8.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -98,6 +98,7 @@ if (ARPV_BUILD_PLUGIN)
         Source/GUI/FxPanel.cpp
         Source/GUI/PatternPanel.cpp
         Source/GUI/InstrumentPanel.cpp
+        Source/GUI/SaveFolder.cpp
 
         Source/GUI/BatchPanel.cpp)
 

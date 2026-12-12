@@ -65,7 +65,10 @@ private:
 
 BatchPanel::BatchPanel (ArpventchaProcessor& p) : proc (p)
 {
-    folder = ClipIO::userSubDir ("Batch");
+    target = SaveFolder::last();
+   #if ! (JUCE_ANDROID || JUCE_IOS)
+    if (! target.isValid() || target.localDir() == ClipIO::userSubDir ("Exports")) target = { juce::URL (ClipIO::userSubDir ("Batch")) };
+   #endif
     for (int i = 0; i < (int) std::size (counts); ++i) countBox.addItem (juce::String (counts[i]), i + 1);
     countBox.setSelectedId (5, juce::dontSendNotification);
     countBox.setTooltip ("How many files to generate");
@@ -88,19 +91,18 @@ BatchPanel::BatchPanel (ArpventchaProcessor& p) : proc (p)
 
     chooseBtn.onClick = [this]
     {
-        chooser = std::make_unique<juce::FileChooser> ("Batch output folder", folder);
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
-            [this] (const juce::FileChooser& fc)
-            {
-                auto f = fc.getResult();
-                if (f.isDirectory()) { folder = f; folderLabel.setText (folder.getFullPathName(), juce::dontSendNotification); }
-            });
+        SaveFolder::choose (chooser, "Batch output folder", [this] (const SaveFolder::Target& t)
+        {
+            target = t;
+            folderLabel.setText (target.displayName(), juce::dontSendNotification);
+        });
     };
-    openBtn.onClick = [this] { folder.createDirectory(); folder.revealToUser(); };
+    openBtn.onClick = [this] { if (target.isLocal()) { target.localDir().createDirectory(); target.localDir().revealToUser(); } };
+    openBtn.setVisible (! SaveFolder::cannotReveal());
     generateBtn.setTooltip ("Generate the files in the background (cancel any time)");
     generateBtn.onClick = [this] { start(); };
 
-    folderLabel.setText (folder.getFullPathName(), juce::dontSendNotification);
+    folderLabel.setText (target.displayName(), juce::dontSendNotification);
     folderLabel.setFont (juce::Font (juce::FontOptions (13.0f)));
     folderLabel.setColour (juce::Label::outlineColourId, juce::Colours::white.withAlpha (0.15f));
     info.setFont (juce::Font (juce::FontOptions (13.0f)));
@@ -113,8 +115,10 @@ BatchPanel::BatchPanel (ArpventchaProcessor& p) : proc (p)
         l->setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
 
     for (auto* c : std::initializer_list<juce::Component*> { &countLabel, &typeLabel, &keyLabel, &octLabel, &folderLabel, &info,
-                                                             &countBox, &typeBox, &keyBox, &octBox, &diceBtn, &chooseBtn, &openBtn, &generateBtn })
+                                                             &countBox, &typeBox, &keyBox, &octBox, &diceBtn, &chooseBtn, &generateBtn })
         addAndMakeVisible (c);
+    addChildComponent (openBtn);
+    openBtn.setVisible (! SaveFolder::cannotReveal());
     proc.addChangeListener (this);
     changeListenerCallback (nullptr);
 }
@@ -134,10 +138,22 @@ void BatchPanel::changeListenerCallback (juce::ChangeBroadcaster*)
 void BatchPanel::start()
 {
     if (job != nullptr && job->isThreadRunning()) return;
-    if (! folder.createDirectory()) { status ("Cannot create " + folder.getFullPathName()); return; }
+    if (! target.isValid())
+    {
+        // no folder yet (first run on a phone): ask for one, then start
+        SaveFolder::choose (chooser, "Batch output folder", [this] (const SaveFolder::Target& t)
+        {
+            target = t;
+            folderLabel.setText (target.displayName(), juce::dontSendNotification);
+            start();
+        });
+        return;
+    }
+    jobDir = target.isLocal() ? target.localDir() : SaveFolder::freshTempDir();
+    if (! jobDir.createDirectory()) { status ("Cannot create " + jobDir.getFullPathName()); return; }
     const int n = counts[juce::jlimit (0, (int) std::size (counts) - 1, countBox.getSelectedId() - 1)];
     const auto t = types[juce::jlimit (0, (int) std::size (types) - 1, typeBox.getSelectedId() - 1)];
-    job = std::make_unique<Job> (*this, n, t, diceBtn.getToggleState(), folder);
+    job = std::make_unique<Job> (*this, n, t, diceBtn.getToggleState(), jobDir);
     generateBtn.setEnabled (false);
     status ("Generating " + juce::String (n) + " file(s)...");
     job->launchThread();
@@ -146,20 +162,65 @@ void BatchPanel::start()
 void BatchPanel::finished (int written, int requested, bool cancelled)
 {
     generateBtn.setEnabled (true);
+    juce::String extra;
+    if (! target.isLocal())
+    {
+        // the job wrote into a temporary folder: copy everything into the chosen document folder
+        juce::String err;
+        const auto files = jobDir.findChildFiles (juce::File::findFiles, false);
+        SaveFolder::copyInto (target, files, err);
+        jobDir.deleteRecursively();
+        if (err.isNotEmpty()) extra = "  (" + err + ")";
+    }
     status ((cancelled ? "Batch cancelled: " : "Batch done: ") + juce::String (written) + " of " + juce::String (requested)
-            + " piece(s) written to " + folder.getFileName());
+            + " piece(s) written to " + target.displayName() + extra);
 }
 
 void BatchPanel::paint (juce::Graphics& g)
 {
     const auto* lf = dynamic_cast<FantasyLookAndFeel*> (&getLookAndFeel());
     const auto& t = lf ? lf->theme() : Themes::all().front();
-    drawSection (g, batchArea, "Batch generate", t);
-    drawSection (g, exportArea, "Export key & octave (all exports)", t);
+    const float b = mobile ? boostOf (*this) : 1.0f;
+    drawSection (g, batchArea, "Batch generate", t, b);
+    drawSection (g, exportArea, "Export key & octave (all exports)", t, b);
+}
+
+int BatchPanel::mobileHeight (int width)
+{
+    const auto old = getBounds();
+    setBounds (old.withWidth (width));
+    const int h = layoutMobile (false);
+    setBounds (old);
+    return h;
+}
+
+int BatchPanel::layoutMobile (bool apply)
+{
+    const float bf = boostOf (*this);
+    const int b = juce::roundToInt (bf * 10), rowH = juce::roundToInt (40 * bf), gap = 8, title = juce::roundToInt (26 * bf);
+    auto r = getLocalBounds().reduced (6);
+    std::vector<FlowItem> batch {
+        { &countLabel, 13 * b, nullptr, 0.6f, true }, { &typeLabel, 18 * b, nullptr, 0.6f },
+        { &countBox, 13 * b, nullptr, 1, true }, { &typeBox, 18 * b },
+        { &diceBtn, 18 * b, nullptr, 1, true }, { &generateBtn, 20 * b },
+        { &folderLabel, 30 * b, nullptr, 1, true }, { &chooseBtn, 16 * b } };
+    if (openBtn.isVisible()) batch.push_back ({ &openBtn, 12 * b });
+    batch.push_back ({ &info, 40 * b, nullptr, 2.6f, true });
+    const std::vector<FlowItem> exp {
+        { &keyLabel, 14 * b, nullptr, 0.6f }, { &octLabel, 14 * b, nullptr, 0.6f },
+        { &keyBox, 14 * b, nullptr, 1, true }, { &octBox, 14 * b } };
+    int y = r.getY();
+    const int h1 = layoutFlow (juce::Rectangle<int> (r.getX() + 10, y + title, r.getWidth() - 20, 10000), batch, rowH, gap, apply);
+    if (apply) batchArea = { r.getX(), y, r.getWidth(), h1 + title + 12 };
+    y += h1 + title + 12 + gap * 2;
+    const int h2 = layoutFlow (juce::Rectangle<int> (r.getX() + 10, y + title, r.getWidth() - 20, 10000), exp, rowH, gap, apply);
+    if (apply) exportArea = { r.getX(), y, r.getWidth(), h2 + title + 12 };
+    return y + h2 + title + 12 + 6;
 }
 
 void BatchPanel::resized()
 {
+    if (mobile) { layoutMobile (true); return; }
     auto r = getLocalBounds().reduced (6);
     exportArea = r.removeFromRight (360);
     r.removeFromRight (6);

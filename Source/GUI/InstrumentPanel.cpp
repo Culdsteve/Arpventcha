@@ -197,6 +197,15 @@ void InstrumentPanel::changeListenerCallback (juce::ChangeBroadcaster* src)
                                                    "Load a VST3 instrument to play with it instead.")),
                         juce::dontSendNotification);
     if (templates != nullptr && src == nullptr) templates->refresh();
+   #if ! JUCE_PLUGINHOST_VST3
+    // phones and tablets cannot run VST3 plugins: the page keeps the instrument templates and says why
+    status.setText ("VST3 instruments only run in the Windows, macOS and Linux versions of Arpventcha.\n"
+                    "On this device Arpventcha plays its built-in Hybrid Synth (preset \"" + proc.currentPresetName + "\").\n"
+                    "Choose sounds in the Synth tab; instrument templates below still work.",
+                    juce::dontSendNotification);
+    for (auto* b : { (juce::Component*) &pluginBox, (juce::Component*) &scanBtn, (juce::Component*) &browseBtn, (juce::Component*) &loadBtn })
+        b->setEnabled (false);
+   #endif
     editorBtn.setEnabled (proc.getHostedPlugin() != nullptr);
     randomPresetBtn.setEnabled (proc.getHostedPlugin() != nullptr);
     presetLock.setToggleState (proc.isLocked ("vstPreset"), juce::dontSendNotification);
@@ -233,11 +242,37 @@ void InstrumentPanel::openEditor()
 void InstrumentPanel::paint (juce::Graphics& g)
 {
     const auto* lf = dynamic_cast<FantasyLookAndFeel*> (&getLookAndFeel());
-    if (! compact) drawSection (g, area, "Instrument", lf ? lf->theme() : Themes::all().front());
+    if (! compact) drawSection (g, area, "Instrument", lf ? lf->theme() : Themes::all().front(), mobile ? boostOf (*this) : 1.0f);
+}
+
+int InstrumentPanel::mobileHeight (int width)
+{
+    const auto old = getBounds();
+    setBounds (old.withWidth (width));
+    const int h = layoutMobile (false);
+    setBounds (old);
+    return h;
+}
+
+int InstrumentPanel::layoutMobile (bool apply)
+{
+    const float bf = boostOf (*this);
+    const int b = juce::roundToInt (bf * 10), rowH = juce::roundToInt (40 * bf), gap = 8;
+    auto r = getLocalBounds().reduced (6);
+    if (apply) area = getLocalBounds();
+    const std::vector<FlowItem> items {
+        { &pluginBox, 40 * b, nullptr, 1, true }, { &loadBtn, 16 * b },
+        { &scanBtn, 22 * b, nullptr, 1, true }, { &browseBtn, 20 * b },
+        { &editorBtn, 20 * b, nullptr, 1, true }, { &unloadBtn, 20 * b },
+        { &randomPresetBtn, 22 * b, &presetLock, 1, true },
+        { &templateLabel, 1000, nullptr, 0.6f, true }, { templates.get(), 30 * b, nullptr, 1, true },
+        { &status, 40 * b, nullptr, 3.0f, true } };
+    return layoutFlow (r.withTrimmedTop (juce::roundToInt (26 * bf)), items, rowH, gap, apply) + juce::roundToInt (26 * bf) + 12;
 }
 
 void InstrumentPanel::resized()
 {
+    if (mobile && ! compact) { layoutMobile (true); return; }
     if (compact)
     {
         auto r = getLocalBounds();

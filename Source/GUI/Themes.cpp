@@ -184,12 +184,22 @@ void FantasyLookAndFeel::drawButtonText (juce::Graphics& g, juce::TextButton& b,
 
 juce::Font FantasyLookAndFeel::getTextButtonFont (juce::TextButton&, int h)
 {
-    return juce::Font (juce::FontOptions (juce::jmin (15.0f, (float) h * 0.5f), juce::Font::bold));
+    return juce::Font (juce::FontOptions (juce::jmin (15.0f * boost, (float) h * 0.5f), juce::Font::bold));
 }
 
-juce::Font FantasyLookAndFeel::getComboBoxFont (juce::ComboBox& c) { return juce::Font (juce::FontOptions (juce::jmin (15.0f, (float) c.getHeight() * 0.55f))); }
-juce::Font FantasyLookAndFeel::getLabelFont (juce::Label& l) { return l.getFont(); }
-juce::Font FantasyLookAndFeel::getPopupMenuFont() { return juce::Font (juce::FontOptions (16.0f)); }
+juce::Font FantasyLookAndFeel::getComboBoxFont (juce::ComboBox& c) { return juce::Font (juce::FontOptions (juce::jmin (15.0f * boost, (float) c.getHeight() * 0.55f))); }
+juce::Font FantasyLookAndFeel::getLabelFont (juce::Label& l)
+{
+    // mobile layout: every label grows with the boost (combo box text and slider value boxes are labels too)
+    return boost > 1.0f ? l.getFont().withHeight (l.getFont().getHeight() * boost) : l.getFont();
+}
+juce::Font FantasyLookAndFeel::getPopupMenuFont() { return juce::Font (juce::FontOptions (16.0f * boost)); }
+
+void FantasyLookAndFeel::getIdealPopupMenuItemSize (const juce::String& text, bool separator, int standardHeight, int& w, int& h)
+{
+    LookAndFeel_V4::getIdealPopupMenuItemSize (text, separator, standardHeight, w, h);
+    if (boost > 1.0f && ! separator) h = juce::jmax (h, juce::roundToInt (getPopupMenuFont().getHeight() * 2.0f));   // finger-sized rows
+}
 
 void FantasyLookAndFeel::drawComboBox (juce::Graphics& g, int w, int h, bool, int, int, int, int, juce::ComboBox& box)
 {
@@ -213,7 +223,7 @@ void FantasyLookAndFeel::drawTabButton (juce::TabBarButton& b, juce::Graphics& g
     g.setColour (front ? t.accent : (over ? t.panel2.brighter (0.1f) : t.panel2));
     g.fillRoundedRectangle (r, 5.0f);
     g.setColour (front ? juce::Colours::white : t.text);
-    g.setFont (juce::Font (juce::FontOptions (15.0f, juce::Font::bold)));
-    g.drawText (b.getButtonText(), r, juce::Justification::centred);
+    g.setFont (juce::Font (juce::FontOptions (15.0f * boost, juce::Font::bold)));
+    g.drawFittedText (b.getButtonText(), r.toNearestInt(), juce::Justification::centred, 1, 0.7f);
 }
 } // namespace arp

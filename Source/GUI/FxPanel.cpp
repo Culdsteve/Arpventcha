@@ -82,9 +82,16 @@ void FxPanel::refreshTemplates()
     for (int i = 0; i < files.size(); ++i) templateBox.addItem (files[i].getFileNameWithoutExtension(), 100 + i);
 }
 
+std::vector<FlowItem> FxPanel::mobileHeaderItems()
+{
+    const int b = juce::roundToInt (boostOf (*this) * 10);
+    return { { &eqLabel, 1000, nullptr, 0.6f, true }, { &eqPreset, 30 * b, nullptr, 1, true }, { &tplLabel, 1000, nullptr, 0.6f, true }, { &templateBox, 28 * b, nullptr, 1, true } };
+}
+
 void FxPanel::resized()
 {
     ParamGroupPanel::resized();
+    if (mobile) return;
     auto h = header.getLocalBounds();
     eqLabel.setBounds (h.removeFromLeft (84));
     eqPreset.setBounds (h.removeFromLeft (300).reduced (2, 3));
@@ -146,9 +153,16 @@ void MixerPanel::timerCallback()
                      juce::dontSendNotification);
 }
 
+std::vector<FlowItem> MixerPanel::mobileHeaderItems()
+{
+    const int b = juce::roundToInt (boostOf (*this) * 10);
+    return { { &presetLabel, 1000, nullptr, 0.6f, true }, { &presetBox, 30 * b, nullptr, 1, true }, { &descLabel, 40 * b, nullptr, 1.5f, true }, { &grLabel, 30 * b, nullptr, 1, true } };
+}
+
 void MixerPanel::resized()
 {
     ParamGroupPanel::resized();
+    if (mobile) return;
     auto h = header.getLocalBounds();
     presetLabel.setBounds (h.removeFromLeft (100));
     presetBox.setBounds (h.removeFromLeft (260).reduced (2, 3));

@@ -26,9 +26,14 @@ public:
     void paint (juce::Graphics&) override;
     std::function<void (const juce::String&)> onStatus;
 
+    /** Mobile layout: big buttons in wrapping rows. */
+    bool mobile = false;
+    int mobileHeight (int width);
+
 private:
     ArpventchaProcessor& proc;
     const bool compact;
+    int layoutMobile (bool apply);
     std::unique_ptr<InstrumentTemplateBox> templates;
     juce::Label templateLabel { {}, "Instrument template:" };
     juce::ComboBox pluginBox;

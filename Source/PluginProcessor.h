@@ -224,6 +224,12 @@ public:
     // ---- UI state persisted with the session
     juce::String themeName { "Elven Dusk" };
     float uiScale = 1.0f;
+    /** Mobile layout: page buttons across the top and big touch controls (always on for Android / iOS). */
+   #if JUCE_ANDROID || JUCE_IOS
+    bool mobileLayout = true;
+   #else
+    bool mobileLayout = false;
+   #endif
 
     arp::SynthParams synthParamsSnapshot() const;
     arp::FxParams fxParamsSnapshot() const;

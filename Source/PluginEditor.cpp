@@ -6,10 +6,44 @@
 #include "GUI/PatternPanel.h"
 #include "GUI/InstrumentPanel.h"
 #include "GUI/BatchPanel.h"
+#include "GUI/SaveFolder.h"
 #include "Engine/NameGenerator.h"
 #include "Engine/ExtraModes.h"
 
+#if JucePlugin_Build_Standalone && (JUCE_ANDROID || JUCE_IOS)
+ #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
+ #define ARPV_HAS_AUDIO_SETTINGS 1
+#else
+ #define ARPV_HAS_AUDIO_SETTINGS 0
+#endif
+
 using namespace arp;
+
+//==============================================================================
+/** A page of the mobile layout: draws the section panels behind its controls. */
+class MobilePage : public juce::Component
+{
+public:
+    struct Section { juce::Rectangle<int> r; juce::String title; };
+    std::vector<Section> sections;
+    void paint (juce::Graphics& g) override
+    {
+        const auto* lf = dynamic_cast<FantasyLookAndFeel*> (&getLookAndFeel());
+        const auto& t = lf ? lf->theme() : Themes::all().front();
+        for (auto& sct : sections) drawSection (g, sct.r, sct.title, t, boostOf (*this));
+    }
+};
+
+/** Scrolls a page by touch-dragging (knobs, the piano roll and the keyboard keep their own drags). */
+class MobileViewport : public juce::Viewport
+{
+public:
+    MobileViewport()
+    {
+        setScrollBarsShown (true, false);
+        setScrollOnDragMode (juce::Viewport::ScrollOnDragMode::all);
+    }
+};
 
 //==============================================================================
 class LevelMeter : public juce::Component
@@ -93,10 +127,10 @@ public:
         panicBtn.setTooltip ("MIDI panic: all notes off everywhere");
         panicBtn.onClick = [this] { proc.panic(); status ("Panic: all notes off"); };
 
-        exportMidiBtn.setTooltip ("Export what you hear as MIDI (chords, strum, octave baked in).\n"
+        exportMidiBtn.setTooltip ("Export what you hear as MIDI (chords, strum, octave baked in): choose a folder, like Import MIDI.\n"
                                   "Named \"Key Scale BPM - Name\"; export key / octave are set in the Batch tab.");
-        exportMp3Btn.setTooltip ("Render and export MP3 (instrument, FX and Mixer)");
-        exportWavBtn.setTooltip ("Render and export WAV (instrument, FX and Mixer)");
+        exportMp3Btn.setTooltip ("Render and export MP3 (instrument, FX and Mixer): choose a folder, like Import MIDI");
+        exportWavBtn.setTooltip ("Render and export WAV (instrument, FX and Mixer): choose a folder, like Import MIDI");
         exportMidiBtn.onClick = [this] { exportMidi(); };
         exportMp3Btn.onClick = [this] { exportAudio ("mp3"); };
         exportWavBtn.onClick = [this] { exportAudio ("wav"); };
@@ -390,30 +424,71 @@ public:
         bindLock (instLock, "instrument");
         instLock.setTooltip ("Lock the instrument preset from the dice");
 
-        // ---------------- tabs
-        auto* synthPanel = new SynthPanel (proc);
-        auto* fxPanel = new FxPanel (proc);
-        auto* patternPanel = new PatternPanel (proc);
-        auto* instPanel = new InstrumentPanel (proc);
-        auto* mixerPanel = new MixerPanel (proc);
-        auto* batchPanel = new BatchPanel (proc);
+        // ---------------- tabs (desktop) / pages (mobile)
+        synthPanel = std::make_unique<SynthPanel> (proc);
+        fxPanel = std::make_unique<FxPanel> (proc);
+        patternPanel = std::make_unique<PatternPanel> (proc);
+        instPanel = std::make_unique<InstrumentPanel> (proc);
+        mixerPanel = std::make_unique<MixerPanel> (proc);
+        batchPanel = std::make_unique<BatchPanel> (proc);
         synthPanel->onStatus = fxPanel->onStatus = patternPanel->onStatus = instPanel->onStatus = mixerPanel->onStatus
             = batchPanel->onStatus = [this] (const juce::String& s) { status (s); };
-        tabs.addTab ("Synth", juce::Colours::transparentBlack, synthPanel, true);
-        tabs.addTab ("FX", juce::Colours::transparentBlack, fxPanel, true);
-        tabs.addTab ("Mixer", juce::Colours::transparentBlack, mixerPanel, true);
-        tabs.addTab ("Patterns", juce::Colours::transparentBlack, patternPanel, true);
-        tabs.addTab ("Instrument (VST3)", juce::Colours::transparentBlack, instPanel, true);
-        tabs.addTab ("Batch", juce::Colours::transparentBlack, batchPanel, true);
         tabs.setTabBarDepth (30);
         tabs.setOutline (0);
+
+        // ---------------- mobile layout pieces
+        const char* pageNames[] = { "Generator", "SEQ", "VST3", "Synth", "FX", "Mixer", "Batch" };
+        for (int i = 0; i < numPages; ++i)
+        {
+            auto& b = pageBtns[(size_t) i];
+            b.setButtonText (pageNames[i]);
+            b.setRadioGroupId (4321);
+            b.setClickingTogglesState (true);
+            b.onClick = [this, i] { showPage (i); };
+        }
+        pageBtns[0].setTooltip ("Generator: everything that makes a new clip, plus import and export");
+        pageBtns[1].setTooltip ("SEQ: the piano roll and the buttons that edit the notes");
+        layoutBtn.setTooltip ("Switch between the desktop layout and the mobile layout (pages, big touch controls)");
+        layoutBtn.onClick = [this] { editor.setMobileLayout (! mobile); };
+        patternsBtn.setClickingTogglesState (true);
+        patternsBtn.setTooltip ("Show the clip library and pattern chain in place of the piano roll");
+        patternsBtn.onClick = [this] { resized(); };
+        audioBtn.setTooltip ("Audio output and MIDI input devices");
+        audioBtn.onClick = [this]
+        {
+           #if ARPV_HAS_AUDIO_SETTINGS
+            if (auto* h = juce::StandalonePluginHolder::getInstance()) h->showAudioSettingsDialog();
+           #endif
+        };
+        instLabel.setJustificationType (juce::Justification::centredLeft);
+        instLabel.setFont (juce::Font (juce::FontOptions (15.0f, juce::Font::bold)));
+        for (auto* c : std::initializer_list<juce::Component*> { &roll, &keyboard, &density, &range, &speed, &length, &rest, &loopEnd,
+                                                                 &strumKnob, &strumVaryKnob, &octaveKnob, &bpmSlider })
+            c->setViewportIgnoreDragFlag (true);
+        genView.setViewedComponent (&genPage, false);
+        seqToolsView.setViewedComponent (&seqTools, false);
+        for (auto* v : { &genView, &seqToolsView, &vstView, &synthView, &fxView, &mixerView, &batchView, &patternView })
+            v->setScrollBarThickness (14);
 
         keyboard.setAvailableRange (24, 108);
         keyboard.setKeyWidth (16.0f);
         keyboard.setLowestVisibleKey (36);
         keyboard.setWantsKeyboardFocus (false);
 
-        for (auto* c : std::initializer_list<juce::Component*> {
+        for (auto* c : desktopControls())
+            addAndMakeVisible (c);
+        addAndMakeVisible (layoutBtn);
+        if (proc.mobileLayout) setMobile (true);
+        else addDesktopTabs();
+
+        proc.addChangeListener (this);
+        syncFromProcessor();
+        startTimerHz (30);
+    }
+
+    std::vector<juce::Component*> desktopControls()
+    {
+        return {
                  &renameBtn, &undoBtn, &redoBtn, &presetsBtn, &templatesBtn, &themeBox, &zoomBox, &maxBtn, &panicBtn,
                  &exportMidiBtn, &dragZone, &exportMp3Btn, &exportWavBtn,
                  &sectionBox, &sectionLock, &modeBox, &modeLock, &styleBox, &styleLock, &density, &range, &speed, &length, &rest, &loopEnd, &dice, &newBtn, &variationBtn,
@@ -423,21 +498,269 @@ public:
                  &leftBtn, &rightBtn, &upBtn, &downBtn, &toolSelect, &toolDraw, &toolPaint, &toolErase,
                  &selectAllBtn, &selectNoneBtn, &deleteBtn, &dupBtn, &barBtn, &snapBox, &fitBtn, &octUpBtn, &octDownBtn,
                  &noteInfo, &keyBox, &keyLock, &scaleBox, &scaleLock, &sigBox, &sigLock, &bpmSlider, &bpmLock, &progBox, &progLock, &noteLenBox, &noteLenLock,
-                 &recQuantize, &roll, &tabs, &statusLabel, &keyboard })
-            addAndMakeVisible (c);
-
-        proc.addChangeListener (this);
-        syncFromProcessor();
-        startTimerHz (30);
+                 &recQuantize, &roll, &tabs, &statusLabel, &keyboard, &nameLabel };
     }
 
     ~MainView() override
     {
         proc.removeChangeListener (this);
+        tabs.clearTabs();
+        for (auto* v : { &genView, &seqToolsView, &vstView, &synthView, &fxView, &mixerView, &batchView, &patternView })
+            v->setViewedComponent (nullptr, false);
     }
 
     void firstLayoutDone() { roll.zoomToFit(); }
-    void selectTab (int i) { tabs.setCurrentTabIndex (juce::jlimit (0, tabs.getNumTabs() - 1, i)); }
+    void selectTab (int i) { if (mobile) showPage (i); else tabs.setCurrentTabIndex (juce::jlimit (0, tabs.getNumTabs() - 1, i)); }
+    bool isMobile() const { return mobile; }
+
+    void addDesktopTabs()
+    {
+        tabs.clearTabs();
+        tabs.addTab ("Synth", juce::Colours::transparentBlack, synthPanel.get(), false);
+        tabs.addTab ("FX", juce::Colours::transparentBlack, fxPanel.get(), false);
+        tabs.addTab ("Mixer", juce::Colours::transparentBlack, mixerPanel.get(), false);
+        tabs.addTab ("Patterns", juce::Colours::transparentBlack, patternPanel.get(), false);
+        tabs.addTab ("Instrument (VST3)", juce::Colours::transparentBlack, instPanel.get(), false);
+        tabs.addTab ("Batch", juce::Colours::transparentBlack, batchPanel.get(), false);
+    }
+
+    /** Switch between the desktop layout (one big screen, tabs at the bottom) and the mobile layout
+        (page buttons across the top, every control big enough for a finger, pages that scroll). */
+    void setMobile (bool m)
+    {
+        if (m == mobile && (m ? genView.getParentComponent() == this : tabs.getNumTabs() > 0)) return;
+        mobile = m;
+        editor.getLnf().boost = m ? 1.5f : 1.0f;
+
+        // detach every control from wherever it lives now
+        auto all = desktopControls();
+        for (auto* c : { (juce::Component*) synthPanel.get(), (juce::Component*) fxPanel.get(), (juce::Component*) mixerPanel.get(),
+                         (juce::Component*) patternPanel.get(), (juce::Component*) instPanel.get(), (juce::Component*) batchPanel.get(),
+                         (juce::Component*) &layoutBtn, (juce::Component*) &instLabel, (juce::Component*) &patternsBtn, (juce::Component*) &audioBtn })
+            all.push_back (c);
+        for (auto& b : pageBtns) all.push_back (&b);
+        for (auto* c : all)
+            if (auto* parent = c->getParentComponent()) parent->removeChildComponent (c);
+        removeAllChildren();
+        genPage.removeAllChildren();
+        seqTools.removeAllChildren();
+        seqPage.removeAllChildren();
+        tabs.clearTabs();
+        for (auto* v : { &vstView, &synthView, &fxView, &mixerView, &batchView, &patternView })
+            v->setViewedComponent (nullptr, false);
+
+        bpmSlider.setTextBoxStyle (juce::Slider::TextBoxLeft, false, m ? 80 : 46, m ? 40 : 24);
+        synthPanel->mobile = fxPanel->mobile = mixerPanel->mobile = m;
+        patternPanel->mobile = instPanel->mobile = batchPanel->mobile = m;
+
+        if (! m)
+        {
+            for (auto* c : desktopControls()) addAndMakeVisible (c);
+            addAndMakeVisible (layoutBtn);
+            layoutBtn.setButtonText ("Mobile");
+            addDesktopTabs();
+            roll.setVisible (true);
+        }
+        else
+        {
+            for (auto& b : pageBtns) addAndMakeVisible (b);
+            for (auto* c : { (juce::Component*) &playBtn, (juce::Component*) &stopBtn, (juce::Component*) &recBtn,
+                             (juce::Component*) &statusLabel, (juce::Component*) &meter })
+                addAndMakeVisible (c);
+            for (auto* c : genControls()) genPage.addAndMakeVisible (c);
+            for (auto* c : seqControls()) seqTools.addAndMakeVisible (c);
+            seqPage.addAndMakeVisible (roll);
+            seqPage.addAndMakeVisible (keyboard);
+            seqPage.addAndMakeVisible (seqToolsView);
+            seqPage.addChildComponent (patternView);
+            vstView.setViewedComponent (instPanel.get(), false);
+            synthView.setViewedComponent (synthPanel.get(), false);
+            fxView.setViewedComponent (fxPanel.get(), false);
+            mixerView.setViewedComponent (mixerPanel.get(), false);
+            batchView.setViewedComponent (batchPanel.get(), false);
+            patternView.setViewedComponent (patternPanel.get(), false);
+            for (auto* c : { (juce::Component*) &genView, (juce::Component*) &seqPage, (juce::Component*) &vstView, (juce::Component*) &synthView,
+                             (juce::Component*) &fxView, (juce::Component*) &mixerView, (juce::Component*) &batchView })
+                addChildComponent (c);
+            layoutBtn.setButtonText ("Desktop Layout");
+            showPage (page);
+        }
+        editor.sendLookAndFeelChange();
+        resized();
+        if (getWidth() > 0) roll.zoomToFit();
+        repaint();
+    }
+
+    void showPage (int i)
+    {
+        page = juce::jlimit (0, numPages - 1, i);
+        for (int k = 0; k < numPages; ++k) pageBtns[(size_t) k].setToggleState (k == page, juce::dontSendNotification);
+        juce::Component* pages[] = { &genView, &seqPage, &vstView, &synthView, &fxView, &mixerView, &batchView };
+        for (int k = 0; k < numPages; ++k) pages[k]->setVisible (mobile && k == page);
+        if (mobile) resized();
+    }
+
+    /** The Generator page: generator options, performance, knobs, the generating buttons and drop-downs, import and export. */
+    std::vector<juce::Component*> genControls()
+    {
+        std::vector<juce::Component*> v {
+            &nameLabel, &renameBtn, &undoBtn, &redoBtn, &presetsBtn, &templatesBtn,
+            &dice, &newBtn, &variationBtn, &bassBtn, &sectionBox, &sectionLock, &modeBox, &modeLock, &styleBox, &styleLock,
+            &instLabel, &instLock,
+            &density, &range, &rest, &speed, &length, &loopEnd,
+            &keyBox, &keyLock, &scaleBox, &scaleLock, &sigBox, &sigLock, &bpmSlider, &bpmLock, &progBox, &progLock, &noteLenBox, &noteLenLock,
+            &chordBtn, &restartBtn, &chordTypeBox, &chordLock, &strumTypeBox, &loopBtn, &singleBtn, &hostSyncBtn,
+            &strumKnob, &strumVaryKnob, &octaveKnob, &soundBtn, &fxBtn, &panicBtn,
+            &importBtn, &exportMidiBtn, &exportMp3Btn, &exportWavBtn, &themeBox };
+       #if ARPV_HAS_AUDIO_SETTINGS
+        v.push_back (&audioBtn);
+       #endif
+       #if ! (JUCE_ANDROID || JUCE_IOS)
+        v.push_back (&dragZone);
+        v.push_back (&layoutBtn);
+       #endif
+        return v;
+    }
+
+    /** The SEQ page: the buttons that edit the MIDI after it was generated. */
+    std::vector<juce::Component*> seqControls()
+    {
+        return { &noteInfo, &quantizeBtn, &humanizeBtn, &lengthsBtn, &slideBtn, &scatterBtn, &inversionBtn,
+                 &leftBtn, &rightBtn, &upBtn, &downBtn, &octUpBtn, &octDownBtn,
+                 &toolSelect, &toolDraw, &toolPaint, &toolErase, &selectAllBtn, &selectNoneBtn, &deleteBtn, &dupBtn, &clearAllBtn,
+                 &barBtn, &snapBox, &fitBtn, &recQuantize, &recLoopBtn, &overdubBtn, &patternsBtn };
+    }
+
+    // ---- mobile layout (logical units; the editor scales the whole view to the screen)
+    int layoutGenPage (int width, bool apply)
+    {
+        const float bf = editor.getLnf().boost;
+        const int b = juce::roundToInt (bf * 10);                 // 15 in the mobile layout
+        const int rowH = juce::roundToInt (40 * bf), gap = 8, title = juce::roundToInt (26 * bf);
+        const float knobRows = 2.6f;
+        if (apply) genPage.sections.clear();
+        int y = 6;
+        auto section = [&] (const juce::String& name, std::vector<FlowItem> items)
+        {
+            const juce::Rectangle<int> inner (16, y + title, width - 32, 100000);
+            const int h = layoutFlow (inner, items, rowH, gap, apply);
+            if (apply) genPage.sections.push_back ({ { 6, y, width - 12, h + title + 14 }, name });
+            y += h + title + 14 + gap;
+        };
+        section ("Clip", { { &nameLabel, 1000, nullptr, 1.2f, true },
+                           { &renameBtn, 12 * b, nullptr, 1, true }, { &undoBtn, 6 * b }, { &redoBtn, 6 * b },
+                           { &presetsBtn, 12 * b }, { &templatesBtn, 14 * b } });
+        section ("Generator", { { &dice, 2 * rowH, nullptr, 2.0f, true }, { &newBtn, 12 * b, nullptr, 2.0f }, { &variationBtn, 10 * b, nullptr, 2.0f },
+                                { &sectionBox, 22 * b, &sectionLock, 1, true }, { &modeBox, 20 * b, &modeLock }, { &styleBox, 24 * b, &styleLock },
+                                { &instLabel, 30 * b, &instLock, 1, true }, { &bassBtn, 10 * b } });
+        section ("Knobs", { { &density, 10 * b, nullptr, knobRows, true }, { &range, 10 * b, nullptr, knobRows }, { &rest, 10 * b, nullptr, knobRows },
+                            { &speed, 10 * b, nullptr, knobRows }, { &length, 10 * b, nullptr, knobRows }, { &loopEnd, 10 * b, nullptr, knobRows } });
+        section ("Key, scale, tempo & chords", { { &keyBox, 12 * b, &keyLock, 1, true }, { &scaleBox, 22 * b, &scaleLock }, { &sigBox, 14 * b, &sigLock },
+                                                 { &bpmSlider, 18 * b, &bpmLock }, { &progBox, 22 * b, &progLock }, { &noteLenBox, 20 * b, &noteLenLock } });
+        section ("Performance", { { &chordBtn, 22 * b, nullptr, 1, true }, { &restartBtn, 22 * b }, { &chordTypeBox, 18 * b, &chordLock },
+                                  { &strumTypeBox, 18 * b }, { &loopBtn, 10 * b }, { &singleBtn, 10 * b }, { &hostSyncBtn, 14 * b },
+                                  { &strumKnob, 10 * b, nullptr, knobRows, true }, { &strumVaryKnob, 10 * b, nullptr, knobRows }, { &octaveKnob, 10 * b, nullptr, knobRows },
+                                  { &soundBtn, 6 * b, nullptr, 1, true }, { &fxBtn, 6 * b }, { &panicBtn, 6 * b } });
+        std::vector<FlowItem> io { { &importBtn, 16 * b, nullptr, 1, true }, { &exportMidiBtn, 12 * b }, { &exportMp3Btn, 10 * b }, { &exportWavBtn, 10 * b } };
+       #if ! (JUCE_ANDROID || JUCE_IOS)
+        io.push_back ({ &dragZone, 16 * b });
+       #endif
+        io.push_back ({ &themeBox, 18 * b, nullptr, 1, true });
+       #if ARPV_HAS_AUDIO_SETTINGS
+        io.push_back ({ &audioBtn, 18 * b });
+       #endif
+       #if ! (JUCE_ANDROID || JUCE_IOS)
+        io.push_back ({ &layoutBtn, 18 * b });
+       #endif
+        section ("Import & export", io);
+        return y + 6;
+    }
+
+    int layoutSeqTools (int width, bool apply)
+    {
+        const float bf = editor.getLnf().boost;
+        const int b = juce::roundToInt (bf * 10), rowH = juce::roundToInt (40 * bf), gap = 8, title = juce::roundToInt (26 * bf);
+        if (apply) seqTools.sections.clear();
+        int y = 4;
+        auto section = [&] (const juce::String& name, std::vector<FlowItem> items)
+        {
+            const int h = layoutFlow (juce::Rectangle<int> (12, y + title, width - 24, 100000), items, rowH, gap, apply);
+            if (apply) seqTools.sections.push_back ({ { 4, y, width - 8, h + title + 12 }, name });
+            y += h + title + 12 + gap;
+        };
+        section ("Edit the notes", { { &quantizeBtn, 13 * b, nullptr, 1, true }, { &humanizeBtn, 13 * b }, { &lengthsBtn, 12 * b },
+                                     { &slideBtn, 10 * b }, { &scatterBtn, 12 * b }, { &inversionBtn, 13 * b } });
+        section ("Move", { { &leftBtn, 6 * b, nullptr, 1, true }, { &rightBtn, 6 * b }, { &upBtn, 6 * b }, { &downBtn, 6 * b },
+                           { &octUpBtn, 6 * b }, { &octDownBtn, 6 * b } });
+        section ("Tools & selection", { { &toolSelect, 6 * b, nullptr, 1, true }, { &toolDraw, 6 * b }, { &toolPaint, 6 * b }, { &toolErase, 6 * b },
+                                        { &selectAllBtn, 6 * b, nullptr, 1, true }, { &selectNoneBtn, 6 * b }, { &deleteBtn, 6 * b },
+                                        { &dupBtn, 13 * b }, { &clearAllBtn, 10 * b } });
+        section ("Bars, grid & recording", { { &barBtn, 12 * b, nullptr, 1, true }, { &snapBox, 12 * b }, { &fitBtn, 8 * b },
+                                             { &recQuantize, 16 * b, nullptr, 1, true }, { &recLoopBtn, 13 * b }, { &overdubBtn, 13 * b },
+                                             { &patternsBtn, 16 * b, nullptr, 1, true }, { &noteInfo, 16 * b } });
+        return y + 4;
+    }
+
+    void resizedMobile()
+    {
+        if (getWidth() < 50 || getHeight() < 50) return;
+        const float bf = editor.getLnf().boost;
+        const int b = juce::roundToInt (bf * 10), gap = 6;
+        auto r = getLocalBounds().reduced (6);
+
+        // page buttons + transport across the top (wrapping onto a second row on a narrow screen)
+        std::vector<FlowItem> top;
+        for (int i = 0; i < numPages; ++i) top.push_back ({ &pageBtns[(size_t) i], i == 0 ? 100 : 80 });   // one row on a landscape phone
+        top.push_back ({ &playBtn, 56 });
+        top.push_back ({ &stopBtn, 56 });
+        top.push_back ({ &recBtn, 56 });
+        top.push_back ({ &meter, 12 });
+        const int topH = layoutFlow (r, top, juce::roundToInt (36 * bf), gap, true);
+        r.removeFromTop (topH + gap);
+        statusLabel.setBounds (r.removeFromBottom (juce::roundToInt (22 * bf)));
+        r.removeFromBottom (4);
+        pageArea = r;
+
+        const int sb = genView.getScrollBarThickness();
+        for (auto* v : { &genView, &vstView, &synthView, &fxView, &mixerView, &batchView })
+            v->setBounds (r);
+        seqPage.setBounds (r);
+
+        const int w = r.getWidth() - sb - 2;
+        genPage.setSize (w, layoutGenPage (w, false));
+        layoutGenPage (w, true);
+        instPanel->setSize (w, juce::jmax (r.getHeight() - 4, instPanel->mobileHeight (w)));
+        synthPanel->setSize (w, synthPanel->mobileHeight (w));
+        fxPanel->setSize (w, fxPanel->mobileHeight (w));
+        mixerPanel->setSize (w, mixerPanel->mobileHeight (w));
+        batchPanel->setSize (w, juce::jmax (r.getHeight() - 4, batchPanel->mobileHeight (w)));
+
+        // SEQ: piano roll (or the patterns) + keyboard, with the editing buttons beside it (landscape) or below it (portrait)
+        auto a = seqPage.getLocalBounds();
+        juce::Rectangle<int> tools;
+        if (a.getWidth() > a.getHeight() * 6 / 5)
+            tools = a.removeFromRight (juce::jlimit (300, 460, a.getWidth() * 38 / 100));
+        else
+            tools = a.removeFromBottom (a.getHeight() * 42 / 100);
+        a.reduce (0, 0);
+        tools.removeFromLeft (a.getRight() < tools.getX() + 1 ? gap : 0);
+        seqToolsView.setBounds (tools.withTrimmedLeft (tools.getX() > a.getX() ? gap : 0).withTrimmedTop (tools.getY() > a.getY() ? gap : 0));
+        const int tw = seqToolsView.getWidth() - sb - 2;
+        seqTools.setSize (tw, layoutSeqTools (tw, false));
+        layoutSeqTools (tw, true);
+        auto kb = a.removeFromBottom (juce::jlimit (60, 120, a.getHeight() / 5));
+        keyboard.setBounds (kb);
+        keyboard.setKeyWidth (juce::jmax (22.0f, (float) kb.getWidth() / 22.0f));
+        a.removeFromBottom (4);
+        const bool showPatterns = patternsBtn.getToggleState();
+        roll.setVisible (! showPatterns);
+        patternView.setVisible (showPatterns);
+        roll.setBounds (a);
+        patternView.setBounds (a);
+        const int pw = a.getWidth() - sb - 2;
+        patternPanel->setSize (pw, juce::jmax (a.getHeight(), patternPanel->mobileHeight (pw)));
+    }
+
 
     void paint (juce::Graphics& g) override
     {
@@ -451,6 +774,7 @@ public:
             const float s = 1.0f + r.nextFloat() * 1.8f;
             g.fillEllipse (r.nextFloat() * getWidth(), r.nextFloat() * 70.0f, s, s);
         }
+        if (mobile) return;
         drawSection (g, genArea, "Generator", t);
         drawSection (g, chordArea, "Performance", t);
         drawSection (g, toolArea, {}, t);
@@ -472,11 +796,13 @@ public:
 
     void resized() override
     {
+        if (mobile) { resizedMobile(); return; }
         auto r = getLocalBounds().reduced (8);
 
         // ---------------- top bar
         auto top = r.removeFromTop (54);
         logoArea = top.removeFromLeft (220);
+        layoutBtn.setBounds (logoArea.removeFromRight (64).reduced (2, 12));
         auto right = top.removeFromRight (600);
         panicBtn.setBounds (right.removeFromRight (48).reduced (3, 8));
         maxBtn.setBounds (right.removeFromRight (48).reduced (3, 8));
@@ -657,6 +983,11 @@ public:
         roll.refreshFromProcessor();
         if (lengthChanged) roll.zoomToFit();
         repaint (instLabelArea);
+        {
+            const auto* h = proc.getHostedPlugin();
+            instLabel.setText ("Instrument: " + (h != nullptr ? "VST3 " + h->getName() : proc.currentPresetName + "  (" + proc.currentPresetCategory + ")"),
+                               juce::dontSendNotification);
+        }
     }
 
     bool keyPressed (const juce::KeyPress& k) override
@@ -674,6 +1005,7 @@ public:
 
     void paintOverChildren (juce::Graphics& g) override
     {
+        if (mobile) return;
         const auto& t = editor.getLnf().theme();
         auto a = instLabelArea;
         g.setColour (t.textDim);
@@ -744,6 +1076,24 @@ private:
 
     PianoRoll roll;
     juce::TabbedComponent tabs;
+    std::unique_ptr<SynthPanel> synthPanel;
+    std::unique_ptr<FxPanel> fxPanel;
+    std::unique_ptr<MixerPanel> mixerPanel;
+    std::unique_ptr<PatternPanel> patternPanel;
+    std::unique_ptr<InstrumentPanel> instPanel;
+    std::unique_ptr<BatchPanel> batchPanel;
+
+    // mobile layout
+    static constexpr int numPages = 7;
+    bool mobile = false;
+    int page = 0;
+    std::array<juce::TextButton, numPages> pageBtns;
+    juce::TextButton layoutBtn { "Mobile" }, patternsBtn { "Patterns" }, audioBtn { "Audio / MIDI Settings" };
+    juce::Label instLabel;
+    MobilePage genPage, seqTools;
+    juce::Component seqPage;
+    MobileViewport genView, seqToolsView, vstView, synthView, fxView, mixerView, batchView, patternView;
+    juce::Rectangle<int> pageArea;
     juce::MidiKeyboardComponent keyboard;
     std::unique_ptr<juce::FileChooser> chooser;
 
@@ -813,48 +1163,44 @@ private:
 
     void importMidiDialog()
     {
-        chooser = std::make_unique<juce::FileChooser> ("Import MIDI", exportFolder(), "*.mid;*.midi");
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-            [this] (const juce::FileChooser& fc)
+        SaveFolder::chooseAndOpen (chooser, "Import MIDI", exportFolder(), "*.mid;*.midi",
+            [this] (const juce::File& f, const juce::String& name)
             {
-                auto f = fc.getResult();
-                if (f.existsAsFile()) importMidiFile (f);
+                juce::String err;
+                if (proc.importMidi (f, err)) { status ("Imported " + name + " (Undo to revert)"); roll.zoomToFit(); }
+                else status (err);
             });
     }
 
+    // MIDI, MP3 and WAV export save the same way Import MIDI opens: a picker where you choose the folder;
+    // the file gets its automatic name "Key Scale BPM - Name" (plus "... Bass.mid" when Bass is on).
     void exportMidi()
     {
-        auto def = exportFolder().getChildFile (ClipIO::safeFileName (proc.exportBaseName()) + ".mid");
-        if (! proc.getClip().bass.empty()) ClipIO::bassFileFor (def).deleteFile();
-        chooser = std::make_unique<juce::FileChooser> ("Export MIDI", def, "*.mid");
-        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-            [this] (const juce::FileChooser& fc)
+        SaveFolder::chooseAndSave (chooser, "Export MIDI: choose a folder",
+            [this] (const juce::File& tmp) -> juce::Array<juce::File>
             {
-                auto f = fc.getResult();
-                if (f == juce::File()) return;
-                f = f.withFileExtension ("mid");
-                const bool ok = proc.exportMidi (f);
+                const auto f = tmp.getChildFile (ClipIO::safeFileName (proc.exportBaseName()) + ".mid");
+                if (! proc.exportMidi (f)) return {};
+                juce::Array<juce::File> out { f };
                 const auto bf = ClipIO::bassFileFor (f);
-                status (! ok ? juce::String ("MIDI export failed")
-                             : "Exported " + f.getFileName() + (proc.getClip().bass.empty() ? juce::String() : " + " + bf.getFileName()));
-            });
+                if (bf.existsAsFile()) out.add (bf);
+                return out;
+            },
+            [this] (const juce::String& msg) { status (msg); });
     }
 
     void exportAudio (const juce::String& ext)
     {
-        auto def = exportFolder().getChildFile (ClipIO::safeFileName (proc.exportBaseName()) + "." + ext);
-        chooser = std::make_unique<juce::FileChooser> ("Export audio", def, "*." + ext);
-        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-            [this, ext] (const juce::FileChooser& fc)
+        SaveFolder::chooseAndSave (chooser, "Export " + ext.toUpperCase() + ": choose a folder",
+            [this, ext] (const juce::File& tmp) -> juce::Array<juce::File>
             {
-                auto f = fc.getResult();
-                if (f == juce::File()) return;
-                f = f.withFileExtension (ext);
+                const auto f = tmp.getChildFile (ClipIO::safeFileName (proc.exportBaseName()) + "." + ext);
                 status ("Rendering " + f.getFileName() + "...");
                 const bool loop = proc.apvts.getRawParameterValue (IDs::loop)->load() > 0.5f;
-                const bool ok = proc.exportAudio (f, loop ? 2 : 1, 5.0);
-                status (ok ? "Exported " + f.getFileName() : "Audio export failed");
-            });
+                if (! proc.exportAudio (f, loop ? 2 : 1, 5.0)) return {};
+                return { f };
+            },
+            [this] (const juce::String& msg) { status (msg); });
     }
 
     void showBarMenu()
@@ -979,13 +1325,16 @@ ArpventchaEditor::ArpventchaEditor (ArpventchaProcessor& p) : AudioProcessorEdit
 {
     lnf.setTheme (Themes::byName (proc.themeName));
     setLookAndFeel (&lnf);
+   #if JUCE_ANDROID || JUCE_IOS
+    proc.mobileLayout = true;    // phones and tablets always use the mobile layout
+   #endif
+    lnf.boost = proc.mobileLayout ? 1.5f : 1.0f;
     view = std::make_unique<MainView> (proc, *this);
     view->setBounds (0, 0, baseW, baseH);
     addAndMakeVisible (*view);
 
     setResizable (true, true);
-    setResizeLimits (baseW / 3, baseH / 3, baseW * 3, baseH * 3);
-    getConstrainer()->setFixedAspectRatio ((double) baseW / (double) baseH);
+    applySizeLimits();
 
     float s = proc.uiScale;
     if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
@@ -995,7 +1344,24 @@ ArpventchaEditor::ArpventchaEditor (ArpventchaProcessor& p) : AudioProcessorEdit
             s = juce::jmin (s, (float) (area.getWidth() - 40) / baseW, (float) (area.getHeight() - 80) / baseH);
     }
     s = juce::jlimit (0.4f, 3.0f, s);
-    setSize ((int) (baseW * s), (int) (baseH * s));
+   #if JUCE_ANDROID || JUCE_IOS
+    constexpr bool onPhone = true;
+   #else
+    constexpr bool onPhone = false;
+   #endif
+    if (proc.mobileLayout && ! onPhone)
+        setSize (juce::roundToInt (mobileLandscapeW * juce::jmin (s, 1.0f)), juce::roundToInt (600 * juce::jmin (s, 1.0f)));   // a phone-shaped window
+    else
+        setSize ((int) (baseW * s), (int) (baseH * s));
+    {
+        // snapshot hook for the README: ARPV_MOBILE=WxH lays out the mobile view at that size
+        const auto mob = juce::SystemStats::getEnvironmentVariable ("ARPV_MOBILE", {});
+        if (mob.containsChar ('x'))
+        {
+            setMobileLayout (true);
+            setSize (mob.upToFirstOccurrenceOf ("x", false, false).getIntValue(), mob.fromFirstOccurrenceOf ("x", false, false).getIntValue());
+        }
+    }
     view->firstLayoutDone();
 
     // Developer hook used to produce the README screenshots: ARPV_SNAPSHOT=out.png [ARPV_THEME=name] [ARPV_TAB=n] [ARPV_SONG=1] [ARPV_BASS=1] [ARPV_BAR=n] [ARPV_MOOD=n]
@@ -1024,9 +1390,11 @@ ArpventchaEditor::ArpventchaEditor (ArpventchaProcessor& p) : AudioProcessorEdit
         if (barEnv > 0) { proc.setSelectedBar (barEnv - 1); proc.rollDice(); }
         juce::Timer::callAfterDelay (2500, [this, snap]
         {
-            proc.uiScale = 1.0f;          // the view is captured at 100 %
+            const bool mob = view->isMobile();
+            if (! mob) proc.uiScale = 1.0f;          // the view is captured at 100 %
             view->syncFromProcessor();
-            auto img = view->createComponentSnapshot (view->getLocalBounds(), true, 1.0f);
+            auto img = mob ? createComponentSnapshot (getLocalBounds(), true, 2.0f)       // the phone-sized editor, sharp
+                           : view->createComponentSnapshot (view->getLocalBounds(), true, 1.0f);
             juce::File f (snap);
             f.deleteFile();
             juce::FileOutputStream os (f);
@@ -1048,12 +1416,57 @@ void ArpventchaEditor::paint (juce::Graphics& g) { g.fillAll (lnf.theme().bg); }
 
 void ArpventchaEditor::resized()
 {
+    if (view->isMobile())
+    {
+        // lay the view out at a fixed design width and scale it to fill the screen: big controls on any phone
+        const float w = (float) juce::jmax (1, getWidth()), h = (float) juce::jmax (1, getHeight());
+        const float designW = (float) (w >= h ? mobileLandscapeW : mobilePortraitW);
+        const float s = juce::jmax (0.2f, w / designW);
+        view->setTransform (juce::AffineTransform::scale (s));
+        view->setBounds (0, 0, juce::roundToInt (designW), juce::roundToInt (h / s));
+        return;
+    }
     // Uniform scale; if a host/window forces a different aspect, centre the view.
+    view->setBounds (0, 0, baseW, baseH);
     const float s = juce::jmin ((float) getWidth() / (float) baseW, (float) getHeight() / (float) baseH);
     const float ox = ((float) getWidth() - baseW * s) * 0.5f;
     const float oy = ((float) getHeight() - baseH * s) * 0.5f;
     view->setTransform (juce::AffineTransform::scale (s).translated (ox, oy));
     proc.uiScale = s;
+}
+
+void ArpventchaEditor::applySizeLimits()
+{
+    if (proc.mobileLayout)
+    {
+        getConstrainer()->setFixedAspectRatio (0.0);
+        setResizeLimits (240, 240, 8000, 8000);
+    }
+    else
+    {
+        setResizeLimits (baseW / 3, baseH / 3, baseW * 3, baseH * 3);
+        getConstrainer()->setFixedAspectRatio ((double) baseW / (double) baseH);
+    }
+}
+
+bool ArpventchaEditor::isMobileLayout() const { return view != nullptr && view->isMobile(); }
+
+void ArpventchaEditor::setMobileLayout (bool m)
+{
+   #if JUCE_ANDROID || JUCE_IOS
+    m = true;
+   #endif
+    proc.mobileLayout = m;
+    applySizeLimits();
+    view->setMobile (m);
+    if (m)
+    {
+        if (getWidth() > getHeight() * 2 || getWidth() > 1400)
+            setSize (mobileLandscapeW, 600);
+    }
+    else
+        setScale (juce::jmax (0.5f, proc.uiScale > 0.0f ? juce::jmin (proc.uiScale, 1.0f) : 0.8f));
+    resized();
 }
 
 void ArpventchaEditor::setScale (float s)

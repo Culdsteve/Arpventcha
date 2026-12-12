@@ -100,6 +100,20 @@ private:
     bool dragging = false;
 };
 
+/** One control in a flow layout: placed in rows that wrap, each item at least minW wide.
+    An optional lock sits at the right end of the item's cell. */
+struct FlowItem
+{
+    juce::Component* comp = nullptr;
+    int minW = 100;
+    juce::Component* lock = nullptr;
+    float rows = 1.0f;       // item height in rows
+    bool newRow = false;     // always start a new row with this item
+};
+
+/** Lays the items out in wrapping rows inside area (width), returns the height used. apply = false only measures. */
+int layoutFlow (juce::Rectangle<int> area, const std::vector<FlowItem>& items, int rowH, int gap, bool apply = true);
+
 /** Section heading painter. */
-void drawSection (juce::Graphics&, juce::Rectangle<int> r, const juce::String& title, const Theme&);
+void drawSection (juce::Graphics&, juce::Rectangle<int> r, const juce::String& title, const Theme&, float boost = 1.0f);
 } // namespace arp

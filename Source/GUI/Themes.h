@@ -40,9 +40,18 @@ public:
     void drawTabButton (juce::TabBarButton&, juce::Graphics&, bool over, bool down) override;
     void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float pos, float minP, float maxP, juce::Slider::SliderStyle, juce::Slider&) override;
     juce::Font getPopupMenuFont() override;
+    void getIdealPopupMenuItemSize (const juce::String&, bool isSeparator, int standardMenuItemHeight, int& idealWidth, int& idealHeight) override;
 
     static juce::Font titleFont (float h);
+    /** Text size multiplier: 1 on the desktop layout, larger in the mobile layout. */
+    float boost = 1.0f;
 private:
     Theme t;
 };
+/** The boost of the FantasyLookAndFeel a component uses (1 when it uses another look and feel). */
+inline float boostOf (const juce::Component& c)
+{
+    if (auto* lf = dynamic_cast<const FantasyLookAndFeel*> (&c.getLookAndFeel())) return lf->boost;
+    return 1.0f;
+}
 } // namespace arp

@@ -366,18 +366,25 @@ LabeledKnob::LabeledKnob (juce::AudioProcessorValueTreeState& s, const juce::Str
 
 void LabeledKnob::resized()
 {
+    const float b = boostOf (*this);
     auto r = getLocalBounds();
-    auto top = r.removeFromTop (18);
-    if (hasLock) lock.setBounds (top.removeFromRight (18));
+    auto top = r.removeFromTop (juce::roundToInt (18 * b));
+    if (hasLock) lock.setBounds (top.removeFromRight (juce::roundToInt (18 * b * (b > 1.0f ? 1.6f : 1.0f))));
+    const int tw = juce::jmin (r.getWidth(), juce::roundToInt (70 * b)), th = juce::roundToInt (16 * b);
+    if (slider.getTextBoxWidth() != tw || slider.getTextBoxHeight() != th)
+        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, tw, th);
     slider.setBounds (r);
 }
 
 void LabeledKnob::paint (juce::Graphics& g)
 {
     const auto& t = themeOf (*this);
+    const float b = boostOf (*this);
+    const int capH = juce::roundToInt (18 * b);
     g.setColour (t.textDim);
-    g.setFont (juce::Font (juce::FontOptions (13.0f, juce::Font::bold)));
-    g.drawText (caption.toUpperCase(), getLocalBounds().removeFromTop (18).withTrimmedRight (hasLock ? 18 : 0), juce::Justification::centred);
+    g.setFont (juce::Font (juce::FontOptions (13.0f * b, juce::Font::bold)));
+    g.drawFittedText (caption.toUpperCase(), getLocalBounds().removeFromTop (capH).withTrimmedRight (hasLock ? lock.getWidth() : 0),
+                      juce::Justification::centred, 1, 0.7f);
 }
 
 ParamToggle::ParamToggle (juce::AudioProcessorValueTreeState& s, const juce::String& id, const juce::String& text)
@@ -415,7 +422,7 @@ void MidiDragZone::mouseDrag (const juce::MouseEvent& e)
     else dragging = false;
 }
 
-void drawSection (juce::Graphics& g, juce::Rectangle<int> r, const juce::String& title, const Theme& t)
+void drawSection (juce::Graphics& g, juce::Rectangle<int> r, const juce::String& title, const Theme& t, float boost)
 {
     g.setColour (t.panel);
     g.fillRoundedRectangle (r.toFloat(), 8.0f);
@@ -424,8 +431,53 @@ void drawSection (juce::Graphics& g, juce::Rectangle<int> r, const juce::String&
     if (title.isNotEmpty())
     {
         g.setColour (t.accent2.withAlpha (0.85f));
-        g.setFont (juce::Font (juce::FontOptions (11.5f, juce::Font::bold)));
-        g.drawText (title.toUpperCase(), r.reduced (10, 3).removeFromTop (14), juce::Justification::topLeft);
+        g.setFont (juce::Font (juce::FontOptions (11.5f * boost, juce::Font::bold)));
+        g.drawText (title.toUpperCase(), r.reduced (juce::roundToInt (10 * boost), juce::roundToInt (3 * boost)).removeFromTop (juce::roundToInt (14 * boost)),
+                    juce::Justification::topLeft);
     }
+}
+
+int layoutFlow (juce::Rectangle<int> area, const std::vector<FlowItem>& items, int rowH, int gap, bool apply)
+{
+    if (items.empty()) return 0;
+    const int width = area.getWidth();
+    int y = area.getY();
+    size_t i = 0;
+    while (i < items.size())
+    {
+        // take as many items as fit at their minimum width (at least one)
+        size_t j = i;
+        int used = 0;
+        while (j < items.size())
+        {
+            const int w = items[j].minW + (j > i ? gap : 0);
+            if (j > i && (used + w > width || items[j].newRow)) break;
+            used += w;
+            ++j;
+        }
+        int h = 0;
+        for (size_t k = i; k < j; ++k) h = juce::jmax (h, juce::roundToInt (rowH * items[k].rows));
+        if (apply)
+        {
+            // share the spare width out in proportion to the minimum widths
+            int minSum = 0;
+            for (size_t k = i; k < j; ++k) minSum += items[k].minW;
+            const int spare = juce::jmax (0, width - used);
+            int x = area.getX();
+            for (size_t k = i; k < j; ++k)
+            {
+                const auto& it = items[k];
+                const int w = k + 1 == j ? area.getRight() - x
+                                         : it.minW + (int) ((double) spare * it.minW / juce::jmax (1, minSum));
+                juce::Rectangle<int> cell (x, y, w, juce::roundToInt (rowH * it.rows));
+                if (it.lock != nullptr) it.lock->setBounds (cell.removeFromRight (juce::jmin (cell.getHeight(), 56)).reduced (4));
+                if (it.comp != nullptr) it.comp->setBounds (cell);
+                x += w + gap;
+            }
+        }
+        y += h + gap;
+        i = j;
+    }
+    return y - gap - area.getY();
 }
 } // namespace arp

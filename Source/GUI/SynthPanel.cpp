@@ -50,11 +50,110 @@ void ParamGroupPanel::paint (juce::Graphics& g)
     const auto* lf = dynamic_cast<FantasyLookAndFeel*> (&getLookAndFeel());
     const auto& t = lf ? lf->theme() : Themes::all().front();
     for (size_t i = 0; i < groups.size() && i < groupBounds.size(); ++i)
-        drawSection (g, groupBounds[i], groups[i].title, t);
+        drawSection (g, groupBounds[i], groups[i].title, t, mobile ? boostOf (*this) : 1.0f);
+}
+
+int ParamGroupPanel::mobileHeight (int width)
+{
+    const auto old = getBounds();
+    setBounds (old.withWidth (width));    // measure at this width
+    const int h = layoutMobile (false);
+    setBounds (old);
+    return h;
+}
+
+int ParamGroupPanel::layoutMobile (bool apply)
+{
+    const float b = boostOf (*this);
+    const int rowH = juce::roundToInt (40 * b), gap = 8, cellW = juce::roundToInt (100 * b), cellH = juce::roundToInt (104 * b);
+    const int titleH = juce::roundToInt (32 * b);
+    auto r = getLocalBounds().reduced (4);
+    int y = r.getY();
+
+    const auto hitems = mobileHeaderItems();
+    if (! hitems.empty())
+    {
+        const int hh = layoutFlow (juce::Rectangle<int> (0, 0, r.getWidth(), 10000), hitems, rowH, gap, false);
+        if (apply)
+        {
+            header.setBounds (r.getX(), y, r.getWidth(), hh);
+            layoutFlow (header.getLocalBounds(), hitems, rowH, gap, true);
+        }
+        y += hh + gap * 2;
+    }
+    else if (apply) header.setBounds ({});
+
+    // pack groups into rows: each group wants min (cells, columns) knob columns
+    const int maxCols = juce::jmax (1, r.getWidth() / cellW);
+    if (apply) groupBounds.assign (groups.size(), {});
+    size_t gi = 0;
+    while (gi < groups.size())
+    {
+        size_t gj = gi;
+        int used = 0;
+        std::vector<int> want;
+        while (gj < groups.size())
+        {
+            int cells = 0;
+            for (auto& it : items[gj]) if (it.toggle == nullptr) ++cells;
+            const int cols = juce::jlimit (1, maxCols, juce::jmin (juce::jmax (1, cells), juce::jmax (2, groups[gj].columns)));
+            const int w = cols * cellW + (gj > gi ? gap : 0);
+            if (gj > gi && used + w > r.getWidth()) break;
+            used += w;
+            want.push_back (cols * cellW);
+            ++gj;
+        }
+        int wantSum = 0;
+        for (int w : want) wantSum += w;
+        const int spare = juce::jmax (0, r.getWidth() - used);
+        int x = r.getX(), rowHeight = 0;
+        for (size_t k = gi; k < gj; ++k)
+        {
+            const int w = k + 1 == gj ? r.getRight() - x : want[k - gi] + spare * want[k - gi] / juce::jmax (1, wantSum);
+            std::vector<Item*> cells;
+            std::vector<ParamToggle*> toggles;
+            for (auto& it : items[k]) { if (it.toggle != nullptr) toggles.push_back (it.toggle.get()); else cells.push_back (&it); }
+            const int cols = juce::jlimit (1, juce::jmax (1, (int) cells.size()), juce::jmax (1, (w - 8) / cellW));
+            const int rows = juce::jmax (1, ((int) cells.size() + cols - 1) / cols);
+            const int gh = titleH + rows * cellH + 8;
+            rowHeight = juce::jmax (rowHeight, gh);
+            if (apply)
+            {
+                juce::Rectangle<int> gb (x, y, w, gh);
+                groupBounds[k] = gb;
+                auto titleRow = gb.reduced (6, 4).removeFromTop (titleH - 6);
+                for (auto* t : toggles)
+                {
+                    const bool isOn = t->getButtonText() == "ON";
+                    t->setBounds (titleRow.removeFromRight (juce::roundToInt ((isOn ? 50 : 90) * b)).reduced (1, 0));
+                    titleRow.removeFromRight (4);
+                }
+                auto inner = gb.reduced (4).withTrimmedTop (titleH);
+                const int cw = inner.getWidth() / cols;
+                for (size_t c = 0; c < cells.size(); ++c)
+                {
+                    const int cx = (int) c % cols, cy = (int) c / cols;
+                    auto cell = juce::Rectangle<int> (inner.getX() + cx * cw, inner.getY() + cy * cellH, cw, cellH).reduced (3, 2);
+                    if (cells[c]->knob) cells[c]->knob->setBounds (cell);
+                    else if (cells[c]->combo)
+                    {
+                        cells[c]->comboLabel->setBounds (cell.removeFromTop (juce::roundToInt (22 * b)));
+                        cells[c]->combo->setBounds (cell.withSizeKeepingCentre (cell.getWidth(), juce::jmin (rowH, cell.getHeight())));
+                    }
+                }
+            }
+            x += w + gap;
+        }
+        y += rowHeight + gap;
+        gi = gj;
+    }
+    return y - gap + 4;
 }
 
 void ParamGroupPanel::resized()
 {
+    if (mobile) { layoutMobile (true); return; }
+
     auto r = getLocalBounds().reduced (6);
     header.setBounds (r.removeFromTop (headerHeight));
     r.removeFromTop (4);
@@ -255,9 +354,18 @@ void SynthPanel::changeListenerCallback (juce::ChangeBroadcaster*)
     presetBox.setText (proc.currentPresetName, juce::dontSendNotification);
 }
 
+std::vector<FlowItem> SynthPanel::mobileHeaderItems()
+{
+    const int b = juce::roundToInt (boostOf (*this) * 10);
+    return { { &presetLabel, 1000, nullptr, 0.6f, true }, { &prevBtn, 5 * b, nullptr, 1, true }, { &presetBox, 22 * b }, { &nextBtn, 5 * b },
+             { &randomBtn, 15 * b, nullptr, 1, true }, { &randomCategory, 17 * b }, { &savePresetBtn, 14 * b },
+             { &templateLabel, 1000, nullptr, 0.6f, true }, { &templateBox, 24 * b, nullptr, 1, true } };
+}
+
 void SynthPanel::resized()
 {
     ParamGroupPanel::resized();
+    if (mobile) return;
     auto h = header.getLocalBounds();
     presetLabel.setBounds (h.removeFromLeft (100));
     prevBtn.setBounds (h.removeFromLeft (28).reduced (1, 3));

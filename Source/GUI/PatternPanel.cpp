@@ -15,12 +15,14 @@ void PatternPanel::LibModel::paintListBoxItem (int row, juce::Graphics& g, int w
     const auto& c = o.proc.library[(size_t) row];
     if (sel) { g.setColour (t.accent.withAlpha (0.55f)); g.fillRoundedRectangle (1, 1, (float) w - 2, (float) h - 2, 4); }
     g.setColour (t.text);
-    g.setFont (juce::Font (juce::FontOptions (14.0f, juce::Font::bold)));
-    g.drawText (juce::String (row + 1) + ".  " + c.name, 8, 0, w - 210, h, juce::Justification::centredLeft);
+    const float b = o.mobile ? boostOf (o) : 1.0f;
+    const int infoW = juce::jmin (w / 2, juce::roundToInt (210 * b));
+    g.setFont (juce::Font (juce::FontOptions (14.0f * b, juce::Font::bold)));
+    g.drawText (juce::String (row + 1) + ".  " + c.name, 8, 0, w - infoW, h, juce::Justification::centredLeft);
     g.setColour (t.textDim);
-    g.setFont (juce::Font (juce::FontOptions (12.0f)));
-    g.drawText (Theory::keyNames()[c.key] + " " + c.scale().name + "  " + juce::String ((int) c.bpm) + " bpm  "
-                + juce::String (c.numBars()) + " bars", w - 210, 0, 205, h, juce::Justification::centredRight);
+    g.setFont (juce::Font (juce::FontOptions (12.0f * b)));
+    g.drawFittedText (Theory::keyNames()[c.key] + " " + c.scale().name + "  " + juce::String ((int) c.bpm) + " bpm  "
+                      + juce::String (c.numBars()) + " bars", w - infoW, 0, infoW - 5, h, juce::Justification::centredRight, 1, 0.7f);
 }
 
 void PatternPanel::LibModel::listBoxItemDoubleClicked (int row, const juce::MouseEvent&)
@@ -36,7 +38,7 @@ void PatternPanel::ChainModel::paintListBoxItem (int row, juce::Graphics& g, int
     if (sel) { g.setColour (t.accent.withAlpha (0.55f)); g.fillRoundedRectangle (1, 1, (float) w - 2, (float) h - 2, 4); }
     juce::String name = (e.clipIndex >= 0 && e.clipIndex < (int) o.proc.library.size()) ? o.proc.library[(size_t) e.clipIndex].name : "(missing clip)";
     g.setColour (t.text);
-    g.setFont (juce::Font (juce::FontOptions (14.0f, row == 0 ? juce::Font::bold : juce::Font::plain)));
+    g.setFont (juce::Font (juce::FontOptions (14.0f * (o.mobile ? boostOf (o) : 1.0f), row == 0 ? juce::Font::bold : juce::Font::plain)));
     g.drawText (juce::String (row + 1) + ".  " + name + (row == 0 ? "   [master key/scale/bpm]" : ""), 8, 0, w - 60, h, juce::Justification::centredLeft);
     g.setColour (t.accent2);
     g.drawText ("x" + juce::String (e.repeats), w - 55, 0, 50, h, juce::Justification::centredRight);
@@ -169,20 +171,18 @@ void PatternPanel::exportChain (const juce::String& ext)
 {
     const auto c = proc.chainClip();
     if (c.notes.empty()) { status ("Add clips to the chain first"); return; }
-    auto def = ClipIO::userSubDir ("Exports").getChildFile (ClipIO::safeFileName (proc.exportBaseName (c)) + "." + ext);
-    chooser = std::make_unique<juce::FileChooser> ("Export pattern chain", def, "*." + ext);
+    // like Import MIDI: choose the folder, the file gets its automatic name
     juce::Component::SafePointer<PatternPanel> safe (this);
-    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-        [safe, ext, c] (const juce::FileChooser& fc)
+    SaveFolder::chooseAndSave (chooser, "Export pattern chain: choose a folder",
+        [safe, ext, c] (const juce::File& tmp) -> juce::Array<juce::File>
         {
-            if (safe == nullptr) return;
-            auto f = fc.getResult();
-            if (f == juce::File()) return;
-            f = f.withFileExtension (ext);
+            if (safe == nullptr) return {};
+            const auto f = tmp.getChildFile (ClipIO::safeFileName (safe->proc.exportBaseName (c)) + "." + ext);
             safe->status ("Exporting " + f.getFileName() + "...");
             const bool ok = ext == "mid" ? safe->proc.exportClipMidi (c, f) : safe->proc.exportClipAudio (c, f, 1, 5.0);
-            safe->status (ok ? "Exported chain " + f.getFileName() : "Chain export failed");
-        });
+            return ok ? juce::Array<juce::File> { f } : juce::Array<juce::File>();
+        },
+        [safe] (const juce::String& msg) { if (safe != nullptr) safe->status (msg); });
 }
 
 void PatternPanel::applyChainContext()
@@ -230,13 +230,54 @@ void PatternPanel::refresh()
 void PatternPanel::paint (juce::Graphics& g)
 {
     const auto& t = th (*this);
-    drawSection (g, libArea, "Clip library (recordings & saved clips)", t);
-    drawSection (g, chainArea, "Pattern chain", t);
-    drawSection (g, ctxArea, "Chain key / scale / bpm / progression", t);
+    const float b = mobile ? boostOf (*this) : 1.0f;
+    drawSection (g, libArea, "Clip library (recordings & saved clips)", t, b);
+    drawSection (g, chainArea, "Pattern chain", t, b);
+    drawSection (g, ctxArea, "Chain key / scale / bpm / progression", t, b);
+}
+
+int PatternPanel::mobileHeight (int width)
+{
+    const auto old = getBounds();
+    setBounds (old.withWidth (width));
+    const int h = layoutMobile (false);
+    setBounds (old);
+    return h;
+}
+
+int PatternPanel::layoutMobile (bool apply)
+{
+    const float bf = boostOf (*this);
+    const int b = juce::roundToInt (bf * 10), rowH = juce::roundToInt (40 * bf), gap = 8, title = juce::roundToInt (26 * bf);
+    const int listH = juce::roundToInt (5.5f * 30 * bf);
+    if (apply) { libList.setRowHeight (juce::roundToInt (30 * bf)); chainList.setRowHeight (juce::roundToInt (30 * bf)); }
+    auto r = getLocalBounds().reduced (6);
+    int y = r.getY();
+    auto section = [&] (juce::Rectangle<int>& areaOut, std::vector<FlowItem> items)
+    {
+        const int h = layoutFlow (juce::Rectangle<int> (r.getX() + 10, y + title, r.getWidth() - 20, 10000), items, rowH, gap, apply);
+        if (apply) areaOut = { r.getX(), y, r.getWidth(), h + title + 12 };
+        y += h + title + 12 + gap * 2;
+    };
+    const float listRows = (float) listH / (float) rowH;
+    section (libArea, { { &libList, 30 * b, nullptr, listRows, true },
+                        { &saveClip, 20 * b, nullptr, 1, true }, { &loadClip, 20 * b }, { &deleteClip, 12 * b },
+                        { &selectBtn, 12 * b, nullptr, 1, true }, { &selectAll, 14 * b }, { &addToChain, 20 * b } });
+    section (chainArea, { { &chainPlay, 8 * b, nullptr, 1, true }, { &chainStop, 8 * b }, { &addSeq, 28 * b },
+                          { &chainList, 30 * b, nullptr, listRows, true },
+                          { &up, 9 * b, nullptr, 1, true }, { &down, 10 * b }, { &remove, 12 * b }, { &repPlus, 12 * b }, { &repMinus, 12 * b },
+                          { &clearChain, 10 * b, nullptr, 1, true }, { &build, 16 * b },
+                          { &exportLabel, 16 * b, nullptr, 1, true }, { &exportMidi, 9 * b }, { &exportMp3, 9 * b }, { &exportWav, 9 * b } });
+    section (ctxArea, { { &keyBox, 10 * b, nullptr, 1, true }, { &scaleBox, 20 * b }, { &bpm, 16 * b, nullptr, 1, true }, { &progBox, 20 * b },
+                        { &chainInfo, 30 * b, nullptr, 2, true } });
+    return y - gap * 2 + 6;
 }
 
 void PatternPanel::resized()
 {
+    if (mobile) { layoutMobile (true); return; }
+    libList.setRowHeight (24);
+    chainList.setRowHeight (24);
     auto r = getLocalBounds().reduced (6);
     libArea = r.removeFromLeft (r.getWidth() * 45 / 100);
     r.removeFromLeft (6);

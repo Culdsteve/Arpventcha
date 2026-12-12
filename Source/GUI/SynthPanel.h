@@ -14,9 +14,16 @@ public:
     void paint (juce::Graphics&) override;
     int headerHeight = 34;
 
+    /** Mobile layout: header controls wrap into big rows, groups wrap into rows of big knobs (the page scrolls). */
+    bool mobile = false;
+    int mobileHeight (int width);
+
 protected:
     ArpventchaProcessor& proc;
     juce::Component header;   // subclasses put preset / template controls here
+    /** The header controls for the mobile layout, in order (subclasses fill this). */
+    virtual std::vector<FlowItem> mobileHeaderItems() { return {}; }
+    int layoutMobile (bool apply);
 
 private:
     struct Item
@@ -38,6 +45,9 @@ public:
     explicit SynthPanel (ArpventchaProcessor&);
     ~SynthPanel() override;
     void resized() override;
+protected:
+    std::vector<FlowItem> mobileHeaderItems() override;
+public:
     void refreshPresetList();
     std::function<void (const juce::String&)> onStatus;
 

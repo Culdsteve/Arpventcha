@@ -9,6 +9,8 @@ public:
     explicit FxPanel (ArpventchaProcessor&);
     void resized() override;
     std::function<void (const juce::String&)> onStatus;
+protected:
+    std::vector<FlowItem> mobileHeaderItems() override;
 private:
     juce::Label eqLabel, tplLabel;
     juce::ComboBox eqPreset, templateBox;
@@ -23,6 +25,8 @@ public:
     ~MixerPanel() override;
     void resized() override;
     std::function<void (const juce::String&)> onStatus;
+protected:
+    std::vector<FlowItem> mobileHeaderItems() override;
 private:
     juce::Label presetLabel, descLabel, grLabel;
     juce::ComboBox presetBox;

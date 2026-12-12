@@ -1009,6 +1009,7 @@ juce::ValueTree ArpventchaProcessor::extraState() const
     v.setProperty ("seed", (juce::int64) seed, nullptr);
     v.setProperty ("theme", themeName, nullptr);
     v.setProperty ("uiScale", uiScale, nullptr);
+    v.setProperty ("mobileLayout", mobileLayout, nullptr);
     v.setProperty ("presetName", currentPresetName, nullptr);
     v.setProperty ("presetCategory", currentPresetCategory, nullptr);
     v.setProperty ("snapRec", snapRecording, nullptr);
@@ -1054,6 +1055,7 @@ void ArpventchaProcessor::restoreExtraState (const juce::ValueTree& v)
     seed = (juce::int64) v.getProperty ("seed", 1);
     themeName = v.getProperty ("theme", themeName).toString();
     uiScale = (float) (double) v.getProperty ("uiScale", 1.0);
+    mobileLayout = (bool) v.getProperty ("mobileLayout", mobileLayout);
     currentPresetName = v.getProperty ("presetName", currentPresetName).toString();
     currentPresetCategory = v.getProperty ("presetCategory", currentPresetCategory).toString();
     snapRecording = v.getProperty ("snapRec", true);
@@ -1411,7 +1413,11 @@ juce::String ArpventchaProcessor::randomHostedPreset()
     bool ok = false;
     {
         const juce::ScopedLock sl (hostedLock);
+       #if JUCE_PLUGINHOST_VST3
         ok = juce::VST3PluginFormat::setStateFromVSTPresetFile (h, mb);
+       #else
+        juce::ignoreUnused (h, mb);
+       #endif
     }
     if (! ok) return {};
     lastHostedPresetFile = files[k];

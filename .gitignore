@@ -7,3 +7,7 @@ cmake-build-*/
 dist/
 Arpventcha-Windows-x64.zip
 .DS_Store
+packaging/android/Builds/
+packaging/android/JuceLibraryCode/
+packaging/android/JUCE
+packaging/android/Arpventcha.jucer

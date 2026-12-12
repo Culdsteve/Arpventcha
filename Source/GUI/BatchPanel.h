@@ -1,6 +1,7 @@
 #pragma once
 #include "../PluginProcessor.h"
 #include "Widgets.h"
+#include "SaveFolder.h"
 
 namespace arp
 {
@@ -14,7 +15,12 @@ public:
     void paint (juce::Graphics&) override;
     std::function<void (const juce::String&)> onStatus;
 
+    /** Mobile layout: everything in big wrapping rows. */
+    bool mobile = false;
+    int mobileHeight (int width);
+
 private:
+    int layoutMobile (bool apply);
     class Job;
     ArpventchaProcessor& proc;
     juce::Label countLabel { {}, "Number of files" }, typeLabel { {}, "File type" }, keyLabel { {}, "Export key" },
@@ -22,7 +28,8 @@ private:
     juce::ComboBox countBox, typeBox, keyBox, octBox;
     juce::TextButton diceBtn { "DICE EACH FILE" }, chooseBtn { "Choose Folder..." }, openBtn { "Open Folder" },
                      generateBtn { "Generate Batch" };
-    juce::File folder;
+    SaveFolder::Target target;   // where the files end up (a folder, or an Android document tree)
+    juce::File jobDir;           // where the running job writes (the folder itself, or a temporary folder)
     juce::Rectangle<int> batchArea, exportArea;
     std::unique_ptr<juce::FileChooser> chooser;
     std::unique_ptr<Job> job;

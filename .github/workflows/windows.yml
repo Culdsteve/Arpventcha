@@ -1,4 +1,4 @@
-name: Build & release (Windows + macOS)
+name: Build & release (Windows + macOS + Android)
 
 on:
   push:
@@ -57,26 +57,27 @@ jobs:
       - name: Publish GitHub release (latest)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.7.${{ github.run_number }}
+          tag_name: v1.8.${{ github.run_number }}
           name: Arpventcha 1.7.${{ github.run_number }} (Windows x64)
           target_commitish: ${{ github.sha }}
           make_latest: true
           body: |
-            Arpventcha 1.7 — ambient fantasy arpeggio & motif generator.
-            New: three generator modes — **Theme** (a melody in a mood: Relaxing, Mysterious, Spooky,
-            Suspense, Whimsical, Nostalgic, Scary, Happy, Sad), **Groove** (riffs on the chord roots) and
-            **Phrase** (whole sentences with cadences) — and a **Random Preset** button with a lock for the
-            hosted VST3 (unlocked, the big dice also pick a random VST3 preset).
-            1.6: **Inversion** button — every bar plays bar 1's figure on its own chord, each in a
-            random inversion (root, 1st, 2nd; neighbouring bars always differ).
-            1.5: **Bar select** — pick one bar (Bar button, or double-click a bar number in the
-            sequencer); the dice, knobs and buttons then change only that bar.
-            Since 1.4: Bass button, song type in export names, generator templates, Note length.
+            Arpventcha 1.8 — ambient fantasy arpeggio & motif generator, now also on **Android**.
+            New: a **mobile layout** — page buttons across the top (Generator, SEQ, VST3, Synth, FX, Mixer,
+            Batch), every button, drop-down, knob and text as big as the screen allows, pages that scroll with
+            a finger. The Generator page holds everything that makes a clip plus Import / Export; the SEQ page
+            holds the piano roll and the buttons that edit the notes. MIDI, MP3 and WAV export now ask for a
+            folder, the same way Import MIDI asks for a file. On the desktop the **Mobile** button (top left)
+            switches layouts.
+            1.7: **Theme** moods, **Groove** and **Phrase** modes, VST3 **Random Preset** with a lock.
+            1.6: **Inversion**. 1.5: **Bar select**. 1.4: Bass, generator templates, Note length.
             **Audio examples:** every `.mp3` below is a demo rendered by this build with the real
             engine (MIDI files alongside).
-            **Download:** `Arpventcha-Windows-x64.zip` below (Standalone `Arpventcha.exe` + `Arpventcha.vst3`).
-            **Mac:** `Arpventcha-macOS-Universal.zip` (Apple silicon + Intel: `Arpventcha.app`, VST3 and
-            Audio Unit; unsigned, see README-macOS.txt inside). It is added a few minutes after the Windows files.
+            **Windows:** `Arpventcha-Windows-x64.zip` (Standalone `Arpventcha.exe` + `Arpventcha.vst3`).
+            **Mac:** `Arpventcha-macOS-Universal.zip` (Apple silicon + Intel: app, VST3, Audio Unit; unsigned).
+            **Android:** `Arpventcha-Android.apk` (Android 7.0+, phones and tablets; install it from the
+            browser's downloads and allow "install unknown apps" once). The Mac and Android files are added a few
+            minutes after the Windows files.
             Built from ${{ github.sha }}.
           files: |
             Arpventcha-Windows-x64.zip
@@ -90,7 +91,7 @@ jobs:
     runs-on: macos-15
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: v1.7.${{ github.run_number }}
+      TAG: v1.8.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -141,3 +142,73 @@ jobs:
 
       - name: Add to the release
         run: gh release upload "$TAG" Arpventcha-macOS-Universal.zip Arpventcha-macOS-screenshot.png --clobber
+
+  # Android phones and tablets: the standalone app in its mobile layout, built through the Projucer
+  # (JUCE's CMake API cannot make Android apps). Added to the same release.
+  android:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v1.8.${{ github.run_number }}
+      VERSION: 1.8.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: JUCE 8.0.4 and the Projucer
+        run: |
+          git clone --depth 1 --branch 8.0.4 https://github.com/juce-framework/JUCE.git packaging/android/JUCE
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build libfreetype-dev libfontconfig1-dev libx11-dev libxrandr-dev \
+               libxinerama-dev libxcursor-dev libxcomposite-dev libcurl4-openssl-dev libasound2-dev libgtk-3-dev
+          cmake -S packaging/android/JUCE -B projucer-build -G Ninja -DJUCE_BUILD_EXTRAS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build projucer-build --target Projucer
+
+      - name: Android SDK pieces (NDK and CMake the Projucer project asks for)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;26.2.11394342" "cmake;3.22.1" "platforms;android-34" > /dev/null
+
+      - name: Signing key
+        env:
+          KS_B64: ${{ secrets.ARPV_ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ARPV_ANDROID_KEYSTORE_PASS }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            echo "$KS_B64" | base64 -d > "$HOME/arpventcha.keystore"
+            echo "KS_PASS=$KS_PASS" >> "$GITHUB_ENV"
+          else
+            # no stored key: sign with a fresh one (install over an older build by uninstalling it first)
+            P=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore "$HOME/arpventcha.keystore" -storetype JKS -storepass "$P" -keypass "$P" \
+                    -alias arpventcha -keyalg RSA -keysize 2048 -validity 12000 -dname "CN=Arpventcha, O=Arpventcha"
+            echo "::add-mask::$P"
+            echo "KS_PASS=$P" >> "$GITHUB_ENV"
+            echo "::warning::ARPV_ANDROID_KEYSTORE_B64 / ARPV_ANDROID_KEYSTORE_PASS secrets not set - signed with a one-off key"
+          fi
+
+      - name: Generate the Android Studio project
+        run: |
+          python3 packaging/android/make_jucer.py "$VERSION" "$HOME/arpventcha.keystore" "$KS_PASS" arpventcha "$KS_PASS"
+          projucer-build/extras/Projucer/Projucer_artefacts/Release/Projucer --resave packaging/android/Arpventcha.jucer
+          echo "sdk.dir=$ANDROID_HOME" > packaging/android/Builds/Android/local.properties
+
+      - name: Build the APK (arm64-v8a + armeabi-v7a)
+        working-directory: packaging/android/Builds/Android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease_Release --no-daemon --console=plain
+          APK=$(find app/build/outputs/apk -name "*.apk" | head -1)
+          echo "$APK"; ls -la "$APK"
+          cp "$APK" "$GITHUB_WORKSPACE/Arpventcha-Android.apk"
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --print-certs "$GITHUB_WORKSPACE/Arpventcha-Android.apk" | head -3
+
+      - name: Add to the release
+        run: |
+          # the Windows job creates the release; wait for it (up to 40 minutes)
+          for i in $(seq 1 80); do gh release view "$TAG" > /dev/null 2>&1 && break; sleep 30; done
+          gh release upload "$TAG" Arpventcha-Android.apk --clobber

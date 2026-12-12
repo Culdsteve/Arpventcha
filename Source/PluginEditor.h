@@ -18,6 +18,11 @@ public:
     void setScale (float s);
     void toggleMaximize();
     void applyTheme (const juce::String& name);
+    /** Desktop layout (fixed 1600 x 1000 design, scaled) or mobile layout (pages, big touch controls, any aspect ratio). */
+    void setMobileLayout (bool);
+    bool isMobileLayout() const;
+    /** Mobile layout design width: the view is laid out this wide and scaled to the screen, so everything is large. */
+    static constexpr int mobileLandscapeW = 960, mobilePortraitW = 540;
     arp::FantasyLookAndFeel& getLnf() { return lnf; }
 
 private:
@@ -27,6 +32,7 @@ private:
     juce::Rectangle<int> restoreBounds;
     float restoreScale = 1.0f;
     bool maximized = false;
+    void applySizeLimits();
     juce::TooltipWindow tooltips { this, 600 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ArpventchaEditor)

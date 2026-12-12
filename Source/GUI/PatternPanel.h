@@ -1,6 +1,7 @@
 #pragma once
 #include "../PluginProcessor.h"
 #include "Widgets.h"
+#include "SaveFolder.h"
 
 namespace arp
 {
@@ -15,7 +16,12 @@ public:
     std::function<void (const juce::String&)> onStatus;
     void refresh();
 
+    /** Mobile layout: library, chain and context stacked, with big buttons and list rows. */
+    bool mobile = false;
+    int mobileHeight (int width);
+
 private:
+    int layoutMobile (bool apply);
     struct LibModel : juce::ListBoxModel
     {
         PatternPanel& o;
