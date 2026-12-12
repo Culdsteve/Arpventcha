@@ -1,12 +1,20 @@
 # Arpventcha
 
-**Ambient fantasy arpeggio & motif generator** — a Windows standalone app and VST3 instrument
-for composing RPG soundtracks. Generate evocatively-named arps and motifs, play them across
+**Ambient fantasy arpeggio & motif generator** — a standalone app and VST3 instrument for Windows,
+macOS and Linux, and an app for Android phones and tablets, for composing RPG soundtracks. Generate evocatively-named arps and motifs, play them across
 chords from your MIDI keyboard, record everything you hear, chain clips into longer themes,
 and export MIDI / MP3 / WAV.
 
 ### ⬇️ [Download for Windows (x64)](https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-Windows-x64.zip)
 ### 🍎 [Download for macOS (Universal: Apple silicon + Intel)](https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-macOS-Universal.zip)
+### 📱 [Download for Android (phones & tablets, Android 7.0+)](https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-Android.apk)
+
+**Android:** open the link on your phone, then open the downloaded `Arpventcha-Android.apk`. The first
+time, Android asks you to allow your browser to *install unknown apps*: allow it and tap *Install*.
+The app is not from the Play Store. If a newer build will not install over an older one, uninstall the
+old one first. VST3 instruments only run on the desktop; on Android Arpventcha plays its built-in
+Hybrid Synth. Plug in a USB MIDI keyboard, or pair a Bluetooth one, and choose it under
+*Generator → Audio / MIDI Settings*.
 
 The Mac zip contains `Arpventcha.app`, `Arpventcha.vst3` and the Audio Unit `Arpventcha.component`
 (Logic Pro / GarageBand). It is not signed with an Apple Developer ID, so the first time macOS blocks it:
@@ -19,6 +27,44 @@ The zip contains `Arpventcha.exe` (standalone) and `Arpventcha.vst3` (copy to
 [Releases](https://github.com/culdsteve/arpventcha/releases).
 
 ![Arpventcha main window](docs/images/main-elven-dusk.png)
+
+## 📱 New in 1.8: the mobile layout
+
+Spec: [`PROMPT-UPDATE-1.8.md`](PROMPT-UPDATE-1.8.md).
+
+![Mobile layout on a phone: Generator, SEQ and Synth pages](docs/images/mobile-portrait.png)
+
+- **Page buttons across the top:** **Generator, SEQ, VST3, Synth, FX, Mixer, Batch**, with Play, Stop
+  and Record next to them on every page.
+- **Everything is as big as the screen allows.** The view is laid out at a phone-sized design width and
+  scaled to fill the screen, and every button, drop-down, knob and line of text is enlarged. Pages scroll
+  with a finger. Knobs, the piano roll and the keyboard keep their own drags.
+- **Generator page (the main page):** several rows of everything that generates, in sections:
+  - **Clip:** name, Rename, Undo / Redo, Presets, Templates.
+  - **Generator:** dice, New, Variation, Section / Mode / Style with locks, instrument, Bass.
+  - **Knobs:** Density, Range, Rest, Speed, Length, Loop End.
+  - **Key, scale, tempo & chords.**
+  - **Performance:** chord mode, restart, chord type, strum type, Loop / Single, Follow Host, the Strum /
+    Vary / Octave knobs, Sound, FX, Panic.
+  - **Import & export:** Import MIDI, MIDI, MP3, WAV.
+- **SEQ page:** the piano roll and keyboard. Beside them (landscape) or below them (portrait) are the
+  buttons that edit the notes after generation:
+  - Quantize, Humanize, Lengths, Slide, Scatter, Inversion;
+  - the arrows and octave up / down;
+  - the tools, selection, Duplicate, Clear;
+  - Bar select, grid, Fit, and the recording options;
+  - a **Patterns** button that swaps in the clip library and pattern chain.
+- **VST3, Synth, FX, Mixer, Batch pages:** the same panels as the desktop tabs, rearranged into big rows.
+- **Export works like Import:** MIDI, MP3 and WAV export (and the chain export and the Batch folder) open a
+  picker where you **choose the folder**. The file gets its automatic name (`Key Scale BPM - Name`, plus
+  `… Bass.mid`). The folder is remembered for next time. On Android this is the system folder picker
+  (Downloads, Music, Drive …).
+- **On the desktop**, the **Mobile** button next to the logo switches to the mobile layout (handy on a
+  touch screen or in a small window). **Desktop Layout** on its Generator page switches back.
+
+| Landscape phone: SEQ | Landscape phone: Generator |
+|---|---|
+| ![SEQ page, landscape](docs/images/mobile-seq-landscape.png) | ![Generator page, landscape](docs/images/mobile-generator-landscape.png) |
 
 ## ✨ New in 1.7
 
@@ -340,6 +386,8 @@ build/ArpventchaRender_artefacts/Release/ArpventchaRender docs/audio    # re-ren
 | `PROMPT-UPDATE-1.5.md` | The 1.5 update prompt (bar select, audio examples as release downloads) |
 | `PROMPT-UPDATE-1.6.md` | The 1.6 update prompt (Inversion button) |
 | `PROMPT-UPDATE-1.7.md` | The 1.7 update prompt (Theme moods, Groove, Phrase; VST3 Random Preset + lock) |
+| `PROMPT-UPDATE-1.8.md` | The 1.8 update prompt (mobile layout, folder-picker export, Android app) |
+| `packaging/android/make_jucer.py` | Writes the Projucer project the Android app is built from (see the `android` job in the workflow) |
 | `Source/Engine/` | Music theory, clip model, generator, names, transforms, real-time player (keyed / chord mode, strum, recording), mixer, hybrid synth + presets, FX chain, MP3 writer, offline renderer |
 | `Source/GUI/` | Themes/look-and-feel, piano roll, synth/FX/pattern/instrument/batch panels, icon widgets |
 | `Source/PluginProcessor.*` | Parameters, state, undo history, recording, VST3 hosting, export |
