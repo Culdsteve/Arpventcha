@@ -17,6 +17,17 @@
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <dlfcn.h>
 
+// The AUv3 view controller API lives in CoreAudioKit. Declared here (not imported) and checked at run
+// time, so the binary keeps no hard references to it.
+#if TARGET_OS_IPHONE
+ typedef UIViewController ArpAUViewController;
+#else
+ typedef NSViewController ArpAUViewController;
+#endif
+@interface AUAudioUnit (ArpventchaViewController)
+- (void) requestViewControllerWithCompletionHandler: (void (^)(ArpAUViewController* viewController)) completionHandler;
+@end
+
 namespace arp
 {
 namespace
@@ -232,9 +243,19 @@ namespace
             addChildComponent (view);
 
             juce::Component::SafePointer<AuV3Editor> safe (this);
+            const SEL req = @selector (requestViewControllerWithCompletionHandler:);
+            if (! [unit respondsToSelector: req])
+            {
+               #if TARGET_OS_IPHONE
+                dlopen ("/System/Library/Frameworks/CoreAudioKit.framework/CoreAudioKit", RTLD_LAZY);
+               #else
+                dlopen ("/System/Library/Frameworks/CoreAudioKit.framework/Versions/A/CoreAudioKit", RTLD_LAZY);
+               #endif
+            }
+            if (! [unit respondsToSelector: req]) { attach (nil); return; }
             @try
             {
-                [unit requestViewControllerWithCompletionHandler: ^(AUViewControllerBase* vc)
+                [unit requestViewControllerWithCompletionHandler: ^(ArpAUViewController* vc)
                 {
                     if (vc != nil) [vc retain];
                     juce::MessageManager::callAsync ([safe, vc]
@@ -269,9 +290,9 @@ namespace
        #endif
         juce::Label message;
         std::unique_ptr<juce::GenericAudioProcessorEditor> generic;
-        AUViewControllerBase* controller = nil;
+        ArpAUViewController* controller = nil;
 
-        void attach (AUViewControllerBase* vc)
+        void attach (ArpAUViewController* vc)
         {
             controller = vc;   // already retained
             if (vc == nil || vc.view == nil)
