@@ -1,4 +1,7 @@
 #include "PluginProcessor.h"
+#if JUCE_MAC || JUCE_IOS
+ #include "Engine/AuV3Format.h"
+#endif
 #include "PluginEditor.h"
 #include "Engine/NameGenerator.h"
 #include "Engine/ExtraModes.h"
@@ -123,6 +126,9 @@ ArpventchaProcessor::ArpventchaProcessor()
     for (auto& id : regenIds()) apvts.addParameterListener (id, this);
 
     formatManager.addDefaultFormats();
+   #if JUCE_MAC || JUCE_IOS
+    if (arp::AuV3Format::isAvailable()) formatManager.addFormat (new arp::AuV3Format());   // AU / AUv3 instruments
+   #endif
     if (auto xml = juce::XmlDocument::parse (knownPluginsFile()))
         knownPlugins.recreateFromXml (*xml);
 

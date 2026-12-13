@@ -113,6 +113,21 @@ jobs:
           lipo -info "$A/VST3/Arpventcha.vst3/Contents/MacOS/Arpventcha"
           lipo -info "$A/AU/Arpventcha.component/Contents/MacOS/Arpventcha"
 
+      - name: No macOS-only symbols (remote hosts load the plugin on iPhone / iPad)
+        run: |
+          set -e
+          for bin in "build/ArpventchaMobile_artefacts/Release/VST3/Arpventcha Mobile.vst3/Contents/MacOS/Arpventcha Mobile" \
+                     "build/Arpventcha_artefacts/Release/VST3/Arpventcha.vst3/Contents/MacOS/Arpventcha"; do
+            for arch in arm64 x86_64; do
+              nm -u -arch $arch "$bin" > undefined.txt
+              echo "$bin ($arch): $(wc -l < undefined.txt) undefined symbols"
+              if grep -E "AUGenericView|_MusicDeviceMIDIEvent|_MusicDeviceSysEx" undefined.txt; then
+                echo "::error::$bin links macOS-only Audio Unit hosting symbols"; exit 1
+              fi
+            done
+          done
+          grep -E "OBJC_CLASS|AudioComponent|AudioUnit" undefined.txt | sort | head -80 || true
+
       - name: Engine self-test
         run: build/ArpventchaRender_artefacts/Release/ArpventchaRender --selftest
 
@@ -144,6 +159,7 @@ jobs:
           cp packaging/README-macOS-Mobile.txt "$mob/README.txt"
           (cd dist/mobile && ditto -c -k --sequesterRsrc --keepParent "Arpventcha Mobile" ../../Arpventcha-Mobile-macOS.zip)
           ls -la Arpventcha-Mobile-macOS.zip
+          cp Arpventcha-Mobile-macOS.zip "Arpventcha-Mobile-macOS-$TAG.zip"   # versioned copy: a link that can only be this build
 
       - name: Validate the Audio Unit (auval)
         run: |
@@ -169,7 +185,7 @@ jobs:
 
       - name: Add to the release
         run: |
-          gh release upload "$TAG" Arpventcha-Mobile-macOS.zip Arpventcha-macOS-Universal.zip Arpventcha-macOS-screenshot.png --clobber
+          gh release upload "$TAG" Arpventcha-Mobile-macOS.zip "Arpventcha-Mobile-macOS-$TAG.zip" Arpventcha-macOS-Universal.zip Arpventcha-macOS-screenshot.png --clobber
           [ -f Arpventcha-Mobile-macOS-screenshot.png ] && gh release upload "$TAG" Arpventcha-Mobile-macOS-screenshot.png --clobber || true
 
   # Android phones and tablets: the standalone app in its mobile layout, built through the Projucer

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Arpventcha VERSION 1.9.0 LANGUAGES C CXX)
+project(Arpventcha VERSION 1.9.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -72,6 +72,7 @@ if (ARPV_BUILD_PLUGIN)
         list(APPEND ARPV_FORMATS AU)   # Audio Unit for Logic Pro / GarageBand
     endif()
     juce_add_plugin(Arpventcha
+        VERSION ${PROJECT_VERSION}
         COMPANY_NAME "Arpventcha"
         PRODUCT_NAME "Arpventcha"
         BUNDLE_ID "com.arpventcha.arpventcha"
@@ -116,7 +117,10 @@ if (ARPV_BUILD_PLUGIN)
         JUCE_STANDALONE_FILTER_WINDOW_USE_KIOSK_MODE=0)
 
     if (APPLE)
-        target_compile_definitions(Arpventcha PUBLIC JUCE_PLUGINHOST_AU=1)   # load AU / AUv3 instruments
+        # AU / AUv3 instruments load through our own AUAudioUnit host (Source/Engine/AuV3Format.mm), not
+        # JUCE's AU hosting, so the binary needs no macOS-only symbols (remote hosts on iPhone/iPad reject them)
+        target_sources(Arpventcha PRIVATE Source/Engine/AuV3Format.mm)
+        set_source_files_properties(Source/Engine/AuV3Format.mm PROPERTIES COMPILE_OPTIONS "-fno-objc-arc")
     endif()
 
     target_link_libraries(Arpventcha
@@ -134,6 +138,7 @@ if (ARPV_BUILD_PLUGIN)
     # Its own plugin code, so it installs next to the regular Arpventcha. Built on macOS by default.
     if (ARPV_BUILD_MOBILE_APP)
         juce_add_plugin(ArpventchaMobile
+            VERSION ${PROJECT_VERSION}
             COMPANY_NAME "Arpventcha"
             PRODUCT_NAME "Arpventcha Mobile"
             BUNDLE_ID "com.arpventcha.arpventcha.mobile"
@@ -176,7 +181,7 @@ if (ARPV_BUILD_PLUGIN)
             JUCE_REPORT_APP_USAGE=0
             JUCE_STANDALONE_FILTER_WINDOW_USE_KIOSK_MODE=0)
         if (APPLE)
-            target_compile_definitions(ArpventchaMobile PUBLIC JUCE_PLUGINHOST_AU=1)
+            target_sources(ArpventchaMobile PRIVATE Source/Engine/AuV3Format.mm)
         endif()
         target_link_libraries(ArpventchaMobile
             PRIVATE

@@ -48,7 +48,7 @@ std::vector<AuInstrument> listAuInstruments()
             else a.name = full;
         }
         if (a.name.empty()) a.name = fourCC (d.componentSubType);
-        a.identifier = "AudioUnit:Synths/" + fourCC (d.componentType) + "," + fourCC (d.componentSubType) + "," + fourCC (d.componentManufacturer);
+        a.identifier = "AUv3:" + fourCC (d.componentType) + "," + fourCC (d.componentSubType) + "," + fourCC (d.componentManufacturer);
         a.isV3 = (d.componentFlags & kAudioComponentFlag_IsV3AudioUnit) != 0;
         out.push_back (a);
     }

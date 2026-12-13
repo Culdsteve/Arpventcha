@@ -58,10 +58,18 @@ Under the VST3 section there are two new buttons:
   - Lists only AUv3 app-extension instruments, the kind AUM hosts. On Apple silicon Macs this includes
     iPhone / iPad instrument apps.
   - Loads them the same way.
+- **Must keep loading in StudioPort.** StudioPort loads the macOS plugin binary on iPhone / iPad and rejects
+  macOS-only symbols. JUCE's AU hosting pulled in `AUGenericView`, `MusicDeviceMIDIEvent` and
+  `MusicDeviceSysEx`, so 1.9.0 failed to load there. 1.9.1 hosts Audio Units with its own small host
+  (`Source/Engine/AuV3Format.mm`):
+  - it uses only the AUv3 API (`AUAudioUnit`: render block + MIDI event block), which exists on macOS,
+    iOS and iPadOS;
+  - classes are looked up at run time;
+  - the plugin editor is the generic parameter editor.
+  - CI checks the Mac binaries with `nm -u` and fails if those symbols come back.
 - AUv3 instruments are created asynchronously, which they require. Saved projects and instrument
   templates bring them back the same way.
-- AU hosting is enabled on macOS (`JUCE_PLUGINHOST_AU=1`). On Windows, Linux and Android the buttons
-  are shown disabled, with a tooltip.
+- On Windows, Linux and Android the buttons are shown disabled, with a tooltip.
 
 ## 4. Wider scroll bar
 
@@ -69,7 +77,7 @@ Under the VST3 section there are two new buttons:
 
 ## Build / release
 
-- Version 1.9.0, release tags `v1.9.N`.
+- Version 1.9.1, release tags `v1.9.N`. The Mobile zip is also uploaded with the tag in its name.
 - Downloads:
   - `Arpventcha-Mobile-macOS.zip`: Arpventcha Mobile VST3 + AU + app in the big-button layout.
   - The usual Windows, macOS and Android downloads.

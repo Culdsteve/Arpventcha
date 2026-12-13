@@ -8,7 +8,7 @@ namespace arp
 struct AuInstrument
 {
     std::string name, manufacturer;
-    std::string identifier;   // JUCE AudioUnit identifier, e.g. "AudioUnit:Synths/aumu,Abcd,Manu"
+    std::string identifier;   // AuV3Format identifier, e.g. "AUv3:aumu,Abcd,Manu"
     bool isV3 = false;        // AUv3 app extension (the kind AUM hosts on iPhone / iPad)
 };
 

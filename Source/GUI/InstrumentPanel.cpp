@@ -196,7 +196,7 @@ void InstrumentPanel::changeListenerCallback (juce::ChangeBroadcaster* src)
 {
     if (src == &proc.knownPlugins) { proc.saveKnownPlugins(); refreshList(); }
     if (auto* h = proc.getHostedPlugin())
-        status.setText ("Instrument: " + (h->getPluginDescription().pluginFormatName == "AudioUnit" ? juce::String ("AUv3") : juce::String ("VST3"))
+        status.setText ("Instrument: " + (h->getPluginDescription().pluginFormatName == "AUv3" ? juce::String ("AUv3") : juce::String ("VST3"))
                         + "  \"" + h->getName() + "\""
                         + (compact ? juce::String() : "\nThe generated MIDI drives this plugin; FX chain and Mixer still apply."),
                         juce::dontSendNotification);
@@ -216,7 +216,7 @@ void InstrumentPanel::changeListenerCallback (juce::ChangeBroadcaster* src)
     for (auto* b : { (juce::Component*) &pluginBox, (juce::Component*) &scanBtn, (juce::Component*) &browseBtn, (juce::Component*) &loadBtn })
         b->setEnabled (false);
    #endif
-   #if ! (JUCE_MAC && JUCE_PLUGINHOST_AU)
+   #if ! JUCE_MAC
     auv3Btn.setEnabled (false);
     aumBtn.setEnabled (false);
     auv3Btn.setTooltip ("AUv3 instruments load in the macOS version of Arpventcha");
@@ -276,7 +276,7 @@ void InstrumentPanel::showAuMenu (bool onlyV3, juce::Component& anchor)
         if (safe == nullptr || r <= 0 || r > (int) shown.size()) return;
         const auto& a = shown[(size_t) r - 1];
         juce::PluginDescription d;
-        d.pluginFormatName = "AudioUnit";
+        d.pluginFormatName = "AUv3";
         d.fileOrIdentifier = a.identifier;
         d.name = d.descriptiveName = juce::String (juce::CharPointer_UTF8 (a.name.c_str()));
         d.manufacturerName = juce::String (juce::CharPointer_UTF8 (a.manufacturer.c_str()));
