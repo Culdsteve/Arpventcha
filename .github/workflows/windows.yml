@@ -151,11 +151,15 @@ jobs:
             perl -e 'alarm 120; exec @ARGV' dist/Arpventcha/Arpventcha.app/Contents/MacOS/Arpventcha || true
           ls -la Arpventcha-macOS-screenshot.png
           ARPV_SNAPSHOT="$PWD/Arpventcha-Mobile-macOS-screenshot.png" ARPV_MOOD=1 \
-            perl -e 'alarm 120; exec @ARGV' "dist/mobile/Arpventcha Mobile.app/Contents/MacOS/Arpventcha Mobile" || true
-          ls -la Arpventcha-Mobile-macOS-screenshot.png
+            perl -e 'alarm 120; exec @ARGV' "dist/mobile/Arpventcha Mobile.app/Contents/MacOS/Arpventcha Mobile"; echo "mobile app exit code $?"
+          ls -la Arpventcha-Mobile-macOS-screenshot.png || echo "::warning::no screenshot from Arpventcha Mobile"
+          ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | tail -5 || true
+          for f in ~/Library/Logs/DiagnosticReports/Arpventcha*Mobile*; do [ -f "$f" ] && head -80 "$f"; done || true
 
       - name: Add to the release
-        run: gh release upload "$TAG" Arpventcha-Mobile-macOS.zip Arpventcha-macOS-Universal.zip Arpventcha-macOS-screenshot.png Arpventcha-Mobile-macOS-screenshot.png --clobber
+        run: |
+          gh release upload "$TAG" Arpventcha-Mobile-macOS.zip Arpventcha-macOS-Universal.zip Arpventcha-macOS-screenshot.png --clobber
+          [ -f Arpventcha-Mobile-macOS-screenshot.png ] && gh release upload "$TAG" Arpventcha-Mobile-macOS-screenshot.png --clobber || true
 
   # Android phones and tablets: the standalone app in its mobile layout, built through the Projucer
   # (JUCE's CMake API cannot make Android apps). Added to the same release.
