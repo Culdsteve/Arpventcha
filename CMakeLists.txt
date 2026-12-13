@@ -12,6 +12,7 @@ endif()
 
 option(ARPV_BUILD_PLUGIN "Build the VST3 + Standalone plugin" ON)
 option(ARPV_BUILD_RENDER_TOOL "Build the headless demo render tool" OFF)
+option(ARPV_BUILD_MOBILE_APP "Also build the Arpventcha Mobile standalone app (big-button layout)" ${APPLE})
 
 if (APPLE)
     # one Universal download for Apple silicon and Intel Macs
@@ -122,6 +123,58 @@ if (ARPV_BUILD_PLUGIN)
         PUBLIC
             juce::juce_recommended_config_flags
             juce::juce_recommended_lto_flags)
+
+    # "Arpventcha Mobile": a second standalone app that opens in the big-button mobile layout
+    # (page buttons across the top, large touch controls). Built on macOS by default.
+    if (ARPV_BUILD_MOBILE_APP)
+        juce_add_plugin(ArpventchaMobile
+            COMPANY_NAME "Arpventcha"
+            PRODUCT_NAME "Arpventcha Mobile"
+            BUNDLE_ID "com.arpventcha.arpventcha.mobile"
+            PLUGIN_MANUFACTURER_CODE Arpv
+            PLUGIN_CODE ArpM
+            FORMATS Standalone
+            IS_SYNTH TRUE
+            NEEDS_MIDI_INPUT TRUE
+            NEEDS_MIDI_OUTPUT TRUE
+            IS_MIDI_EFFECT FALSE
+            EDITOR_WANTS_KEYBOARD_FOCUS TRUE
+            DESCRIPTION "Ambient fantasy arpeggio & motif generator (mobile layout)")
+        target_sources(ArpventchaMobile PRIVATE
+            ${ARPV_ENGINE_SOURCES}
+            Source/PluginProcessor.cpp
+            Source/PluginEditor.cpp
+            Source/GUI/Themes.cpp
+            Source/GUI/PianoRoll.cpp
+            Source/GUI/Widgets.cpp
+            Source/GUI/SynthPanel.cpp
+            Source/GUI/FxPanel.cpp
+            Source/GUI/PatternPanel.cpp
+            Source/GUI/InstrumentPanel.cpp
+            Source/GUI/SaveFolder.cpp
+
+            Source/GUI/BatchPanel.cpp)
+
+        target_include_directories(ArpventchaMobile PRIVATE Source)
+        target_compile_definitions(ArpventchaMobile PUBLIC
+            ARPV_MOBILE_DEFAULT=1
+            JUCE_WEB_BROWSER=0
+            JUCE_USE_CURL=0
+            JUCE_VST3_CAN_REPLACE_VST2=0
+            JUCE_PLUGINHOST_VST3=1
+            JUCE_DISPLAY_SPLASH_SCREEN=0
+            JUCE_REPORT_APP_USAGE=0
+            JUCE_STANDALONE_FILTER_WINDOW_USE_KIOSK_MODE=0)
+        target_link_libraries(ArpventchaMobile
+            PRIVATE
+                shine_mp3
+                juce::juce_audio_utils
+                juce::juce_audio_processors
+                juce::juce_dsp
+            PUBLIC
+                juce::juce_recommended_config_flags
+                juce::juce_recommended_lto_flags)
+    endif()
 endif()
 
 # ---------------------------------------------------------------- render tool

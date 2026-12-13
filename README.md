@@ -5,7 +5,9 @@ macOS and Linux, and an app for Android phones and tablets, for composing RPG so
 chords from your MIDI keyboard, record everything you hear, chain clips into longer themes,
 and export MIDI / MP3 / WAV.
 
-### ⬇️ [Download for Windows (x64)](https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-Windows-x64.zip)
+#**Mac, big-button mobile layout (just the app):** https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-Mobile-macOS.zip
+
+## ⬇️ [Download for Windows (x64)](https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-Windows-x64.zip)
 ### 🍎 [Download for macOS (Universal: Apple silicon + Intel)](https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-macOS-Universal.zip)
 ### 📱 [Download for Android (phones & tablets, Android 7.0+)](https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-Android.apk)
 

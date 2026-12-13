@@ -225,7 +225,7 @@ public:
     juce::String themeName { "Elven Dusk" };
     float uiScale = 1.0f;
     /** Mobile layout: page buttons across the top and big touch controls (always on for Android / iOS). */
-   #if JUCE_ANDROID || JUCE_IOS
+   #if JUCE_ANDROID || JUCE_IOS || ARPV_MOBILE_DEFAULT
     bool mobileLayout = true;
    #else
     bool mobileLayout = false;

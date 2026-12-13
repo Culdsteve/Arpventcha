@@ -74,6 +74,7 @@ jobs:
             **Audio examples:** every `.mp3` below is a demo rendered by this build with the real
             engine (MIDI files alongside).
             **Windows:** `Arpventcha-Windows-x64.zip` (Standalone `Arpventcha.exe` + `Arpventcha.vst3`).
+            **Mac app with the big-button mobile layout:** `Arpventcha-Mobile-macOS.zip` (just the app, no plugin).
             **Mac:** `Arpventcha-macOS-Universal.zip` (Apple silicon + Intel: app, VST3, Audio Unit; unsigned).
             **Android:** `Arpventcha-Android.apk` (Android 7.0+, phones and tablets; install it from the
             browser's downloads and allow "install unknown apps" once). The Mac and Android files are added a few
@@ -125,6 +126,16 @@ jobs:
           cp PROMPT.md PROMPT-UPDATE-1.*.md "$out/"
           (cd dist && ditto -c -k --sequesterRsrc --keepParent Arpventcha ../Arpventcha-macOS-Universal.zip)
           ls -la Arpventcha-macOS-Universal.zip
+          # Separate download: only the standalone app, opening in the big-button mobile layout
+          M=build/ArpventchaMobile_artefacts/Release/Standalone
+          lipo -info "$M/Arpventcha Mobile.app/Contents/MacOS/Arpventcha Mobile"
+          mob=dist/mobile
+          mkdir -p "$mob"
+          cp -R "$M/Arpventcha Mobile.app" "$mob/"
+          codesign --force --deep --sign - "$mob/Arpventcha Mobile.app"
+          codesign --verify --deep --strict "$mob/Arpventcha Mobile.app"
+          (cd "$mob" && ditto -c -k --sequesterRsrc --keepParent "Arpventcha Mobile.app" ../../Arpventcha-Mobile-macOS.zip)
+          ls -la Arpventcha-Mobile-macOS.zip
 
       - name: Validate the Audio Unit (auval)
         run: |
@@ -139,9 +150,12 @@ jobs:
           ARPV_SNAPSHOT="$PWD/Arpventcha-macOS-screenshot.png" ARPV_MOOD=1 \
             perl -e 'alarm 120; exec @ARGV' dist/Arpventcha/Arpventcha.app/Contents/MacOS/Arpventcha || true
           ls -la Arpventcha-macOS-screenshot.png
+          ARPV_SNAPSHOT="$PWD/Arpventcha-Mobile-macOS-screenshot.png" ARPV_MOOD=1 \
+            perl -e 'alarm 120; exec @ARGV' "dist/mobile/Arpventcha Mobile.app/Contents/MacOS/Arpventcha Mobile" || true
+          ls -la Arpventcha-Mobile-macOS-screenshot.png
 
       - name: Add to the release
-        run: gh release upload "$TAG" Arpventcha-macOS-Universal.zip Arpventcha-macOS-screenshot.png --clobber
+        run: gh release upload "$TAG" Arpventcha-Mobile-macOS.zip Arpventcha-macOS-Universal.zip Arpventcha-macOS-screenshot.png Arpventcha-Mobile-macOS-screenshot.png --clobber
 
   # Android phones and tablets: the standalone app in its mobile layout, built through the Projucer
   # (JUCE's CMake API cannot make Android apps). Added to the same release.
