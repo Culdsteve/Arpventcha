@@ -34,6 +34,9 @@ The zip contains `Arpventcha.exe` (standalone) and `Arpventcha.vst3` (copy to
 
 Spec: [`PROMPT-UPDATE-1.10.md`](PROMPT-UPDATE-1.10.md).
 
+- **📱 New: Arpventcha for iPhone / iPad** ([`Arpventcha-iOS.ipa`](https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-iOS.ipa)):
+  the native app scans the AUv3 synths installed on the device the way AUM and Cubasis do, plays the
+  generated MIDI through them and opens their own screens. Unsigned: install it with Sideloadly or AltStore.
 - **AUv3 instruments are found again** on iPhone / iPad: the scan asks the system's AUv3 registry (the list
   AUM shows) and waits for the app extensions to register.
 - **Scan for AUv3...** replaces *Load AUv3...* and *Load AUv3 using AUM...*: it scans the iPhone, iPad or Mac

@@ -19,6 +19,27 @@ update fixes the instrument loading there and adds scanning.
   - Classes are still looked up at run time, so the plugin keeps loading in StudioPort on iPhone / iPad
     (no macOS-only symbols; CI keeps checking with `nm -u`).
 
+## 1b. Still not found on iPhone → a native iPhone / iPad app, like AUM and Cubasis
+
+- **Problem (after the first fix):** still no AUv3 synths on the iPhone, while AUM and Cubasis find them.
+- **Cause:** AUM and Cubasis are **native iOS apps**; they ask iOS for its AUv3 instruments on the device.
+  Every Arpventcha download so far was a Mac / Windows / Android build. When the Mac plugin is shown on a
+  phone, the scan runs on the Mac, which cannot see apps installed on the iPhone.
+- **Now: Arpventcha for iPhone / iPad** (`Arpventcha-iOS.ipa`), the native app in the mobile layout:
+  - **Scan for AUv3...** runs on the device with the same calls AUM / Cubasis use
+    (`AVAudioUnitComponentManager` + `AudioComponentFindNext`, instruments of type `aumu`).
+  - The chosen synth is created out-of-process (as iOS requires), plays the generated MIDI, and goes
+    through the FX chain and Mixer.
+  - **Open Plugin Editor** shows the **synth's own screen** (its AUv3 view controller, as in AUM); the
+    generic parameter editor only when a synth has no screen. (The Mac builds get this too.)
+  - Background audio is enabled; the app's Documents folder shows in Files › On My iPhone / iPad.
+  - VST3 plugins cannot run on iOS: the VST3 buttons are disabled there and the page says so.
+- **Install:** built unsigned in CI (no Apple Developer account). Install the `.ipa` with a sideloading
+  tool (Sideloadly or AltStore) that signs it with your Apple ID. With a free Apple ID the app must be
+  re-signed every 7 days; a paid developer account or TestFlight removes that limit.
+- Build: `cmake -S . -B build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS`, target `Arpventcha_Standalone`
+  (iOS 13+, arm64).
+
 ## 2. "Scan for AUv3" replaces "Load AUv3..." and "Load AUv3 using AUM..."
 
 - **Problem:** the "Load AUv3 using AUM..." button did not work: it only filtered the same broken list.
@@ -68,5 +89,5 @@ update fixes the instrument loading there and adds scanning.
 - Version 1.10.0, release tags `v1.10.N`.
 - New file `Source/GUI/PluginScan.h/.cpp` (VST3 places + background finder). The AUv3 scan lives in
   `Source/Engine/AuV3Format.mm`; `Source/GUI/AuInstruments.cpp` is the stub for non-Apple platforms.
-- Downloads: `Arpventcha-Mobile-macOS.zip` (Arpventcha Mobile VST3 + AU + app) and the usual Windows,
+- Downloads: `Arpventcha-iOS.ipa` (iPhone / iPad app), `Arpventcha-Mobile-macOS.zip` (Arpventcha Mobile VST3 + AU + app) and the usual Windows,
   macOS and Android downloads.
