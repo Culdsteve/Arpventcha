@@ -23,6 +23,13 @@ INSTALL
     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Arpventcha Mobile.vst3"
     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"Arpventcha Mobile.component"
 
+NEW IN 1.9
+  - Nothing plays until you press Play, and Stop always stops (also while AUM / StudioPort /
+    the DAW keeps its transport running).
+  - MIDI / MP3 / WAV export: a Save As panel opens inside the plugin window with the Arpventcha
+    file name filled in (key, scale, BPM, mood, name). Pick a folder, press Save.
+  - VST3 page: "Load AUv3..." and "Load AUv3 using AUM..." load AUv3 instruments.
+
 TIPS
   - Make the plugin window taller than it is wide and the pages switch to a portrait
     layout (good for holding the phone upright); wider than tall gives the landscape layout.

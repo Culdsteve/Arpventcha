@@ -1,4 +1,5 @@
 #include "InstrumentPanel.h"
+#include "AuInstruments.h"
 
 namespace arp
 {
@@ -86,8 +87,16 @@ InstrumentPanel::InstrumentPanel (ArpventchaProcessor& p, bool c) : proc (p), co
     }
     for (auto* c : { (juce::Component*) &pluginBox, (juce::Component*) &scanBtn, (juce::Component*) &browseBtn,
                      (juce::Component*) &loadBtn, (juce::Component*) &editorBtn, (juce::Component*) &unloadBtn, (juce::Component*) &status,
-                     (juce::Component*) &randomPresetBtn, (juce::Component*) &presetLock })
+                     (juce::Component*) &randomPresetBtn, (juce::Component*) &presetLock,
+                     (juce::Component*) &auv3Btn, (juce::Component*) &aumBtn })
         addAndMakeVisible (*c);
+    auv3Btn.setTooltip ("Load an Audio Unit instrument (AUv3 and AU) installed on this Mac - it plays the generated MIDI\n"
+                        "just like a loaded VST3 instrument.");
+    aumBtn.setTooltip ("Load one of the AUv3 instruments that AUM uses (AUv3 app extensions, including iPhone / iPad\n"
+                       "instrument apps installed on an Apple silicon Mac).");
+    auv3Btn.onClick = [this] { showAuMenu (false, auv3Btn); };
+    aumBtn.onClick  = [this] { showAuMenu (true, aumBtn); };
+    if (compact) { auv3Btn.setButtonText ("AUv3..."); aumBtn.setButtonText ("AUv3 (AUM)..."); }
     status.setFont (juce::Font (juce::FontOptions (15.0f)));
     status.setJustificationType (juce::Justification::topLeft);
     pluginBox.setTextWhenNothingSelected ("Choose a scanned VST3 instrument...");
@@ -187,7 +196,8 @@ void InstrumentPanel::changeListenerCallback (juce::ChangeBroadcaster* src)
 {
     if (src == &proc.knownPlugins) { proc.saveKnownPlugins(); refreshList(); }
     if (auto* h = proc.getHostedPlugin())
-        status.setText ("Instrument: VST3  \"" + h->getName() + "\""
+        status.setText ("Instrument: " + (h->getPluginDescription().pluginFormatName == "AudioUnit" ? juce::String ("AUv3") : juce::String ("VST3"))
+                        + "  \"" + h->getName() + "\""
                         + (compact ? juce::String() : "\nThe generated MIDI drives this plugin; FX chain and Mixer still apply."),
                         juce::dontSendNotification);
     else
@@ -206,6 +216,12 @@ void InstrumentPanel::changeListenerCallback (juce::ChangeBroadcaster* src)
     for (auto* b : { (juce::Component*) &pluginBox, (juce::Component*) &scanBtn, (juce::Component*) &browseBtn, (juce::Component*) &loadBtn })
         b->setEnabled (false);
    #endif
+   #if ! (JUCE_MAC && JUCE_PLUGINHOST_AU)
+    auv3Btn.setEnabled (false);
+    aumBtn.setEnabled (false);
+    auv3Btn.setTooltip ("AUv3 instruments load in the macOS version of Arpventcha");
+    aumBtn.setTooltip ("AUv3 instruments load in the macOS version of Arpventcha");
+   #endif
     editorBtn.setEnabled (proc.getHostedPlugin() != nullptr);
     randomPresetBtn.setEnabled (proc.getHostedPlugin() != nullptr);
     presetLock.setToggleState (proc.isLocked ("vstPreset"), juce::dontSendNotification);
@@ -222,6 +238,66 @@ void InstrumentPanel::load (const juce::PluginDescription& d)
         openEditor();
     }
     else status.setText ("Could not load " + d.name + ": " + err, juce::dontSendNotification);
+}
+
+void InstrumentPanel::showAuMenu (bool onlyV3, juce::Component& anchor)
+{
+    const auto all = listAuInstruments();
+    std::vector<AuInstrument> shown;
+    for (auto& a : all)
+        if (! onlyV3 || a.isV3) shown.push_back (a);
+    if (shown.empty())
+    {
+        const juce::String msg = onlyV3 ? "No AUv3 instruments found. Install an AUv3 instrument app (the kind AUM loads) and try again."
+                                        : "No Audio Unit instruments found on this Mac.";
+        status.setText (msg, juce::dontSendNotification);
+        if (onStatus) onStatus (msg);
+        return;
+    }
+    juce::PopupMenu m;
+    m.addSectionHeader (onlyV3 ? "AUv3 instruments (as in AUM)" : "Audio Unit instruments (AUv3 + AU)");
+    juce::String lastMaker;
+    juce::PopupMenu sub;
+    auto flush = [&]
+    {
+        if (lastMaker.isNotEmpty() || sub.getNumItems() > 0) m.addSubMenu (lastMaker.isNotEmpty() ? lastMaker : juce::String ("Other"), sub);
+        sub = {};
+    };
+    for (size_t i = 0; i < shown.size(); ++i)
+    {
+        const juce::String maker (juce::CharPointer_UTF8 (shown[i].manufacturer.c_str()));
+        if (maker != lastMaker) { flush(); lastMaker = maker; }
+        sub.addItem ((int) i + 1, juce::String (juce::CharPointer_UTF8 (shown[i].name.c_str())) + (shown[i].isV3 && ! onlyV3 ? "  (AUv3)" : ""));
+    }
+    flush();
+    juce::Component::SafePointer<InstrumentPanel> safe (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&anchor), [safe, shown] (int r)
+    {
+        if (safe == nullptr || r <= 0 || r > (int) shown.size()) return;
+        const auto& a = shown[(size_t) r - 1];
+        juce::PluginDescription d;
+        d.pluginFormatName = "AudioUnit";
+        d.fileOrIdentifier = a.identifier;
+        d.name = d.descriptiveName = juce::String (juce::CharPointer_UTF8 (a.name.c_str()));
+        d.manufacturerName = juce::String (juce::CharPointer_UTF8 (a.manufacturer.c_str()));
+        d.category = "Synths";
+        d.isInstrument = true;
+        safe->loadAsync (d);
+    });
+}
+
+void InstrumentPanel::loadAsync (const juce::PluginDescription& d)
+{
+    pluginWindow.reset();
+    status.setText ("Loading " + d.name + "...", juce::dontSendNotification);
+    juce::Component::SafePointer<InstrumentPanel> safe (this);
+    proc.loadHostedPluginAsync (d, [safe, name = d.name] (bool ok, const juce::String& err)
+    {
+        if (safe == nullptr) return;
+        if (! ok) { safe->status.setText ("Could not load " + name + ": " + err, juce::dontSendNotification); return; }
+        if (safe->onStatus) safe->onStatus ("Loaded AUv3 instrument \"" + name + "\"");
+        safe->openEditor();
+    });
 }
 
 void InstrumentPanel::openEditor()
@@ -263,6 +339,7 @@ int InstrumentPanel::layoutMobile (bool apply)
     const std::vector<FlowItem> items {
         { &pluginBox, 40 * b, nullptr, 1, true }, { &loadBtn, 16 * b },
         { &scanBtn, 22 * b, nullptr, 1, true }, { &browseBtn, 20 * b },
+        { &auv3Btn, 20 * b, nullptr, 1, true }, { &aumBtn, 24 * b },
         { &editorBtn, 20 * b, nullptr, 1, true }, { &unloadBtn, 20 * b },
         { &randomPresetBtn, 22 * b, &presetLock, 1, true },
         { &templateLabel, 1000, nullptr, 0.6f, true }, { templates.get(), 30 * b, nullptr, 1, true },
@@ -281,11 +358,13 @@ void InstrumentPanel::resized()
         loadBtn.setBounds (row1.reduced (2));
         auto row2 = r.removeFromTop (30);
         presetLock.setBounds (row2.removeFromRight (26).reduced (2, 3));
-        const int w = row2.getWidth() / 5;
+        const int w = row2.getWidth() / 7;
         scanBtn.setBounds (row2.removeFromLeft (w).reduced (2));
         browseBtn.setBounds (row2.removeFromLeft (w).reduced (2));
         editorBtn.setBounds (row2.removeFromLeft (w).reduced (2));
         unloadBtn.setBounds (row2.removeFromLeft (w).reduced (2));
+        auv3Btn.setBounds (row2.removeFromLeft (w).reduced (2));
+        aumBtn.setBounds (row2.removeFromLeft (w).reduced (2));
         randomPresetBtn.setBounds (row2.reduced (2));
         status.setBounds (r.reduced (2, 2));
         return;
@@ -306,6 +385,9 @@ void InstrumentPanel::resized()
     row2.removeFromLeft (24);
     randomPresetBtn.setBounds (row2.removeFromLeft (150).reduced (2));
     presetLock.setBounds (row2.removeFromLeft (28).reduced (2, 1));
+    row2.removeFromLeft (24);
+    auv3Btn.setBounds (row2.removeFromLeft (140).reduced (2));
+    aumBtn.setBounds (row2.removeFromLeft (200).reduced (2));
     r.removeFromTop (8);
     status.setBounds (r);
 }

@@ -199,15 +199,20 @@ void ArpventchaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     auto clipPtr = player.getClip();
     double bpm = clipPtr ? clipPtr->bpm : 90.0;
     bool transport = playing.load();
+    bool drivenByHost = false;
     const bool follow = apvts.getRawParameterValue (IDs::hostSync)->load() > 0.5f;
     if (follow && wrapperType != juce::AudioProcessor::wrapperType_Standalone)
         if (auto* ph = getPlayHead())
             if (auto pos = ph->getPosition())
             {
                 if (auto b = pos->getBpm()) bpm = *b;
-                if (pos->getIsPlaying()) transport = true;
+                const bool hostPlay = pos->getIsPlaying();
+                if (hostPlay && ! lastHostPlaying) hostStopLatch.store (false);   // the host was started: follow it again
+                lastHostPlaying = hostPlay;
+                if (hostPlay && ! hostStopLatch.load()) { drivenByHost = ! transport; transport = true; }
             }
 
+    hostDriving.store (drivenByHost);
     keyboardState.processNextMidiBuffer (midi, 0, n, true);
 
     auto st = playerSettings (transport);
@@ -600,6 +605,7 @@ void ArpventchaProcessor::timerCallback()
 // ============================================================================ transport / recording
 void ArpventchaProcessor::setPlaying (bool p)
 {
+    if (! p) hostStopLatch.store (true);   // Stop wins over a running host transport
     playing.store (p);
     if (! p && recording.load()) setRecording (false);
 }
@@ -607,8 +613,9 @@ void ArpventchaProcessor::setPlaying (bool p)
 void ArpventchaProcessor::stopPressed()
 {
     if (chainPlaying) { stopChain(); return; }
+    hostStopLatch.store (true);   // also stops playback that follows the host's transport
     if (playing.load() || recording.load()) setPlaying (false);   // first press: pause where we are
-    else seek (0.0);                                              // second press: back to the start
+    else { seek (0.0); panic(); }                                 // second press: back to the start
 }
 
 void ArpventchaProcessor::seek (double beat)
@@ -862,10 +869,18 @@ void ArpventchaProcessor::restoreHosted (const juce::ValueTree& v)
     if (xml == nullptr) return;
     juce::PluginDescription d;
     if (! d.loadFromXml (*xml)) return;
-    juce::String err;
-    if (! loadHostedPlugin (d, err)) return;
     juce::MemoryBlock mb;
     mb.fromBase64Encoding (v.getProperty ("state").toString());
+    bool needsAsync = false;
+    for (auto* fmt : formatManager.getFormats())
+        if (fmt->getName() == d.pluginFormatName && fmt->requiresUnblockedMessageThreadDuringCreation (d)) needsAsync = true;
+    if (needsAsync && juce::MessageManager::getInstance()->isThisTheMessageThread())
+    {
+        loadHostedPluginAsync (d, {}, mb);   // AUv3 instruments are created asynchronously
+        return;
+    }
+    juce::String err;
+    if (! loadHostedPlugin (d, err)) return;
     const juce::ScopedLock sl (hostedLock);
     if (hosted != nullptr && mb.getSize() > 0) hosted->setStateInformation (mb.getData(), (int) mb.getSize());
 }
@@ -1375,6 +1390,14 @@ bool ArpventchaProcessor::loadHostedPlugin (const juce::PluginDescription& d, ju
     const int block = getBlockSize() > 0 ? getBlockSize() : 512;
     auto inst = formatManager.createPluginInstance (d, sr, block, error);
     if (inst == nullptr) return false;
+    installHosted (std::move (inst));
+    return true;
+}
+
+void ArpventchaProcessor::installHosted (std::unique_ptr<juce::AudioPluginInstance> inst)
+{
+    const double sr = getSampleRate() > 0 ? getSampleRate() : 44100.0;
+    const int block = getBlockSize() > 0 ? getBlockSize() : 512;
     inst->enableAllBuses();
     inst->setRateAndBufferSizeDetails (sr, block);
     inst->prepareToPlay (sr, block);
@@ -1385,7 +1408,28 @@ bool ArpventchaProcessor::loadHostedPlugin (const juce::PluginDescription& d, ju
     }
     if (inst != nullptr) inst->releaseResources();
     sendChangeMessage();
-    return true;
+}
+
+void ArpventchaProcessor::loadHostedPluginAsync (const juce::PluginDescription& d, std::function<void (bool, const juce::String&)> done,
+                                                 juce::MemoryBlock state)
+{
+    const double sr = getSampleRate() > 0 ? getSampleRate() : 44100.0;
+    const int block = getBlockSize() > 0 ? getBlockSize() : 512;
+    juce::WeakReference<ArpventchaProcessor> weak (this);
+    formatManager.createPluginInstanceAsync (d, sr, block,
+        [weak, done, state] (std::unique_ptr<juce::AudioPluginInstance> inst, const juce::String& err)
+        {
+            auto* self = weak.get();
+            if (self == nullptr) return;
+            if (inst == nullptr) { if (done) done (false, err.isNotEmpty() ? err : juce::String ("the plugin could not be created")); return; }
+            self->installHosted (std::move (inst));
+            if (state.getSize() > 0)
+            {
+                const juce::ScopedLock sl (self->hostedLock);
+                if (self->hosted != nullptr) self->hosted->setStateInformation (state.getData(), (int) state.getSize());
+            }
+            if (done) done (true, {});
+        });
 }
 
 juce::String ArpventchaProcessor::randomHostedPreset()

@@ -91,7 +91,7 @@ BatchPanel::BatchPanel (ArpventchaProcessor& p) : proc (p)
 
     chooseBtn.onClick = [this]
     {
-        SaveFolder::choose (chooser, "Batch output folder", [this] (const SaveFolder::Target& t)
+        SaveFolder::chooseFolder (chooser, this, mobile, "Batch output folder", [this] (const SaveFolder::Target& t)
         {
             target = t;
             folderLabel.setText (target.displayName(), juce::dontSendNotification);
@@ -141,7 +141,7 @@ void BatchPanel::start()
     if (! target.isValid())
     {
         // no folder yet (first run on a phone): ask for one, then start
-        SaveFolder::choose (chooser, "Batch output folder", [this] (const SaveFolder::Target& t)
+        SaveFolder::chooseFolder (chooser, this, mobile, "Batch output folder", [this] (const SaveFolder::Target& t)
         {
             target = t;
             folderLabel.setText (target.displayName(), juce::dontSendNotification);

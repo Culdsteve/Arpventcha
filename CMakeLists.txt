@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Arpventcha VERSION 1.8.0 LANGUAGES C CXX)
+project(Arpventcha VERSION 1.9.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -100,6 +100,7 @@ if (ARPV_BUILD_PLUGIN)
         Source/GUI/PatternPanel.cpp
         Source/GUI/InstrumentPanel.cpp
         Source/GUI/SaveFolder.cpp
+        Source/GUI/AuInstruments.cpp
 
         Source/GUI/BatchPanel.cpp)
 
@@ -113,6 +114,10 @@ if (ARPV_BUILD_PLUGIN)
         JUCE_DISPLAY_SPLASH_SCREEN=0
         JUCE_REPORT_APP_USAGE=0
         JUCE_STANDALONE_FILTER_WINDOW_USE_KIOSK_MODE=0)
+
+    if (APPLE)
+        target_compile_definitions(Arpventcha PUBLIC JUCE_PLUGINHOST_AU=1)   # load AU / AUv3 instruments
+    endif()
 
     target_link_libraries(Arpventcha
         PRIVATE
@@ -156,6 +161,7 @@ if (ARPV_BUILD_PLUGIN)
             Source/GUI/PatternPanel.cpp
             Source/GUI/InstrumentPanel.cpp
             Source/GUI/SaveFolder.cpp
+            Source/GUI/AuInstruments.cpp
 
             Source/GUI/BatchPanel.cpp)
 
@@ -169,6 +175,9 @@ if (ARPV_BUILD_PLUGIN)
             JUCE_DISPLAY_SPLASH_SCREEN=0
             JUCE_REPORT_APP_USAGE=0
             JUCE_STANDALONE_FILTER_WINDOW_USE_KIOSK_MODE=0)
+        if (APPLE)
+            target_compile_definitions(ArpventchaMobile PUBLIC JUCE_PLUGINHOST_AU=1)
+        endif()
         target_link_libraries(ArpventchaMobile
             PRIVATE
                 shine_mp3

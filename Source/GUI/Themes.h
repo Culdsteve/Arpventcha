@@ -41,6 +41,9 @@ public:
     void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float pos, float minP, float maxP, juce::Slider::SliderStyle, juce::Slider&) override;
     juce::Font getPopupMenuFont() override;
     void getIdealPopupMenuItemSize (const juce::String&, bool isSeparator, int standardMenuItemHeight, int& idealWidth, int& idealHeight) override;
+    /** Mobile layout: taller path box, rows and file-name box in the in-window Save As / Open panel. */
+    void layoutFileBrowserComponent (juce::FileBrowserComponent&, juce::DirectoryContentsDisplayComponent*, juce::FilePreviewComponent*,
+                                     juce::ComboBox* currentPathBox, juce::TextEditor* filenameBox, juce::Button* goUpButton) override;
 
     static juce::Font titleFont (float h);
     /** Text size multiplier: 1 on the desktop layout, larger in the mobile layout. */

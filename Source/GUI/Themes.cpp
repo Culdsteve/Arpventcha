@@ -195,6 +195,37 @@ juce::Font FantasyLookAndFeel::getLabelFont (juce::Label& l)
 }
 juce::Font FantasyLookAndFeel::getPopupMenuFont() { return juce::Font (juce::FontOptions (16.0f * boost)); }
 
+void FantasyLookAndFeel::layoutFileBrowserComponent (juce::FileBrowserComponent& browser, juce::DirectoryContentsDisplayComponent* list,
+                                                     juce::FilePreviewComponent* preview, juce::ComboBox* pathBox,
+                                                     juce::TextEditor* nameBox, juce::Button* upButton)
+{
+    if (boost <= 1.0f)
+    {
+        LookAndFeel_V4::layoutFileBrowserComponent (browser, list, preview, pathBox, nameBox, upButton);
+        return;
+    }
+    const int ch = juce::roundToInt (30.0f * boost), gap = 8;
+    auto b = browser.getLocalBounds().reduced (6, 4);
+    auto top = b.removeFromTop (ch);
+    upButton->setBounds (top.removeFromRight (ch * 2));
+    top.removeFromRight (gap);
+    pathBox->setBounds (top);
+    b.removeFromTop (gap);
+    auto bottom = b.removeFromBottom (ch);
+    const int labelW = juce::roundToInt (70.0f * boost);
+    bottom.removeFromLeft (labelW);   // the "Name:" label attached on the left
+    nameBox->setBounds (bottom);
+    nameBox->setFont (juce::Font (juce::FontOptions ((float) ch * 0.6f)));
+    nameBox->applyFontToAllText (juce::Font (juce::FontOptions ((float) ch * 0.6f)));
+    nameBox->setIndents (8, juce::roundToInt ((float) ch * 0.18f));
+    b.removeFromBottom (gap);
+    if (preview != nullptr) preview->setBounds (b.removeFromRight (b.getWidth() / 3));
+    if (auto* lb = dynamic_cast<juce::ListBox*> (list))
+        lb->setRowHeight (juce::roundToInt (34.0f * boost));
+    if (auto* comp = dynamic_cast<juce::Component*> (list))
+        comp->setBounds (b);
+}
+
 void FantasyLookAndFeel::getIdealPopupMenuItemSize (const juce::String& text, bool separator, int standardHeight, int& w, int& h)
 {
     LookAndFeel_V4::getIdealPopupMenuItemSize (text, separator, standardHeight, w, h);

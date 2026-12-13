@@ -40,6 +40,26 @@ namespace SaveFolder
                         const juce::String& patterns,
                         std::function<void (const juce::File& localCopy, const juce::String& displayName)> onOpened);
 
+    /** Save As: a save dialog opens in the last export folder with the automatic file name filled in
+        ("D Lydian 90bpm - Name.mid"); you can pick any folder, change the name and press Save.
+        write (target) creates the file(s) - target is in a temporary folder and carries the chosen name;
+        extra files it returns (e.g. "... Bass.mid") are saved next to it. done reports "Saved ..." or the error.
+        inWindow: show the dialog inside the plugin window with big controls (mobile layout, and hosts that
+        only show the plugin's own window, e.g. remote-screen apps); otherwise the system save dialog. */
+    void saveAs (std::unique_ptr<juce::FileChooser>& holder, juce::Component* from, bool inWindow,
+                 const juce::String& title, const juce::String& fileName,
+                 std::function<juce::Array<juce::File> (const juce::File& target)> write,
+                 std::function<void (const juce::String& message)> done);
+
+    /** Choose a folder (Batch): the in-window browser with big controls when inWindow, else the system picker. */
+    void chooseFolder (std::unique_ptr<juce::FileChooser>& holder, juce::Component* from, bool inWindow,
+                       const juce::String& title, std::function<void (const Target&)> onChosen);
+
+    /** Open a file with the in-window browser (big controls) when inWindow, else like chooseAndOpen. */
+    void openFile (std::unique_ptr<juce::FileChooser>& holder, juce::Component* from, bool inWindow,
+                   const juce::String& title, const juce::File& startDir, const juce::String& patterns,
+                   std::function<void (const juce::File& localCopy, const juce::String& displayName)> onOpened);
+
     /** A fresh empty temporary folder for exports. */
     juce::File freshTempDir();
 

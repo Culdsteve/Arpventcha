@@ -171,13 +171,15 @@ void PatternPanel::exportChain (const juce::String& ext)
 {
     const auto c = proc.chainClip();
     if (c.notes.empty()) { status ("Add clips to the chain first"); return; }
-    // like Import MIDI: choose the folder, the file gets its automatic name
+    // Save As with the automatic name filled in; saving stops the music
+    proc.setPlaying (false);
+    proc.panic();
     juce::Component::SafePointer<PatternPanel> safe (this);
-    SaveFolder::chooseAndSave (chooser, "Export pattern chain: choose a folder",
-        [safe, ext, c] (const juce::File& tmp) -> juce::Array<juce::File>
+    SaveFolder::saveAs (chooser, this, mobile, "Save pattern chain",
+        ClipIO::safeFileName (proc.exportBaseName (c)) + "." + ext,
+        [safe, ext, c] (const juce::File& f) -> juce::Array<juce::File>
         {
             if (safe == nullptr) return {};
-            const auto f = tmp.getChildFile (ClipIO::safeFileName (safe->proc.exportBaseName (c)) + "." + ext);
             safe->status ("Exporting " + f.getFileName() + "...");
             const bool ok = ext == "mid" ? safe->proc.exportClipMidi (c, f) : safe->proc.exportClipAudio (c, f, 1, 5.0);
             return ok ? juce::Array<juce::File> { f } : juce::Array<juce::File>();

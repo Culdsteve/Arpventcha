@@ -127,6 +127,12 @@ public:
 
     // ---- transport
     std::atomic<bool> playing { false }, recording { false };
+    /** True after Stop (and when the plugin is first loaded): the host's transport no longer starts the
+        clip until the host itself stops and starts again, or Play is pressed. So nothing plays by default
+        and Stop always stops, even while AUM / the DAW keeps running. */
+    std::atomic<bool> hostStopLatch { true };
+    /** True while the clip plays because the host's transport runs (Play button lights up too). */
+    std::atomic<bool> hostDriving { false };
     void setPlaying (bool);
     /** Stop pauses; pressing it again while stopped returns to the beginning. */
     void stopPressed();
@@ -209,6 +215,10 @@ public:
     juce::AudioPluginFormatManager formatManager;
     juce::KnownPluginList knownPlugins;
     bool loadHostedPlugin (const juce::PluginDescription&, juce::String& error);
+    /** Loads any instrument, including AUv3 instruments that can only be created asynchronously.
+        done (ok, error) is called on the message thread. */
+    void loadHostedPluginAsync (const juce::PluginDescription&, std::function<void (bool, const juce::String&)> done,
+                                juce::MemoryBlock stateToRestore = {});
     void unloadHostedPlugin();
     juce::AudioPluginInstance* getHostedPlugin() const { return hosted.get(); }
     /** Random Preset: one of the hosted VST3's own programs (a different one), or - when it has none - a random
@@ -270,6 +280,8 @@ private:
     juce::ValueTree extraState() const;
     void restoreExtraState (const juce::ValueTree&);
     juce::ValueTree hostedState() const;
+    void installHosted (std::unique_ptr<juce::AudioPluginInstance>);
+    bool lastHostPlaying = true;   // audio thread: rising edge of the host transport re-arms hostStopLatch
     void restoreHosted (const juce::ValueTree&);
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
@@ -296,5 +308,6 @@ private:
     std::atomic<bool> regenPending { false };
     std::atomic<juce::uint32> lastKnobChange { 0 };
 
+    JUCE_DECLARE_WEAK_REFERENCEABLE (ArpventchaProcessor)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ArpventchaProcessor)
 };

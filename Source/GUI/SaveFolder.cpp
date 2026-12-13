@@ -1,4 +1,5 @@
 #include "SaveFolder.h"
+#include "Widgets.h"
 #include "../Engine/Clip.h"
 
 namespace arp
@@ -175,6 +176,305 @@ void chooseAndOpen (std::unique_ptr<juce::FileChooser>& holder, const juce::Stri
             }
             onOpened (copy, name);
         });
+}
+
+// ============================================================================ in-window Save As / Open
+namespace
+{
+/** The component the panel covers: the editor's top-level view (so it scales with the mobile layout). */
+juce::Component* overlayHostFor (juce::Component* c)
+{
+    if (c == nullptr) return nullptr;
+    while (auto* p = c->getParentComponent())
+    {
+        if (dynamic_cast<juce::AudioProcessorEditor*> (p) != nullptr) break;
+        c = p;
+    }
+    return c;
+}
+
+class FilePanel : public juce::Component, private juce::FileBrowserListener, private juce::ComponentListener
+{
+public:
+    enum class Mode { save, open, folder };
+    FilePanel (juce::Component& host, const juce::String& title, Mode m, const juce::File& initial, const juce::String& patterns,
+               std::function<void (const juce::File&)> onDone)
+        : hostComp (host), mode (m), save (m == Mode::save), filter (patterns, "*", "Files"),
+          browser (m == Mode::save ? juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                   : m == Mode::open ? juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
+                                     : juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                   initial, &filter, nullptr),
+          callback (std::move (onDone))
+    {
+        titleLabel.setText (title, juce::dontSendNotification);
+        titleLabel.setJustificationType (juce::Justification::centredLeft);
+        addAndMakeVisible (titleLabel);
+        browser.setFilenameBoxLabel (save ? "Name:" : mode == Mode::open ? "File:" : "Folder:");
+        browser.addListener (this);
+        addAndMakeVisible (browser);
+        okBtn.setButtonText (okText());
+        okBtn.onClick = [this] { confirm(); };
+        cancelBtn.onClick = [this] { finish ({}); };
+        addAndMakeVisible (okBtn);
+        addAndMakeVisible (cancelBtn);
+
+        const auto docs = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
+        const std::vector<std::pair<juce::String, juce::File>> places {
+            { "Exports", ClipIO::userSubDir ("Exports") },
+            { "Desktop", juce::File::getSpecialLocation (juce::File::userDesktopDirectory) },
+            { "Documents", docs },
+            { "Music", juce::File::getSpecialLocation (juce::File::userMusicDirectory) },
+            { "Downloads", juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads") } };
+        for (auto& [name, dir] : places)
+        {
+            if (! dir.isDirectory()) continue;
+            auto* b = placeBtns.add (new juce::TextButton (name));
+            b->onClick = [this, d = dir] { browser.setRoot (d); };
+            addAndMakeVisible (b);
+        }
+        auto* nf = placeBtns.add (new juce::TextButton ("New Folder"));
+        nf->onClick = [this] { newFolder(); };
+        addAndMakeVisible (nf);
+
+        setWantsKeyboardFocus (true);
+        host.addAndMakeVisible (this);
+        host.addComponentListener (this);
+        setBounds (host.getLocalBounds());
+        toFront (true);
+    }
+
+    ~FilePanel() override { hostComp.removeComponentListener (this); }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (juce::Colours::black.withAlpha (0.55f));
+        const auto bg = findColour (juce::ResizableWindow::backgroundColourId);
+        g.setColour (bg.brighter (0.06f));
+        g.fillRoundedRectangle (box.toFloat(), 14.0f);
+        g.setColour (findColour (juce::TextButton::buttonOnColourId).withAlpha (0.8f));
+        g.drawRoundedRectangle (box.toFloat().reduced (1.0f), 14.0f, 2.0f);
+    }
+
+    void resized() override
+    {
+        const float b = boostOf (*this);
+        const bool wide = getWidth() > getHeight();
+        const int rowH = juce::roundToInt ((wide ? 34 : 40) * b), gap = 8;
+        box = getLocalBounds().reduced (juce::jmin (40, getWidth() / 30), juce::jmin (30, getHeight() / 30));
+        auto r = box.reduced (12);
+        titleLabel.setFont (juce::Font (juce::FontOptions ((wide ? 17.0f : 22.0f) * b, juce::Font::bold)));
+        auto bottom = r.removeFromBottom (rowH);
+        cancelBtn.setBounds (bottom.removeFromLeft (bottom.getWidth() / 2).reduced (gap / 2, 0));
+        okBtn.setBounds (bottom.reduced (gap / 2, 0));
+        r.removeFromBottom (gap);
+        if (wide)
+        {
+            // landscape: folder shortcuts in a column on the left, the browser gets the full height
+            auto col = r.removeFromLeft (juce::jmax (120, r.getWidth() / 5));
+            r.removeFromLeft (gap);
+            titleLabel.setBounds (col.removeFromTop (rowH));
+            const int h = juce::jmin (rowH, (col.getHeight() - gap * placeBtns.size()) / juce::jmax (1, placeBtns.size()));
+            for (auto* p : placeBtns) { p->setBounds (col.removeFromTop (h)); col.removeFromTop (gap); }
+        }
+        else
+        {
+            titleLabel.setBounds (r.removeFromTop (rowH));
+            r.removeFromTop (gap);
+            std::vector<FlowItem> items;
+            for (auto* p : placeBtns) items.push_back ({ p, juce::roundToInt (120 * b) });
+            const int used = layoutFlow (r, items, rowH, gap, true);
+            r.removeFromTop (used + gap);
+        }
+        browser.setBounds (r);
+    }
+
+    bool keyPressed (const juce::KeyPress& k) override
+    {
+        if (k == juce::KeyPress::escapeKey) { finish ({}); return true; }
+        if (k == juce::KeyPress::returnKey) { confirm(); return true; }
+        return false;
+    }
+
+private:
+    juce::Component& hostComp;
+    const Mode mode;
+    const bool save;
+    juce::String okText() const { return save ? "Save" : mode == Mode::open ? "Open" : "Use This Folder"; }
+    juce::WildcardFileFilter filter;
+    juce::FileBrowserComponent browser;
+    juce::Label titleLabel;
+    juce::TextButton okBtn, cancelBtn { "Cancel" };
+    juce::OwnedArray<juce::TextButton> placeBtns;
+    juce::Rectangle<int> box;
+    std::function<void (const juce::File&)> callback;
+    juce::File pendingReplace;
+
+    void componentMovedOrResized (juce::Component&, bool, bool) override { setBounds (hostComp.getLocalBounds()); }
+
+    void selectionChanged() override {}
+    void fileClicked (const juce::File&, const juce::MouseEvent&) override {}
+    void browserRootChanged (const juce::File&) override { pendingReplace = juce::File(); okBtn.setButtonText (okText()); }
+    void fileDoubleClicked (const juce::File& f) override
+    {
+        if (f.isDirectory()) { browser.setRoot (f); return; }
+        if (mode != Mode::folder) confirm();
+    }
+
+    void confirm()
+    {
+        if (mode == Mode::folder)
+        {
+            const auto hi = browser.getHighlightedFile();
+            finish (hi.isDirectory() ? hi : browser.getRoot());
+            return;
+        }
+        auto f = browser.getSelectedFile (0);
+        if (f == juce::File() || f.isDirectory())
+        {
+            if (f.isDirectory()) browser.setRoot (f);
+            return;
+        }
+        if (save)
+        {
+            if (f.getFileName().trim().isEmpty()) return;
+            if (f.existsAsFile() && pendingReplace != f)
+            {
+                pendingReplace = f;   // second press replaces
+                okBtn.setButtonText ("Replace?");
+                return;
+            }
+        }
+        else if (! f.existsAsFile()) return;
+        finish (f);
+    }
+
+    void newFolder()
+    {
+        auto dir = browser.getRoot().getNonexistentChildFile ("New Folder", {}, false);
+        if (dir.createDirectory()) { browser.setRoot (dir); }
+    }
+
+    void finish (const juce::File& f)
+    {
+        auto cb = std::move (callback);
+        juce::Component::SafePointer<FilePanel> self (this);
+        if (cb) cb (f);
+        if (self != nullptr) delete this;
+    }
+};
+
+void writeAndSave (const juce::File& chosen, std::function<juce::Array<juce::File> (const juce::File&)> write,
+                   std::function<void (const juce::String&)> done)
+{
+    const auto tmp = freshTempDir();
+    const auto files = write (tmp.getChildFile (chosen.getFileName()));
+    if (files.isEmpty()) { tmp.deleteRecursively(); done ("Export failed"); return; }
+    const Target t { juce::URL (chosen.getParentDirectory()) };
+    juce::String err;
+    const int n = copyInto (t, files, err);
+    tmp.deleteRecursively();
+    if (n == 0) { done (err.isNotEmpty() ? err : juce::String ("Export failed")); return; }
+    remember (t);
+    juce::StringArray names;
+    for (auto& f : files) names.add (f.getFileName());
+    done ("Saved " + names.joinIntoString (" + ") + "  to  " + t.displayName() + (err.isNotEmpty() ? "  (" + err + ")" : juce::String()));
+}
+} // namespace
+
+void saveAs (std::unique_ptr<juce::FileChooser>& holder, juce::Component* from, bool inWindow,
+             const juce::String& title, const juce::String& fileName,
+             std::function<juce::Array<juce::File> (const juce::File&)> write,
+             std::function<void (const juce::String&)> done)
+{
+    const auto folder = last();
+    const auto ext = fileName.fromLastOccurrenceOf (".", true, false);
+    auto ensureExt = [ext] (juce::File f) { return f.hasFileExtension (ext) ? f : f.withFileExtension (ext); };
+
+   #if ! (JUCE_ANDROID || JUCE_IOS)
+    if (inWindow)
+        if (auto* host = overlayHostFor (from))
+        {
+            const auto start = (folder.isLocal() ? folder.localDir() : ClipIO::userSubDir ("Exports")).getChildFile (fileName);
+            new FilePanel (*host, title, FilePanel::Mode::save, start, "*" + ext, [write, done, ensureExt] (const juce::File& f)
+            {
+                if (f != juce::File()) writeAndSave (ensureExt (f), write, done);
+            });
+            return;
+        }
+   #else
+    juce::ignoreUnused (from, inWindow);
+   #endif
+
+    const auto startDir = folder.isLocal() ? folder.localDir() : juce::File();
+    holder = std::make_unique<juce::FileChooser> (title, startDir != juce::File() ? startDir.getChildFile (fileName) : juce::File(), "*" + ext);
+    holder->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                             | juce::FileBrowserComponent::warnAboutOverwriting,
+        [write, done, ensureExt, fileName] (const juce::FileChooser& fc)
+        {
+            const auto url = fc.getURLResult();
+            if (url.isEmpty()) return;
+            if (url.isLocalFile()) { writeAndSave (ensureExt (url.getLocalFile()), write, done); return; }
+           #if JUCE_ANDROID
+            // a document the system picker created: write the main file into it
+            const auto tmp = freshTempDir();
+            const auto files = write (tmp.getChildFile (fileName));
+            const auto doc = juce::AndroidDocument::fromDocument (url);
+            std::unique_ptr<juce::OutputStream> os (doc.hasValue() ? doc.createOutputStream() : nullptr);
+            juce::FileInputStream in (files.isEmpty() ? juce::File() : files.getFirst());
+            if (os == nullptr || ! in.openedOk()) { tmp.deleteRecursively(); done ("Export failed"); return; }
+            os->writeFromInputStream (in, -1);
+            os->flush();
+            tmp.deleteRecursively();
+            done ("Saved " + doc.getInfo().getName());
+           #else
+            done ("Export failed: that location can't be written");
+           #endif
+        });
+}
+
+void chooseFolder (std::unique_ptr<juce::FileChooser>& holder, juce::Component* from, bool inWindow,
+                   const juce::String& title, std::function<void (const Target&)> onChosen)
+{
+   #if ! (JUCE_ANDROID || JUCE_IOS)
+    if (inWindow)
+        if (auto* host = overlayHostFor (from))
+        {
+            const auto start = last();
+            new FilePanel (*host, title, FilePanel::Mode::folder,
+                           start.isLocal() ? start.localDir() : ClipIO::userSubDir ("Exports"), "*",
+                           [onChosen] (const juce::File& f)
+                           {
+                               if (! f.isDirectory()) return;
+                               const Target t { juce::URL (f) };
+                               remember (t);
+                               onChosen (t);
+                           });
+            return;
+        }
+   #else
+    juce::ignoreUnused (from, inWindow);
+   #endif
+    choose (holder, title, onChosen);
+}
+
+void openFile (std::unique_ptr<juce::FileChooser>& holder, juce::Component* from, bool inWindow,
+               const juce::String& title, const juce::File& startDir, const juce::String& patterns,
+               std::function<void (const juce::File&, const juce::String&)> onOpened)
+{
+   #if ! (JUCE_ANDROID || JUCE_IOS)
+    if (inWindow)
+        if (auto* host = overlayHostFor (from))
+        {
+            new FilePanel (*host, title, FilePanel::Mode::open, startDir, patterns, [onOpened] (const juce::File& f)
+            {
+                if (f.existsAsFile()) onOpened (f, f.getFileName());
+            });
+            return;
+        }
+   #else
+    juce::ignoreUnused (from, inWindow);
+   #endif
+    chooseAndOpen (holder, title, startDir, patterns, onOpened);
 }
 } // namespace SaveFolder
 } // namespace arp

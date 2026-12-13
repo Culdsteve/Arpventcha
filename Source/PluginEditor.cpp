@@ -127,9 +127,9 @@ public:
         panicBtn.setTooltip ("MIDI panic: all notes off everywhere");
         panicBtn.onClick = [this] { proc.panic(); status ("Panic: all notes off"); };
 
-        exportMidiBtn.setTooltip ("Export what you hear as MIDI (chords, strum, octave baked in): choose a folder, like Import MIDI.\n"
+        exportMidiBtn.setTooltip ("Save what you hear as MIDI (chords, strum, octave baked in): Save As with the automatic file name.\n"
                                   "Named \"Key Scale BPM - Name\"; export key / octave are set in the Batch tab.");
-        exportMp3Btn.setTooltip ("Render and export MP3 (instrument, FX and Mixer): choose a folder, like Import MIDI");
+        exportMp3Btn.setTooltip ("Render and save an MP3 (instrument, FX and Mixer): Save As with the automatic file name");
         exportWavBtn.setTooltip ("Render and export WAV (instrument, FX and Mixer): choose a folder, like Import MIDI");
         exportMidiBtn.onClick = [this] { exportMidi(); };
         exportMp3Btn.onClick = [this] { exportAudio ("mp3"); };
@@ -219,7 +219,7 @@ public:
         playBtn.onClick = [this] { proc.setPlaying (playBtn.getToggleState()); };
         stopBtn.onClick = [this]
         {
-            const bool wasStopped = ! proc.playing.load() && ! proc.recording.load();
+            const bool wasStopped = ! proc.playing.load() && ! proc.recording.load() && ! proc.hostDriving.load();
             proc.stopPressed();
             playBtn.setToggleState (false, juce::dontSendNotification);
             status (wasStopped ? "Back to the beginning" : "Stopped (press Stop again to return to the beginning)");
@@ -468,7 +468,7 @@ public:
         genView.setViewedComponent (&genPage, false);
         seqToolsView.setViewedComponent (&seqTools, false);
         for (auto* v : { &genView, &seqToolsView, &vstView, &synthView, &fxView, &mixerView, &batchView, &patternView })
-            v->setScrollBarThickness (14);
+            v->setScrollBarThickness (22);   // wide enough to grab with a finger
 
         keyboard.setAvailableRange (24, 108);
         keyboard.setKeyWidth (16.0f);
@@ -511,6 +511,7 @@ public:
 
     void firstLayoutDone() { roll.zoomToFit(); }
     void selectTab (int i) { if (mobile) showPage (i); else tabs.setCurrentTabIndex (juce::jlimit (0, tabs.getNumTabs() - 1, i)); }
+    void testSaveDialog() { exportMidi(); }   // snapshot hook: ARPV_DIALOG=save
     bool isMobile() const { return mobile; }
 
     void addDesktopTabs()
@@ -1131,7 +1132,8 @@ private:
         roll.tick();
         meter.level = proc.getOutputLevel();
         meter.repaint();
-        if (playBtn.getToggleState() != proc.playing.load()) playBtn.setToggleState (proc.playing.load(), juce::dontSendNotification);
+        const bool audible = proc.playing.load() || proc.hostDriving.load();
+        if (playBtn.getToggleState() != audible) playBtn.setToggleState (audible, juce::dontSendNotification);
         if (recBtn.getToggleState() != proc.recording.load()) recBtn.setToggleState (proc.recording.load(), juce::dontSendNotification);
     }
 
@@ -1163,7 +1165,7 @@ private:
 
     void importMidiDialog()
     {
-        SaveFolder::chooseAndOpen (chooser, "Import MIDI", exportFolder(), "*.mid;*.midi",
+        SaveFolder::openFile (chooser, this, mobile, "Import MIDI", exportFolder(), "*.mid;*.midi",
             [this] (const juce::File& f, const juce::String& name)
             {
                 juce::String err;
@@ -1172,14 +1174,25 @@ private:
             });
     }
 
-    // MIDI, MP3 and WAV export save the same way Import MIDI opens: a picker where you choose the folder;
-    // the file gets its automatic name "Key Scale BPM - Name" (plus "... Bass.mid" when Bass is on).
+    /** Saving stops the music first (and rendering an MP3 / WAV needs the instrument to itself). */
+    void stopForSave()
+    {
+        if (proc.recording.load()) proc.setRecording (false);
+        proc.setPlaying (false);
+        proc.panic();
+        playBtn.setToggleState (false, juce::dontSendNotification);
+        recBtn.setToggleState (false, juce::dontSendNotification);
+    }
+
+    // MIDI, MP3 and WAV export: Save As with the automatic name "Key Scale BPM - Name" filled in
+    // (plus "... Bass.mid" next to it when Bass is on). Pick any folder, change the name if you like, press Save.
     void exportMidi()
     {
-        SaveFolder::chooseAndSave (chooser, "Export MIDI: choose a folder",
-            [this] (const juce::File& tmp) -> juce::Array<juce::File>
+        stopForSave();
+        SaveFolder::saveAs (chooser, this, mobile, "Save MIDI",
+            ClipIO::safeFileName (proc.exportBaseName()) + ".mid",
+            [this] (const juce::File& f) -> juce::Array<juce::File>
             {
-                const auto f = tmp.getChildFile (ClipIO::safeFileName (proc.exportBaseName()) + ".mid");
                 if (! proc.exportMidi (f)) return {};
                 juce::Array<juce::File> out { f };
                 const auto bf = ClipIO::bassFileFor (f);
@@ -1191,10 +1204,11 @@ private:
 
     void exportAudio (const juce::String& ext)
     {
-        SaveFolder::chooseAndSave (chooser, "Export " + ext.toUpperCase() + ": choose a folder",
-            [this, ext] (const juce::File& tmp) -> juce::Array<juce::File>
+        stopForSave();
+        SaveFolder::saveAs (chooser, this, mobile, "Save " + ext.toUpperCase(),
+            ClipIO::safeFileName (proc.exportBaseName()) + "." + ext,
+            [this] (const juce::File& f) -> juce::Array<juce::File>
             {
-                const auto f = tmp.getChildFile (ClipIO::safeFileName (proc.exportBaseName()) + "." + ext);
                 status ("Rendering " + f.getFileName() + "...");
                 const bool loop = proc.apvts.getRawParameterValue (IDs::loop)->load() > 0.5f;
                 if (! proc.exportAudio (f, loop ? 2 : 1, 5.0)) return {};
@@ -1392,6 +1406,15 @@ ArpventchaEditor::ArpventchaEditor (ArpventchaProcessor& p) : AudioProcessorEdit
         if (moodEnv > 0) { proc.pickMood (moodEnv - 1); view->syncFromProcessor(); }
         const int barEnv = juce::SystemStats::getEnvironmentVariable ("ARPV_BAR", "0").getIntValue();
         if (barEnv > 0) { proc.setSelectedBar (barEnv - 1); proc.rollDice(); }
+        const auto dialogEnv = juce::SystemStats::getEnvironmentVariable ("ARPV_DIALOG", {});
+        if (dialogEnv.startsWith ("save"))
+            juce::Timer::callAfterDelay (1200, [this] { view->testSaveDialog(); });
+        if (dialogEnv == "savego")   // press Save in the panel (self-test of the export)
+            juce::Timer::callAfterDelay (1800, [this]
+            {
+                if (auto* panel = view->getChildComponent (view->getNumChildComponents() - 1))
+                    panel->keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+            });
         juce::Timer::callAfterDelay (2500, [this, snap]
         {
             const bool mob = view->isMobile();

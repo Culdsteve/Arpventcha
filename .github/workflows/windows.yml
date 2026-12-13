@@ -57,18 +57,22 @@ jobs:
       - name: Publish GitHub release (latest)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.8.${{ github.run_number }}
-          name: Arpventcha 1.7.${{ github.run_number }} (Windows x64)
+          tag_name: v1.9.${{ github.run_number }}
+          name: Arpventcha 1.9.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           make_latest: true
           body: |
-            Arpventcha 1.8 — ambient fantasy arpeggio & motif generator, now also on **Android**.
-            New: a **mobile layout** — page buttons across the top (Generator, SEQ, VST3, Synth, FX, Mixer,
-            Batch), every button, drop-down, knob and text as big as the screen allows, pages that scroll with
-            a finger. The Generator page holds everything that makes a clip plus Import / Export; the SEQ page
-            holds the piano roll and the buttons that edit the notes. MIDI, MP3 and WAV export now ask for a
-            folder, the same way Import MIDI asks for a file. On the desktop the **Mobile** button (top left)
-            switches layouts.
+            Arpventcha 1.9 — ambient fantasy arpeggio & motif generator. The **mobile update for iPhone and iPad**
+            (Arpventcha Mobile through StudioPort / AUM):
+            - Nothing plays until you press Play, and **Stop always stops** - also while the host's transport runs.
+            - **MIDI / MP3 / WAV export is a real Save As**: the Arpventcha file name (key, scale, BPM, mood, name)
+              is filled in, you pick the folder (Exports, Desktop, Documents, Music, Downloads, New Folder) and press
+              **Save**. In the mobile layout the save panel opens inside the plugin window with big buttons. Saving
+              stops the music first.
+            - VST3 page: **Load AUv3...** and **Load AUv3 using AUM...** load Audio Unit / AUv3 instruments the same
+              way Load VST3 does (macOS).
+            - A wider scroll bar.
+            1.8: the **mobile layout** (pages across the top, big controls) and Android.
             1.7: **Theme** moods, **Groove** and **Phrase** modes, VST3 **Random Preset** with a lock.
             1.6: **Inversion**. 1.5: **Bar select**. 1.4: Bass, generator templates, Note length.
             **Audio examples:** every `.mp3` below is a demo rendered by this build with the real
@@ -92,7 +96,7 @@ jobs:
     runs-on: macos-15
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: v1.8.${{ github.run_number }}
+      TAG: v1.9.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -174,8 +178,8 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: v1.8.${{ github.run_number }}
-      VERSION: 1.8.${{ github.run_number }}
+      TAG: v1.9.${{ github.run_number }}
+      VERSION: 1.9.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
