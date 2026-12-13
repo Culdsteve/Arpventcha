@@ -1,0 +1,30 @@
+ARPVENTCHA MOBILE - big-button layout for using Arpventcha from a phone (macOS, Universal)
+=====================================================================================
+The same Arpventcha instrument, but the plugin window always opens in the mobile layout:
+page buttons across the top (Generator, SEQ, VST3, Synth, FX, Mixer, Batch) and large
+buttons, dropdowns, knobs and text, so it is easy to use on an iPhone through a
+remote-screen app such as StudioPort.
+
+It has its own plugin ID, so it installs next to the regular Arpventcha. In your DAW it
+shows up as "Arpventcha Mobile".
+
+WHAT'S IN THE ZIP
+  Arpventcha Mobile.vst3       VST3 instrument (Ableton Live, Reaper, Bitwig, Cubase, Studio One ...)
+  Arpventcha Mobile.component  Audio Unit instrument (Logic Pro, GarageBand, MainStage)
+  Arpventcha Mobile.app        standalone app with the same layout
+
+INSTALL
+  VST3:       copy "Arpventcha Mobile.vst3" to       ~/Library/Audio/Plug-Ins/VST3/
+  Audio Unit: copy "Arpventcha Mobile.component" to  ~/Library/Audio/Plug-Ins/Components/
+  (In Finder: Go > Go to Folder..., paste the path. Create the folder if it is missing.)
+  Then rescan plug-ins in your DAW (Logic: restart it).
+
+  The plug-ins are not notarized. If macOS blocks them, run once in Terminal:
+    xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Arpventcha Mobile.vst3"
+    xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"Arpventcha Mobile.component"
+
+TIPS
+  - Make the plugin window taller than it is wide and the pages switch to a portrait
+    layout (good for holding the phone upright); wider than tall gives the landscape layout.
+  - "Desktop Layout" on the Generator page switches this instance to the classic layout;
+    "Mobile" (top left) switches back. The choice is saved with your project.

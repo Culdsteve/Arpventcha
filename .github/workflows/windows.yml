@@ -74,7 +74,7 @@ jobs:
             **Audio examples:** every `.mp3` below is a demo rendered by this build with the real
             engine (MIDI files alongside).
             **Windows:** `Arpventcha-Windows-x64.zip` (Standalone `Arpventcha.exe` + `Arpventcha.vst3`).
-            **Mac app with the big-button mobile layout:** `Arpventcha-Mobile-macOS.zip` (just the app, no plugin).
+            **Mac, big-button mobile layout (for phones via remote apps like StudioPort):** `Arpventcha-Mobile-macOS.zip` (Arpventcha Mobile VST3 + AU + app).
             **Mac:** `Arpventcha-macOS-Universal.zip` (Apple silicon + Intel: app, VST3, Audio Unit; unsigned).
             **Android:** `Arpventcha-Android.apk` (Android 7.0+, phones and tablets; install it from the
             browser's downloads and allow "install unknown apps" once). The Mac and Android files are added a few
@@ -126,15 +126,19 @@ jobs:
           cp PROMPT.md PROMPT-UPDATE-1.*.md "$out/"
           (cd dist && ditto -c -k --sequesterRsrc --keepParent Arpventcha ../Arpventcha-macOS-Universal.zip)
           ls -la Arpventcha-macOS-Universal.zip
-          # Separate download: only the standalone app, opening in the big-button mobile layout
-          M=build/ArpventchaMobile_artefacts/Release/Standalone
-          lipo -info "$M/Arpventcha Mobile.app/Contents/MacOS/Arpventcha Mobile"
-          mob=dist/mobile
+          # Separate download: Arpventcha Mobile - VST3 + AU + app that open in the big-button layout
+          M=build/ArpventchaMobile_artefacts/Release
+          lipo -info "$M/VST3/Arpventcha Mobile.vst3/Contents/MacOS/Arpventcha Mobile"
+          lipo -info "$M/AU/Arpventcha Mobile.component/Contents/MacOS/Arpventcha Mobile"
+          mob="dist/mobile/Arpventcha Mobile"
           mkdir -p "$mob"
-          cp -R "$M/Arpventcha Mobile.app" "$mob/"
-          codesign --force --deep --sign - "$mob/Arpventcha Mobile.app"
-          codesign --verify --deep --strict "$mob/Arpventcha Mobile.app"
-          (cd "$mob" && ditto -c -k --sequesterRsrc --keepParent "Arpventcha Mobile.app" ../../Arpventcha-Mobile-macOS.zip)
+          cp -R "$M/VST3/Arpventcha Mobile.vst3" "$M/AU/Arpventcha Mobile.component" "$M/Standalone/Arpventcha Mobile.app" "$mob/"
+          for b in "$mob/Arpventcha Mobile.vst3" "$mob/Arpventcha Mobile.component" "$mob/Arpventcha Mobile.app"; do
+            codesign --force --deep --sign - "$b"
+            codesign --verify --deep --strict "$b"
+          done
+          cp packaging/README-macOS-Mobile.txt "$mob/README.txt"
+          (cd dist/mobile && ditto -c -k --sequesterRsrc --keepParent "Arpventcha Mobile" ../../Arpventcha-Mobile-macOS.zip)
           ls -la Arpventcha-Mobile-macOS.zip
 
       - name: Validate the Audio Unit (auval)
@@ -144,6 +148,9 @@ jobs:
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           auval -a | grep -i arpv || true
           auval -strict -v aumu Arpv Arpv
+          cp -R "dist/mobile/Arpventcha Mobile/Arpventcha Mobile.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -strict -v aumu ArpM Arpv
 
       - name: Smoke test - start the app and capture its window
         run: |
@@ -151,7 +158,7 @@ jobs:
             perl -e 'alarm 120; exec @ARGV' dist/Arpventcha/Arpventcha.app/Contents/MacOS/Arpventcha || true
           ls -la Arpventcha-macOS-screenshot.png
           ARPV_SNAPSHOT="$PWD/Arpventcha-Mobile-macOS-screenshot.png" ARPV_MOOD=1 \
-            perl -e 'alarm 120; exec @ARGV' "dist/mobile/Arpventcha Mobile.app/Contents/MacOS/Arpventcha Mobile"; echo "mobile app exit code $?"
+            perl -e 'alarm 120; exec @ARGV' "dist/mobile/Arpventcha Mobile/Arpventcha Mobile.app/Contents/MacOS/Arpventcha Mobile"; echo "mobile app exit code $?"
           ls -la Arpventcha-Mobile-macOS-screenshot.png || echo "::warning::no screenshot from Arpventcha Mobile"
           ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | tail -5 || true
           for f in ~/Library/Logs/DiagnosticReports/Arpventcha*Mobile*; do [ -f "$f" ] && head -80 "$f"; done || true

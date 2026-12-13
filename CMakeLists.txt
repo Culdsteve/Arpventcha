@@ -12,7 +12,7 @@ endif()
 
 option(ARPV_BUILD_PLUGIN "Build the VST3 + Standalone plugin" ON)
 option(ARPV_BUILD_RENDER_TOOL "Build the headless demo render tool" OFF)
-option(ARPV_BUILD_MOBILE_APP "Also build the Arpventcha Mobile standalone app (big-button layout)" ${APPLE})
+option(ARPV_BUILD_MOBILE_APP "Also build Arpventcha Mobile (VST3/AU/app in the big-button layout)" ${APPLE})
 
 if (APPLE)
     # one Universal download for Apple silicon and Intel Macs
@@ -124,8 +124,9 @@ if (ARPV_BUILD_PLUGIN)
             juce::juce_recommended_config_flags
             juce::juce_recommended_lto_flags)
 
-    # "Arpventcha Mobile": a second standalone app that opens in the big-button mobile layout
-    # (page buttons across the top, large touch controls). Built on macOS by default.
+    # "Arpventcha Mobile": a second plugin (VST3 + AU + app) that always opens in the big-button
+    # mobile layout, for using the plugin from a phone (e.g. through a remote-screen app).
+    # Its own plugin code, so it installs next to the regular Arpventcha. Built on macOS by default.
     if (ARPV_BUILD_MOBILE_APP)
         juce_add_plugin(ArpventchaMobile
             COMPANY_NAME "Arpventcha"
@@ -133,12 +134,15 @@ if (ARPV_BUILD_PLUGIN)
             BUNDLE_ID "com.arpventcha.arpventcha.mobile"
             PLUGIN_MANUFACTURER_CODE Arpv
             PLUGIN_CODE ArpM
-            FORMATS Standalone
+            FORMATS ${ARPV_FORMATS}
             IS_SYNTH TRUE
             NEEDS_MIDI_INPUT TRUE
             NEEDS_MIDI_OUTPUT TRUE
             IS_MIDI_EFFECT FALSE
             EDITOR_WANTS_KEYBOARD_FOCUS TRUE
+            COPY_PLUGIN_AFTER_BUILD FALSE
+            VST3_CATEGORIES Instrument Synth Generator
+            AU_MAIN_TYPE kAudioUnitType_MusicDevice
             DESCRIPTION "Ambient fantasy arpeggio & motif generator (mobile layout)")
         target_sources(ArpventchaMobile PRIVATE
             ${ARPV_ENGINE_SOURCES}
