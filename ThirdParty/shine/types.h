@@ -16,13 +16,9 @@
 
 #include "bitstream.h"
 
-/* Include arch-specific instructions,
- * when defined. */
-#if defined(__mips__) && (__mips != 64)
-#include "mult_mips_gcc.h"
-#elif defined(__arm__) && !defined(__thumb__)
-#include "mult_sarm_gcc.h"
-#endif
+/* Arpventcha: only the portable C multiplies are vendored (the MIPS / 32-bit ARM
+ * assembly headers are not), so every platform - including 32-bit ARM Android -
+ * uses mult_noarch_gcc.h below. */
 
 /* Include and define generic instructions,
  * when not already defined above. */
