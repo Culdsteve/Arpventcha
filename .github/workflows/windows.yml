@@ -1,4 +1,4 @@
-name: Build & release (Windows + macOS + Android)
+name: Build & release (Windows + macOS + iOS + Android)
 
 on:
   push:
@@ -65,8 +65,10 @@ jobs:
           target_commitish: ${{ github.sha }}
           make_latest: true
           body: |
-            Arpventcha 1.10 — ambient fantasy arpeggio & motif generator. **Mobile update** (Arpventcha Mobile on
-            iPhone / iPad through StudioPort / AUM):
+            Arpventcha 1.10 — ambient fantasy arpeggio & motif generator. **Mobile update**:
+            - **New: the native iPhone / iPad app** (`Arpventcha-iOS.ipa`). It scans the AUv3 instruments installed
+              on the device the way AUM and Cubasis do, plays the generated MIDI through them, and opens each
+              synth's own screen.
             - **AUv3 instruments are found again**: the scan asks the system's AUv3 registry (what AUM shows) and
               waits for the app extensions to register.
             - **Scan for AUv3...** replaces "Load AUv3..." and "Load AUv3 using AUM...": it scans the iPhone, iPad
@@ -81,6 +83,9 @@ jobs:
             **Audio examples:** every `.mp3` below is a demo rendered by this build with the real
             engine (MIDI files alongside).
             **Windows:** `Arpventcha-Windows-x64.zip` (Standalone `Arpventcha.exe` + `Arpventcha.vst3`).
+            **iPhone / iPad:** `Arpventcha-iOS.ipa` - the native app; **Scan for AUv3** finds your AUv3 synths like
+            AUM / Cubasis and opens their own screens. Unsigned: install it with Sideloadly or AltStore (signs it
+            with your Apple ID). Added a few minutes after the Windows files.
             **Mac, big-button mobile layout (for phones via remote apps like StudioPort):** `Arpventcha-Mobile-macOS.zip` (Arpventcha Mobile VST3 + AU + app).
             **Mac:** `Arpventcha-macOS-Universal.zip` (Apple silicon + Intel: app, VST3, Audio Unit; unsigned).
             **Android:** `Arpventcha-Android.apk` (Android 7.0+, phones and tablets; install it from the
@@ -190,6 +195,47 @@ jobs:
         run: |
           gh release upload "$TAG" Arpventcha-Mobile-macOS.zip "Arpventcha-Mobile-macOS-$TAG.zip" Arpventcha-macOS-Universal.zip Arpventcha-macOS-screenshot.png --clobber
           [ -f Arpventcha-Mobile-macOS-screenshot.png ] && gh release upload "$TAG" Arpventcha-Mobile-macOS-screenshot.png --clobber || true
+
+  # iPhone / iPad: the native Arpventcha app. It scans and hosts the AUv3 instruments installed on the
+  # device, the way AUM and Cubasis do. Built unsigned (no Apple Developer account in CI) as an .ipa that
+  # is installed with a sideloading tool (Sideloadly, AltStore), which signs it with your Apple ID.
+  ios:
+    runs-on: macos-15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v1.10.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (Xcode, iOS arm64)
+        run: cmake -S . -B build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DCMAKE_OSX_ARCHITECTURES=arm64
+
+      - name: Build the app (unsigned)
+        run: |
+          st=0
+          cmake --build build-ios --config Release --target Arpventcha_Standalone -- \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" > ios-build.log 2>&1 || st=$?
+          grep -E "error:|Source/.*warning:|BUILD (SUCCEEDED|FAILED)" ios-build.log | sort -u | head -200 || true
+          [ $st -eq 0 ] || { tail -80 ios-build.log; exit $st; }
+
+      - name: Package Arpventcha-iOS.ipa
+        run: |
+          APP=$(find build-ios -path "*Release-iphoneos*" -name "Arpventcha.app" -type d | head -1)
+          [ -z "$APP" ] && APP=$(find build-ios -name "Arpventcha.app" -type d | head -1)
+          echo "$APP"; ls "$APP"
+          lipo -info "$APP/Arpventcha"
+          /usr/libexec/PlistBuddy -c Print "$APP/Info.plist" | head -60
+          mkdir -p ipa/Payload
+          cp -R "$APP" ipa/Payload/
+          (cd ipa && zip -qry ../Arpventcha-iOS.ipa Payload)
+          ls -la Arpventcha-iOS.ipa
+          cp Arpventcha-iOS.ipa "Arpventcha-iOS-$TAG.ipa"
+
+      - name: Add to the release
+        run: |
+          for i in $(seq 1 80); do gh release view "$TAG" > /dev/null 2>&1 && break; sleep 30; done
+          gh release upload "$TAG" Arpventcha-iOS.ipa "Arpventcha-iOS-$TAG.ipa" --clobber
 
   # Android phones and tablets: the standalone app in its mobile layout, built through the Projucer
   # (JUCE's CMake API cannot make Android apps). Added to the same release.

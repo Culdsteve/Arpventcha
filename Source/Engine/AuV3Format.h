@@ -9,7 +9,7 @@ namespace arp
     Loads AUv3 instruments, and AUv2 instruments through Apple's AUv3 bridge.
 
     Identifiers look like "AUv3:aumu,Subt,Manu". Created asynchronously (AUv3 requires it).
-    Plugin editor: the generic parameter editor (Apple's own AU views are platform-specific). */
+    Plugin editor: the instrument's own AUv3 screen, or the generic parameter editor if it has none. */
 class AuV3Format : public juce::AudioPluginFormat
 {
 public:

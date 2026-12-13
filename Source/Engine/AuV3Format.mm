@@ -9,6 +9,12 @@
 #import <Foundation/Foundation.h>
 #import <AudioToolbox/AudioToolbox.h>
 #import <AVFoundation/AVFoundation.h>
+#if TARGET_OS_IPHONE
+ #import <UIKit/UIKit.h>
+#else
+ #import <AppKit/AppKit.h>
+#endif
+#include <juce_gui_extra/juce_gui_extra.h>
 #include <dlfcn.h>
 
 namespace arp
@@ -211,6 +217,83 @@ namespace
     };
 
     //==============================================================================
+    /** The instrument's own screen (its AUv3 view controller), as AUM / Cubasis show it.
+        Falls back to the generic parameter editor when the instrument has no screen. */
+    class AuV3Editor : public juce::AudioProcessorEditor
+    {
+    public:
+        AuV3Editor (juce::AudioPluginInstance& p, AUAudioUnit* unit) : juce::AudioProcessorEditor (p)
+        {
+            setSize (640, 440);
+            setResizable (true, false);
+            message.setText ("Opening the instrument's screen...", juce::dontSendNotification);
+            message.setJustificationType (juce::Justification::centred);
+            addAndMakeVisible (message);
+            addChildComponent (view);
+
+            juce::Component::SafePointer<AuV3Editor> safe (this);
+            @try
+            {
+                [unit requestViewControllerWithCompletionHandler: ^(AUViewControllerBase* vc)
+                {
+                    if (vc != nil) [vc retain];
+                    juce::MessageManager::callAsync ([safe, vc]
+                    {
+                        if (safe == nullptr) { if (vc != nil) [vc release]; return; }
+                        safe->attach (vc);
+                    });
+                }];
+            }
+            @catch (NSException*) { attach (nil); }
+        }
+
+        ~AuV3Editor() override
+        {
+            view.setView (nullptr);
+            generic.reset();
+            if (controller != nil) [controller release];
+        }
+
+        void resized() override
+        {
+            message.setBounds (getLocalBounds());
+            view.setBounds (getLocalBounds());
+            if (generic != nullptr) generic->setBounds (getLocalBounds());
+        }
+
+    private:
+       #if TARGET_OS_IPHONE
+        juce::UIViewComponent view;
+       #else
+        juce::NSViewComponent view;
+       #endif
+        juce::Label message;
+        std::unique_ptr<juce::GenericAudioProcessorEditor> generic;
+        AUViewControllerBase* controller = nil;
+
+        void attach (AUViewControllerBase* vc)
+        {
+            controller = vc;   // already retained
+            if (vc == nil || vc.view == nil)
+            {
+                message.setVisible (false);
+                generic = std::make_unique<juce::GenericAudioProcessorEditor> (*getAudioProcessor());
+                addAndMakeVisible (*generic);
+                resized();
+                return;
+            }
+            CGSize size = vc.preferredContentSize;
+            if (size.width < 50 || size.height < 50) size = vc.view.frame.size;
+            if (size.width < 50 || size.height < 50) size = CGSizeMake (640, 440);
+            message.setVisible (false);
+            view.setVisible (true);
+            view.setView ((void*) vc.view);
+            setSize (juce::jlimit (200, 2400, (int) size.width), juce::jlimit (150, 1800, (int) size.height));
+            resized();
+        }
+    };
+
+    //==============================================================================
     class AuV3Instance : public juce::AudioPluginInstance
     {
     public:
@@ -317,8 +400,8 @@ namespace
         double getTailLengthSeconds() const override { return 0.0; }
         bool acceptsMidi() const override { return true; }
         bool producesMidi() const override { return false; }
-        juce::AudioProcessorEditor* createEditor() override { return nullptr; }
-        bool hasEditor() const override { return false; }   // the generic parameter editor is used
+        juce::AudioProcessorEditor* createEditor() override { return new AuV3Editor (*this, unit); }
+        bool hasEditor() const override { return true; }   // the instrument's own screen (or generic editor)
 
         int getNumPrograms() override { return juce::jmax (1, (int) presets().count); }
         int getCurrentProgram() override

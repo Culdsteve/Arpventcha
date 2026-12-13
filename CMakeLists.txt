@@ -12,9 +12,26 @@ endif()
 
 option(ARPV_BUILD_PLUGIN "Build the VST3 + Standalone plugin" ON)
 option(ARPV_BUILD_RENDER_TOOL "Build the headless demo render tool" OFF)
-option(ARPV_BUILD_MOBILE_APP "Also build Arpventcha Mobile (VST3/AU/app in the big-button layout)" ${APPLE})
+# iPhone / iPad: configure with -G Xcode -DCMAKE_SYSTEM_NAME=iOS. Builds the native Arpventcha app, which
+# scans and hosts the AUv3 instruments installed on the device the way AUM and Cubasis do.
+if (CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    set(ARPV_IOS ON)
+else()
+    set(ARPV_IOS OFF)
+endif()
 
-if (APPLE)
+if (APPLE AND NOT ARPV_IOS)
+    set(ARPV_MOBILE_APP_DEFAULT ON)
+else()
+    set(ARPV_MOBILE_APP_DEFAULT OFF)
+endif()
+option(ARPV_BUILD_MOBILE_APP "Also build Arpventcha Mobile (VST3/AU/app in the big-button layout)" ${ARPV_MOBILE_APP_DEFAULT})
+
+if (ARPV_IOS)
+    set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "" FORCE)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "" FORCE)
+    set(ARPV_BUILD_MOBILE_APP OFF CACHE BOOL "" FORCE)
+elseif (APPLE)
     # one Universal download for Apple silicon and Intel Macs
     if (NOT CMAKE_OSX_ARCHITECTURES)
         set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "" FORCE)
@@ -68,7 +85,21 @@ set(ARPV_ENGINE_SOURCES
 # ---------------------------------------------------------------- plugin
 if (ARPV_BUILD_PLUGIN)
     set(ARPV_FORMATS VST3 Standalone)
-    if (APPLE)
+    set(ARPV_IOS_OPTIONS)
+    set(ARPV_HOST_VST3 1)
+    if (ARPV_IOS)
+        # the iPhone / iPad app: hosts AUv3 instruments (VST3 plugins cannot run on iOS)
+        set(ARPV_FORMATS Standalone)
+        set(ARPV_HOST_VST3 0)
+        set(ARPV_IOS_OPTIONS
+            BACKGROUND_AUDIO_ENABLED TRUE
+            FILE_SHARING_ENABLED TRUE
+            DOCUMENT_BROWSER_ENABLED TRUE
+            STATUS_BAR_HIDDEN TRUE
+            REQUIRES_FULL_SCREEN TRUE
+            IPHONE_SCREEN_ORIENTATIONS UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+            IPAD_SCREEN_ORIENTATIONS UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight)
+    elseif (APPLE)
         list(APPEND ARPV_FORMATS AU)   # Audio Unit for Logic Pro / GarageBand
     endif()
     juce_add_plugin(Arpventcha
@@ -87,7 +118,8 @@ if (ARPV_BUILD_PLUGIN)
         COPY_PLUGIN_AFTER_BUILD FALSE
         VST3_CATEGORIES Instrument Synth Generator
         AU_MAIN_TYPE kAudioUnitType_MusicDevice
-        DESCRIPTION "Ambient fantasy arpeggio & motif generator")
+        DESCRIPTION "Ambient fantasy arpeggio & motif generator"
+        ${ARPV_IOS_OPTIONS})
 
     target_sources(Arpventcha PRIVATE
         ${ARPV_ENGINE_SOURCES}
@@ -112,7 +144,7 @@ if (ARPV_BUILD_PLUGIN)
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0
-        JUCE_PLUGINHOST_VST3=1
+        JUCE_PLUGINHOST_VST3=${ARPV_HOST_VST3}
         JUCE_DISPLAY_SPLASH_SCREEN=0
         JUCE_REPORT_APP_USAGE=0
         JUCE_STANDALONE_FILTER_WINDOW_USE_KIOSK_MODE=0)

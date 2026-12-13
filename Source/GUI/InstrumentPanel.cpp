@@ -220,7 +220,16 @@ void InstrumentPanel::changeListenerCallback (juce::ChangeBroadcaster* src)
                                                    "Load a VST3 instrument to play with it instead.")),
                         juce::dontSendNotification);
     if (templates != nullptr && src == nullptr) templates->refresh();
-   #if ! JUCE_PLUGINHOST_VST3
+   #if JUCE_IOS
+    // iPhone / iPad app: VST3 plugins cannot run on iOS; AUv3 instruments are scanned and hosted like AUM does
+    if (proc.getHostedPlugin() == nullptr)
+        status.setText ("Instrument: built-in Hybrid Synth (preset \"" + proc.currentPresetName + "\").\n"
+                        "Tap Scan for AUv3 to play your AUv3 synths (the ones AUM and Cubasis show).\n"
+                        "VST3 plugins cannot run on iPhone / iPad.",
+                        juce::dontSendNotification);
+    for (auto* b : { (juce::Component*) &scanBtn, (juce::Component*) &browseBtn })
+        b->setEnabled (false);
+   #elif ! JUCE_PLUGINHOST_VST3
     // phones and tablets cannot run VST3 plugins: the page keeps the instrument templates and says why
     status.setText ("VST3 instruments only run in the Windows, macOS and Linux versions of Arpventcha.\n"
                     "On this device Arpventcha plays its built-in Hybrid Synth (preset \"" + proc.currentPresetName + "\").\n"
