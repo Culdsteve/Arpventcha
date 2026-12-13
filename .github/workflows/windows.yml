@@ -71,7 +71,7 @@ jobs:
               waits for the app extensions to register.
             - **Scan for AUv3...** replaces "Load AUv3..." and "Load AUv3 using AUM...": it scans the iPhone, iPad
               or Mac for AUv3 instruments, lists them by maker and adds them to the instrument list.
-            - **Scan for VST3...** also searches the iPhone / iPad file structure (Files: On My iPhone / iPad, iCloud
+            - **Scan for VST3...** (mobile layout / on iPhone / iPad) also searches the iPhone / iPad file structure (Files: On My iPhone / iPad, iCloud
               Drive, app Documents) and on the Mac iCloud Drive and iPhone / iPad app folders. **Load .vst3 File...**
               accepts a folder to scan.
             1.9: Stop always stops, export is a Save As with the Arpventcha file name, AUv3 hosting, wider scroll bar.

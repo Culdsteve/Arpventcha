@@ -34,11 +34,14 @@ update fixes the instrument loading there and adds scanning.
   - Nothing found: the status says to install an AUv3 instrument app, open it once, and scan again.
   - Where AUv3 cannot run (Windows, Linux, Android) the button is disabled with a tooltip.
 
-## 3. "Scan for VST3" also scans the iPhone / iPad file structure
+## 3. VST3 scan: also search the iPhone / iPad file structure
 
-- **Scan for VST3...** (was "Scan / Manage VST3...", which opened a separate window that remote-screen
-  apps do not show) now scans inside the page:
-  - the standard VST3 folders;
+- The VST3 scan may already work on the desktop: **in the desktop layout it is unchanged** (the
+  "Scan / Manage VST3..." window with the standard VST3 folders).
+- **In the mobile layout, and whenever the plugin runs on iPhone / iPad**, the button is
+  **Scan for VST3...** and scans inside the page (remote-screen apps only show the plugin window, not a
+  separate scan window). It searches:
+  - the standard VST3 folders, as before;
   - **on iPhone / iPad** (an iOS app, or the Mac plugin hosted on iPhone / iPad — detected by the
     `/var/mobile` home folder):
     - this app's Documents (Files › On My iPhone / iPad) and its whole container;
@@ -46,10 +49,8 @@ update fixes the instrument loading there and adds scanning.
     - iCloud Drive (`/private/var/mobile/Library/Mobile Documents`);
     - other apps' Documents, Documents, Downloads, Media and Audio Plug-Ins under `/private/var/mobile`,
       where the system allows reading them;
-  - **on the Mac:** `/Library/Audio/Plug-Ins`, `~/Library/Audio/Plug-Ins`, iCloud Drive
-    (`~/Library/Mobile Documents`), the containers of iPhone / iPad apps on Apple silicon
-    (`~/Library/Containers`), group containers, Documents, Downloads, Desktop;
-  - Windows / Linux: the VST3 folders, Documents and Downloads;
+  - **on a Mac**, where iPhone / iPad files show up: iCloud Drive (`~/Library/Mobile Documents`) and the
+    containers of iPhone / iPad apps on Apple silicon (`~/Library/Containers`);
   - every folder you added (below).
 - How it searches:
   - on a background thread; the page stays usable and the status line shows the folder being searched;
@@ -60,7 +61,7 @@ update fixes the instrument loading there and adds scanning.
   instrument list; files already in the list are skipped. The status reports files found, places
   searched and new plugins.
 - **Load .vst3 File...** now also accepts a **folder**: it is scanned right away (and everything in it),
-  and remembered (`Documents/Arpventcha/VST3ScanFolders.txt`) so every later Scan for VST3 searches it too.
+  and remembered (`Documents/Arpventcha/VST3ScanFolders.txt`) so every later in-page scan searches it too.
 
 ## Build / release
 

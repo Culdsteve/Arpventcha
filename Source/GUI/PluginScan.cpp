@@ -84,22 +84,9 @@ std::vector<Place> vst3Places (const juce::FileSearchPath& defaults)
    #endif
 
    #if JUCE_MAC
-    // ---- Mac: the same places as seen from macOS
-    addIfDir (out, "Audio Plug-Ins", juce::File ("/Library/Audio/Plug-Ins"), 3);
-    addIfDir (out, "Audio Plug-Ins (user)", home.getChildFile ("Library/Audio/Plug-Ins"), 3);
+    // ---- Mac: where iPhone / iPad files show up on a Mac
     addIfDir (out, "iCloud Drive", home.getChildFile ("Library/Mobile Documents"), 6);
     addIfDir (out, "iPhone / iPad apps on this Mac", home.getChildFile ("Library/Containers"), 5);
-    addIfDir (out, "App group containers", home.getChildFile ("Library/Group Containers"), 4);
-    addIfDir (out, "Documents", docs, 5);
-    addIfDir (out, "Downloads", home.getChildFile ("Downloads"), 4);
-    addIfDir (out, "Desktop", juce::File::getSpecialLocation (juce::File::userDesktopDirectory), 3);
-   #elif JUCE_WINDOWS
-    addIfDir (out, "Documents", docs, 4);
-    addIfDir (out, "Downloads", home.getChildFile ("Downloads"), 4);
-   #elif JUCE_LINUX
-    addIfDir (out, "VST3 (user)", home.getChildFile (".vst3"), 4);
-    addIfDir (out, "Documents", docs, 4);
-    addIfDir (out, "Downloads", home.getChildFile ("Downloads"), 4);
    #endif
     return out;
 }

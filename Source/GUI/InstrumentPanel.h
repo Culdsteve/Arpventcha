@@ -39,14 +39,14 @@ private:
     std::unique_ptr<InstrumentTemplateBox> templates;
     juce::Label templateLabel { {}, "Instrument template:" };
     juce::ComboBox pluginBox;
-    juce::TextButton scanBtn { "Scan for VST3..." }, browseBtn { "Load .vst3 File..." }, loadBtn { "Load Selected" },
+    juce::TextButton scanBtn { "Scan / Manage VST3..." }, browseBtn { "Load .vst3 File..." }, loadBtn { "Load Selected" },
                      editorBtn { "Open Plugin Editor" }, unloadBtn { "Use Built-in Synth" }, randomPresetBtn { "Random Preset" },
                      auScanBtn { "Scan for AUv3..." };
     LockButton presetLock;   // closed: the big dice keeps the VST3's preset
     juce::Label status;
     juce::Rectangle<int> area;
     std::unique_ptr<juce::FileChooser> chooser;
-    std::unique_ptr<juce::DocumentWindow> pluginWindow;
+    std::unique_ptr<juce::DocumentWindow> pluginWindow, scanWindow;
     std::unique_ptr<PluginScan::Vst3Finder> vst3Finder;
     bool auScanning = false;
     juce::Array<juce::PluginDescription> listed;

@@ -99,10 +99,23 @@ InstrumentPanel::InstrumentPanel (ArpventchaProcessor& p, bool c) : proc (p), co
     pluginBox.setTextWhenNothingSelected ("Choose a scanned VST3 / AUv3 instrument...");
     pluginBox.setTextWhenNoChoicesAvailable ("No instruments scanned yet - tap Scan for VST3 / Scan for AUv3");
 
-    scanBtn.setTooltip ("Scan for VST3 instruments: the VST3 folders, and on iPhone / iPad the app's Documents (Files: On My\n"
-                        "iPhone / iPad), shared Files storage, iCloud Drive and other apps' Documents where the system allows it.\n"
-                        "On a Mac also iCloud Drive and the folders of iPhone / iPad apps. Folders you chose with Load .vst3 are included.");
-    scanBtn.onClick = [this] { scanForVst3(); };
+    scanBtn.onClick = [this]
+    {
+        // Mobile layout, or running on iPhone / iPad: scan inside the page, including the iPhone / iPad folders
+        // (remote-screen apps only show the plugin window, not a separate scan window).
+        if (mobile || compact || PluginScan::runningOnIPhoneOrIPad()) { scanForVst3(); return; }
+        // Desktop layout: the usual scan / manage window, unchanged.
+        auto* list = new juce::PluginListComponent (proc.formatManager, proc.knownPlugins,
+                                                    proc.knownPluginsFile().getSiblingFile ("ScanDeadMansPedal.txt"), nullptr, true);
+        list->setSize (720, 480);
+        scanWindow = std::make_unique<ClosableWindow> ("Arpventcha - VST3 Plugins", findColour (juce::ResizableWindow::backgroundColourId));
+        scanWindow->setContentOwned (list, true);
+        scanWindow->setResizable (true, false);
+        scanWindow->setUsingNativeTitleBar (true);
+        scanWindow->centreWithSize (720, 480);
+        scanWindow->setVisible (true);
+        scanWindow->toFront (true);
+    };
 
     browseBtn.setTooltip ("Pick a .vst3 instrument to load - or pick a folder to scan it (and every folder inside) for VST3 instruments.\n"
                           "Chosen folders are remembered and searched by every Scan for VST3.");
@@ -455,6 +468,7 @@ int InstrumentPanel::layoutMobile (bool apply)
 
 void InstrumentPanel::resized()
 {
+    if (! compact) scanBtn.setButtonText (mobile ? "Scan for VST3..." : "Scan / Manage VST3...");
     if (mobile && ! compact) { layoutMobile (true); return; }
     if (compact)
     {
