@@ -87,51 +87,49 @@ InstrumentPanel::InstrumentPanel (ArpventchaProcessor& p, bool c) : proc (p), co
     }
     for (auto* c : { (juce::Component*) &pluginBox, (juce::Component*) &scanBtn, (juce::Component*) &browseBtn,
                      (juce::Component*) &loadBtn, (juce::Component*) &editorBtn, (juce::Component*) &unloadBtn, (juce::Component*) &status,
-                     (juce::Component*) &randomPresetBtn, (juce::Component*) &presetLock,
-                     (juce::Component*) &auv3Btn, (juce::Component*) &aumBtn })
+                     (juce::Component*) &randomPresetBtn, (juce::Component*) &presetLock, (juce::Component*) &auScanBtn })
         addAndMakeVisible (*c);
-    auv3Btn.setTooltip ("Load an Audio Unit instrument (AUv3 and AU) installed on this Mac - it plays the generated MIDI\n"
-                        "just like a loaded VST3 instrument.");
-    aumBtn.setTooltip ("Load one of the AUv3 instruments that AUM uses (AUv3 app extensions, including iPhone / iPad\n"
-                       "instrument apps installed on an Apple silicon Mac).");
-    auv3Btn.onClick = [this] { showAuMenu (false, auv3Btn); };
-    aumBtn.onClick  = [this] { showAuMenu (true, aumBtn); };
-    if (compact) { auv3Btn.setButtonText ("AUv3..."); aumBtn.setButtonText ("AUv3 (AUM)..."); }
+    auScanBtn.setTooltip ("Scan this iPhone, iPad or Mac for AUv3 instruments (the instrument apps that AUM, GarageBand and\n"
+                          "other hosts load). The ones found are added to the instrument list; pick one to play the generated\n"
+                          "MIDI through it, just like a VST3 instrument.");
+    auScanBtn.onClick = [this] { scanForAuV3(); };
+    if (compact) auScanBtn.setButtonText ("Scan AUv3...");
     status.setFont (juce::Font (juce::FontOptions (15.0f)));
     status.setJustificationType (juce::Justification::topLeft);
-    pluginBox.setTextWhenNothingSelected ("Choose a scanned VST3 instrument...");
-    pluginBox.setTextWhenNoChoicesAvailable ("No plugins scanned yet - click Scan");
+    pluginBox.setTextWhenNothingSelected ("Choose a scanned VST3 / AUv3 instrument...");
+    pluginBox.setTextWhenNoChoicesAvailable ("No instruments scanned yet - tap Scan for VST3 / Scan for AUv3");
 
-    scanBtn.onClick = [this]
-    {
-        auto* list = new juce::PluginListComponent (proc.formatManager, proc.knownPlugins,
-                                                    proc.knownPluginsFile().getSiblingFile ("ScanDeadMansPedal.txt"), nullptr, true);
-        list->setSize (720, 480);
-        scanWindow = std::make_unique<ClosableWindow> ("Arpventcha - VST3 Plugins", findColour (juce::ResizableWindow::backgroundColourId));
-        scanWindow->setContentOwned (list, true);
-        scanWindow->setResizable (true, false);
-        scanWindow->setUsingNativeTitleBar (true);
-        scanWindow->centreWithSize (720, 480);
-        scanWindow->setVisible (true);
-        scanWindow->toFront (true);
-    };
+    scanBtn.setTooltip ("Scan for VST3 instruments: the VST3 folders, and on iPhone / iPad the app's Documents (Files: On My\n"
+                        "iPhone / iPad), shared Files storage, iCloud Drive and other apps' Documents where the system allows it.\n"
+                        "On a Mac also iCloud Drive and the folders of iPhone / iPad apps. Folders you chose with Load .vst3 are included.");
+    scanBtn.onClick = [this] { scanForVst3(); };
 
+    browseBtn.setTooltip ("Pick a .vst3 instrument to load - or pick a folder to scan it (and every folder inside) for VST3 instruments.\n"
+                          "Chosen folders are remembered and searched by every Scan for VST3.");
     browseBtn.onClick = [this]
     {
        #if JUCE_MAC
-        const juce::File vst3Dir ("/Library/Audio/Plug-Ins/VST3");
+        juce::File vst3Dir ("/Library/Audio/Plug-Ins/VST3");
+        if (PluginScan::runningOnIPhoneOrIPad()) vst3Dir = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
        #elif JUCE_WINDOWS
         const juce::File vst3Dir ("C:\\Program Files\\Common Files\\VST3");
        #else
         const juce::File vst3Dir ("~/.vst3");
        #endif
-        chooser = std::make_unique<juce::FileChooser> ("Load a VST3 instrument", vst3Dir, "*.vst3");
+        chooser = std::make_unique<juce::FileChooser> ("Load a VST3 instrument, or choose a folder to scan", vst3Dir, "*.vst3");
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
                                   | juce::FileBrowserComponent::canSelectDirectories,
             [this] (const juce::FileChooser& fc)
             {
                 auto f = fc.getResult();
                 if (f == juce::File()) return;
+                if (f.isDirectory() && ! f.hasFileExtension ("vst3"))
+                {
+                    // a folder: remember it and scan it (and everything inside) first
+                    PluginScan::addExtraFolder (f);
+                    scanForVst3 ({ { "Your folder", f, 8 } });
+                    return;
+                }
                 juce::OwnedArray<juce::PluginDescription> found;
                 for (auto* fmt : proc.formatManager.getFormats())
                     if (fmt->fileMightContainThisPluginType (f.getFullPathName()))
@@ -175,6 +173,7 @@ InstrumentPanel::InstrumentPanel (ArpventchaProcessor& p, bool c) : proc (p), co
 
 InstrumentPanel::~InstrumentPanel()
 {
+    vst3Finder.reset();
     proc.knownPlugins.removeChangeListener (this);
     proc.removeChangeListener (this);
     pluginWindow.reset();
@@ -188,7 +187,8 @@ void InstrumentPanel::refreshList()
     for (auto& d : proc.knownPlugins.getTypes())
     {
         listed.add (d);
-        pluginBox.addItem (d.name + "  -  " + d.manufacturerName + (d.isInstrument ? "" : "  (effect)"), id++);
+        pluginBox.addItem (d.name + "  -  " + d.manufacturerName + (d.pluginFormatName == "AUv3" ? "  (AUv3)" : "")
+                               + (d.isInstrument ? "" : "  (effect)"), id++);
     }
 }
 
@@ -216,12 +216,12 @@ void InstrumentPanel::changeListenerCallback (juce::ChangeBroadcaster* src)
     for (auto* b : { (juce::Component*) &pluginBox, (juce::Component*) &scanBtn, (juce::Component*) &browseBtn, (juce::Component*) &loadBtn })
         b->setEnabled (false);
    #endif
-   #if ! JUCE_MAC
-    auv3Btn.setEnabled (false);
-    aumBtn.setEnabled (false);
-    auv3Btn.setTooltip ("AUv3 instruments load in the macOS version of Arpventcha");
-    aumBtn.setTooltip ("AUv3 instruments load in the macOS version of Arpventcha");
-   #endif
+    if (! canScanAuInstruments())
+    {
+        auScanBtn.setEnabled (false);
+        auScanBtn.setTooltip ("AUv3 instruments load on iPhone, iPad and Mac (Arpventcha / Arpventcha Mobile for macOS)");
+    }
+    if (vst3Finder != nullptr) scanBtn.setEnabled (false);
     editorBtn.setEnabled (proc.getHostedPlugin() != nullptr);
     randomPresetBtn.setEnabled (proc.getHostedPlugin() != nullptr);
     presetLock.setToggleState (proc.isLocked ("vstPreset"), juce::dontSendNotification);
@@ -230,6 +230,7 @@ void InstrumentPanel::changeListenerCallback (juce::ChangeBroadcaster* src)
 
 void InstrumentPanel::load (const juce::PluginDescription& d)
 {
+    if (d.pluginFormatName == "AUv3") { loadAsync (d); return; }   // AUv3 instruments are created asynchronously
     pluginWindow.reset();
     juce::String err;
     if (proc.loadHostedPlugin (d, err))
@@ -240,50 +241,154 @@ void InstrumentPanel::load (const juce::PluginDescription& d)
     else status.setText ("Could not load " + d.name + ": " + err, juce::dontSendNotification);
 }
 
-void InstrumentPanel::showAuMenu (bool onlyV3, juce::Component& anchor)
+void InstrumentPanel::scanForAuV3()
 {
-    const auto all = listAuInstruments();
-    std::vector<AuInstrument> shown;
-    for (auto& a : all)
-        if (! onlyV3 || a.isV3) shown.push_back (a);
-    if (shown.empty())
+    if (auScanning) return;
+    auScanning = true;
+    auScanBtn.setEnabled (false);
+    const juce::String where = PluginScan::runningOnIPhoneOrIPad() ? "this iPhone / iPad" : "this device";
+    status.setText ("Scanning " + where + " for AUv3 instruments...", juce::dontSendNotification);
+    if (onStatus) onStatus ("Scanning " + where + " for AUv3 instruments...");
+    juce::Component::SafePointer<InstrumentPanel> safe (this);
+    scanAuInstruments ([safe, where] (std::vector<AuInstrument> found)
     {
-        const juce::String msg = onlyV3 ? "No AUv3 instruments found. Install an AUv3 instrument app (the kind AUM loads) and try again."
-                                        : "No Audio Unit instruments found on this Mac.";
-        status.setText (msg, juce::dontSendNotification);
-        if (onStatus) onStatus (msg);
-        return;
-    }
+        if (safe == nullptr) return;
+        safe->auScanning = false;
+        safe->auScanBtn.setEnabled (true);
+
+        // keep the instrument list in step with what is installed: replace the AUv3 entries
+        auto& known = safe->proc.knownPlugins;
+        for (auto& t : known.getTypes())
+            if (t.pluginFormatName == "AUv3") known.removeType (t);
+        for (auto& a : found)
+        {
+            juce::PluginDescription d;
+            d.pluginFormatName = "AUv3";
+            d.fileOrIdentifier = juce::String (juce::CharPointer_UTF8 (a.identifier.c_str()));
+            d.name = d.descriptiveName = juce::String (juce::CharPointer_UTF8 (a.name.c_str()));
+            d.manufacturerName = juce::String (juce::CharPointer_UTF8 (a.manufacturer.c_str()));
+            d.category = a.isV3 ? "AUv3" : "AU";
+            d.isInstrument = true;
+            d.numOutputChannels = 2;
+            known.addType (d);
+        }
+        safe->proc.saveKnownPlugins();
+        safe->refreshList();
+
+        int v3 = 0;
+        for (auto& a : found) v3 += a.isV3 ? 1 : 0;
+        const juce::String msg = found.empty()
+            ? "No AUv3 instruments found on " + where + ". Install an AUv3 instrument app (the kind AUM or GarageBand loads), "
+              "open it once, then tap Scan for AUv3 again."
+            : "Found " + juce::String ((int) found.size()) + " Audio Unit instrument" + (found.size() == 1 ? "" : "s")
+              + " (" + juce::String (v3) + " AUv3) on " + where + ". Pick one from the menu or from the instrument list.";
+        safe->status.setText (msg, juce::dontSendNotification);
+        if (safe->onStatus) safe->onStatus (msg);
+        if (! found.empty()) safe->showAuMenu (found);
+    });
+}
+
+void InstrumentPanel::showAuMenu (const std::vector<AuInstrument>& shown)
+{
     juce::PopupMenu m;
-    m.addSectionHeader (onlyV3 ? "AUv3 instruments (as in AUM)" : "Audio Unit instruments (AUv3 + AU)");
+    m.addSectionHeader ("Audio Unit instruments found (" + juce::String ((int) shown.size()) + ")");
     juce::String lastMaker;
     juce::PopupMenu sub;
+    bool started = false;
     auto flush = [&]
     {
-        if (lastMaker.isNotEmpty() || sub.getNumItems() > 0) m.addSubMenu (lastMaker.isNotEmpty() ? lastMaker : juce::String ("Other"), sub);
+        if (started) m.addSubMenu (lastMaker.isNotEmpty() ? lastMaker : juce::String ("Other"), sub);
         sub = {};
     };
     for (size_t i = 0; i < shown.size(); ++i)
     {
         const juce::String maker (juce::CharPointer_UTF8 (shown[i].manufacturer.c_str()));
-        if (maker != lastMaker) { flush(); lastMaker = maker; }
-        sub.addItem ((int) i + 1, juce::String (juce::CharPointer_UTF8 (shown[i].name.c_str())) + (shown[i].isV3 && ! onlyV3 ? "  (AUv3)" : ""));
+        if (! started || maker != lastMaker) { flush(); lastMaker = maker; started = true; }
+        sub.addItem ((int) i + 1, juce::String (juce::CharPointer_UTF8 (shown[i].name.c_str())) + (shown[i].isV3 ? "  (AUv3)" : "  (AU)"));
     }
     flush();
     juce::Component::SafePointer<InstrumentPanel> safe (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&anchor), [safe, shown] (int r)
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&auScanBtn), [safe, shown] (int r)
     {
         if (safe == nullptr || r <= 0 || r > (int) shown.size()) return;
         const auto& a = shown[(size_t) r - 1];
         juce::PluginDescription d;
         d.pluginFormatName = "AUv3";
-        d.fileOrIdentifier = a.identifier;
+        d.fileOrIdentifier = juce::String (juce::CharPointer_UTF8 (a.identifier.c_str()));
         d.name = d.descriptiveName = juce::String (juce::CharPointer_UTF8 (a.name.c_str()));
         d.manufacturerName = juce::String (juce::CharPointer_UTF8 (a.manufacturer.c_str()));
-        d.category = "Synths";
+        d.category = a.isV3 ? "AUv3" : "AU";
         d.isInstrument = true;
         safe->loadAsync (d);
     });
+}
+
+juce::AudioPluginFormat* InstrumentPanel::vst3Format() const
+{
+    for (auto* f : proc.formatManager.getFormats())
+        if (f->getName() == "VST3") return f;
+    return nullptr;
+}
+
+void InstrumentPanel::scanForVst3 (std::vector<PluginScan::Place> extraPlaces)
+{
+    auto* fmt = vst3Format();
+    if (fmt == nullptr || vst3Finder != nullptr) return;
+    auto places = PluginScan::vst3Places (fmt->getDefaultLocationsToSearch());
+    places.insert (places.begin(), extraPlaces.begin(), extraPlaces.end());
+    scanBtn.setEnabled (false);
+    const juce::String where = PluginScan::runningOnIPhoneOrIPad() ? "this iPhone / iPad" : "this computer";
+    if (onStatus) onStatus ("Scanning " + where + " for VST3 instruments...");
+    juce::Component::SafePointer<InstrumentPanel> safe (this);
+    vst3Finder = std::make_unique<PluginScan::Vst3Finder> (std::move (places),
+        [safe] (const juce::String& place)
+        {
+            if (safe != nullptr) safe->status.setText ("Scanning for VST3 instruments...\n" + place, juce::dontSendNotification);
+        },
+        [safe] (juce::StringArray files, int searched, bool timedOut)
+        {
+            if (safe != nullptr) safe->addVst3Files (files, 0, 0, searched, timedOut);
+        });
+}
+
+void InstrumentPanel::addVst3Files (juce::StringArray files, int index, int added, int placesSearched, bool timedOut)
+{
+    auto* fmt = vst3Format();
+    if (fmt != nullptr && index < files.size())
+    {
+        // one file per message-loop turn, so the page stays responsive while the plugins are checked
+        const auto path = files[index];
+        status.setText ("Checking VST3 " + juce::String (index + 1) + " of " + juce::String (files.size()) + ":\n"
+                            + juce::File (path).getFileName(), juce::dontSendNotification);
+        if (! proc.knownPlugins.isListingUpToDate (path, *fmt))
+        {
+            juce::OwnedArray<juce::PluginDescription> found;
+            proc.knownPlugins.scanAndAddFile (path, true, found, *fmt);
+            added += found.size();
+        }
+        juce::Component::SafePointer<InstrumentPanel> safe (this);
+        juce::MessageManager::callAsync ([safe, files, index, added, placesSearched, timedOut]
+        {
+            if (safe != nullptr) safe->addVst3Files (files, index + 1, added, placesSearched, timedOut);
+        });
+        return;
+    }
+    vst3Finder.reset();
+    scanBtn.setEnabled (true);
+    proc.saveKnownPlugins();
+    refreshList();
+    int vst3Count = 0;
+    for (auto& t : proc.knownPlugins.getTypes()) vst3Count += t.pluginFormatName == "VST3" ? 1 : 0;
+    const juce::String msg = files.isEmpty()
+        ? "No .vst3 files found (" + juce::String (placesSearched) + " places searched"
+              + (timedOut ? ", stopped at the time limit" : "") + "). Put .vst3 instruments in a folder (e.g. Files > On My "
+              "iPhone / iPad), then tap Load .vst3... and choose that folder."
+        : "VST3 scan: " + juce::String (files.size()) + " .vst3 file" + (files.size() == 1 ? "" : "s") + " in "
+              + juce::String (placesSearched) + " places" + (added > 0 ? ", " + juce::String (added) + " new" : juce::String())
+              + (timedOut ? " (stopped at the time limit)" : "") + ". " + juce::String (vst3Count)
+              + " VST3 plugins in the list - choose one and tap Load Selected.";
+    status.setText (msg, juce::dontSendNotification);
+    if (onStatus) onStatus (msg);
 }
 
 void InstrumentPanel::loadAsync (const juce::PluginDescription& d)
@@ -296,6 +401,7 @@ void InstrumentPanel::loadAsync (const juce::PluginDescription& d)
         if (safe == nullptr) return;
         if (! ok) { safe->status.setText ("Could not load " + name + ": " + err, juce::dontSendNotification); return; }
         if (safe->onStatus) safe->onStatus ("Loaded AUv3 instrument \"" + name + "\"");
+        safe->changeListenerCallback (nullptr);
         safe->openEditor();
     });
 }
@@ -339,7 +445,7 @@ int InstrumentPanel::layoutMobile (bool apply)
     const std::vector<FlowItem> items {
         { &pluginBox, 40 * b, nullptr, 1, true }, { &loadBtn, 16 * b },
         { &scanBtn, 22 * b, nullptr, 1, true }, { &browseBtn, 20 * b },
-        { &auv3Btn, 20 * b, nullptr, 1, true }, { &aumBtn, 24 * b },
+        { &auScanBtn, 22 * b, nullptr, 1, true },
         { &editorBtn, 20 * b, nullptr, 1, true }, { &unloadBtn, 20 * b },
         { &randomPresetBtn, 22 * b, &presetLock, 1, true },
         { &templateLabel, 1000, nullptr, 0.6f, true }, { templates.get(), 30 * b, nullptr, 1, true },
@@ -358,13 +464,12 @@ void InstrumentPanel::resized()
         loadBtn.setBounds (row1.reduced (2));
         auto row2 = r.removeFromTop (30);
         presetLock.setBounds (row2.removeFromRight (26).reduced (2, 3));
-        const int w = row2.getWidth() / 7;
+        const int w = row2.getWidth() / 6;
         scanBtn.setBounds (row2.removeFromLeft (w).reduced (2));
         browseBtn.setBounds (row2.removeFromLeft (w).reduced (2));
         editorBtn.setBounds (row2.removeFromLeft (w).reduced (2));
         unloadBtn.setBounds (row2.removeFromLeft (w).reduced (2));
-        auv3Btn.setBounds (row2.removeFromLeft (w).reduced (2));
-        aumBtn.setBounds (row2.removeFromLeft (w).reduced (2));
+        auScanBtn.setBounds (row2.removeFromLeft (w).reduced (2));
         randomPresetBtn.setBounds (row2.reduced (2));
         status.setBounds (r.reduced (2, 2));
         return;
@@ -386,8 +491,7 @@ void InstrumentPanel::resized()
     randomPresetBtn.setBounds (row2.removeFromLeft (150).reduced (2));
     presetLock.setBounds (row2.removeFromLeft (28).reduced (2, 1));
     row2.removeFromLeft (24);
-    auv3Btn.setBounds (row2.removeFromLeft (140).reduced (2));
-    aumBtn.setBounds (row2.removeFromLeft (200).reduced (2));
+    auScanBtn.setBounds (row2.removeFromLeft (180).reduced (2));
     r.removeFromTop (8);
     status.setBounds (r);
 }

@@ -49,6 +49,9 @@ jobs:
           Copy-Item PROMPT-UPDATE-1.5.md $out/
           Copy-Item PROMPT-UPDATE-1.6.md $out/
           Copy-Item PROMPT-UPDATE-1.7.md $out/
+          Copy-Item PROMPT-UPDATE-1.8.md $out/
+          Copy-Item PROMPT-UPDATE-1.9.md $out/
+          Copy-Item PROMPT-UPDATE-1.10.md $out/
           Compress-Archive -Path "$out/*" -DestinationPath Arpventcha-Windows-x64.zip -Force
 
       # The zip is published as a release asset below; no workflow artifact is stored
@@ -57,21 +60,21 @@ jobs:
       - name: Publish GitHub release (latest)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.9.${{ github.run_number }}
-          name: Arpventcha 1.9.${{ github.run_number }}
+          tag_name: v1.10.${{ github.run_number }}
+          name: Arpventcha 1.10.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           make_latest: true
           body: |
-            Arpventcha 1.9 — ambient fantasy arpeggio & motif generator. The **mobile update for iPhone and iPad**
-            (Arpventcha Mobile through StudioPort / AUM):
-            - Nothing plays until you press Play, and **Stop always stops** - also while the host's transport runs.
-            - **MIDI / MP3 / WAV export is a real Save As**: the Arpventcha file name (key, scale, BPM, mood, name)
-              is filled in, you pick the folder (Exports, Desktop, Documents, Music, Downloads, New Folder) and press
-              **Save**. In the mobile layout the save panel opens inside the plugin window with big buttons. Saving
-              stops the music first.
-            - VST3 page: **Load AUv3...** and **Load AUv3 using AUM...** load Audio Unit / AUv3 instruments the same
-              way Load VST3 does (macOS).
-            - A wider scroll bar.
+            Arpventcha 1.10 — ambient fantasy arpeggio & motif generator. **Mobile update** (Arpventcha Mobile on
+            iPhone / iPad through StudioPort / AUM):
+            - **AUv3 instruments are found again**: the scan asks the system's AUv3 registry (what AUM shows) and
+              waits for the app extensions to register.
+            - **Scan for AUv3...** replaces "Load AUv3..." and "Load AUv3 using AUM...": it scans the iPhone, iPad
+              or Mac for AUv3 instruments, lists them by maker and adds them to the instrument list.
+            - **Scan for VST3...** also searches the iPhone / iPad file structure (Files: On My iPhone / iPad, iCloud
+              Drive, app Documents) and on the Mac iCloud Drive and iPhone / iPad app folders. **Load .vst3 File...**
+              accepts a folder to scan.
+            1.9: Stop always stops, export is a Save As with the Arpventcha file name, AUv3 hosting, wider scroll bar.
             1.8: the **mobile layout** (pages across the top, big controls) and Android.
             1.7: **Theme** moods, **Groove** and **Phrase** modes, VST3 **Random Preset** with a lock.
             1.6: **Inversion**. 1.5: **Bar select**. 1.4: Bass, generator templates, Note length.
@@ -96,7 +99,7 @@ jobs:
     runs-on: macos-15
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: v1.9.${{ github.run_number }}
+      TAG: v1.10.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -194,8 +197,8 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: v1.9.${{ github.run_number }}
-      VERSION: 1.9.${{ github.run_number }}
+      TAG: v1.10.${{ github.run_number }}
+      VERSION: 1.10.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 

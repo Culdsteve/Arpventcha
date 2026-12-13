@@ -23,12 +23,20 @@ INSTALL
     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Arpventcha Mobile.vst3"
     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"Arpventcha Mobile.component"
 
+NEW IN 1.10
+  - VST3 page: "Scan for AUv3..." finds the AUv3 instruments installed on the iPhone, iPad or
+    Mac it runs on (it replaces "Load AUv3..." and "Load AUv3 using AUM..."). Pick one from the
+    menu, or later from the instrument list with Load Selected.
+  - "Scan for VST3..." also searches the iPhone / iPad file structure: Files (On My iPhone /
+    iPad), iCloud Drive and app Documents - and on the Mac iCloud Drive and iPhone / iPad app
+    folders. "Load .vst3 File..." accepts a folder to scan, and remembers it.
+
 NEW IN 1.9
   - Nothing plays until you press Play, and Stop always stops (also while AUM / StudioPort /
     the DAW keeps its transport running).
   - MIDI / MP3 / WAV export: a Save As panel opens inside the plugin window with the Arpventcha
     file name filled in (key, scale, BPM, mood, name). Pick a folder, press Save.
-  - VST3 page: "Load AUv3..." and "Load AUv3 using AUM..." load AUv3 instruments.
+  - VST3 page: AUv3 instruments load like VST3 instruments.
 
 TIPS
   - Make the plugin window taller than it is wide and the pages switch to a portrait

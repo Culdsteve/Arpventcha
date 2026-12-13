@@ -30,6 +30,18 @@ The zip contains `Arpventcha.exe` (standalone) and `Arpventcha.vst3` (copy to
 
 ![Arpventcha main window](docs/images/main-elven-dusk.png)
 
+## 📱 New in 1.10: Scan for AUv3, VST3 scan for iPhone / iPad
+
+Spec: [`PROMPT-UPDATE-1.10.md`](PROMPT-UPDATE-1.10.md).
+
+- **AUv3 instruments are found again** on iPhone / iPad: the scan asks the system's AUv3 registry (the list
+  AUM shows) and waits for the app extensions to register.
+- **Scan for AUv3...** replaces *Load AUv3...* and *Load AUv3 using AUM...*: it scans the iPhone, iPad or Mac
+  for AUv3 instruments, opens a menu grouped by maker, and adds them to the instrument list.
+- **Scan for VST3...** searches inside the page, also through the iPhone / iPad file structure (Files › On My
+  iPhone / iPad, shared Files storage, iCloud Drive, app Documents) and on the Mac iCloud Drive and the
+  folders of iPhone / iPad apps. **Load .vst3 File...** accepts a folder to scan, and remembers it.
+
 ## 📱 New in 1.8: the mobile layout
 
 Spec: [`PROMPT-UPDATE-1.8.md`](PROMPT-UPDATE-1.8.md).

@@ -2,6 +2,9 @@
 // Classes are looked up at run time (NSClassFromString) so the binary has no hard references to
 // frameworks a remote host might not provide.
 #include "AuV3Format.h"
+#include "../GUI/AuInstruments.h"
+#include <algorithm>
+#include <map>
 
 #import <Foundation/Foundation.h>
 #import <AudioToolbox/AudioToolbox.h>
@@ -27,6 +30,16 @@ namespace
     }
 
     juce::String str (NSString* s) { return s != nil ? juce::String::fromUTF8 ([s UTF8String]) : juce::String(); }
+
+    /** AVAudioUnitComponentManager: the system's AUv3 registry (the list AUM and other iPhone / iPad hosts
+        show). Looked up at run time like the other classes. */
+    id componentManager()
+    {
+        formatClass();   // loads AVFAudio if the host has not
+        Class c = NSClassFromString (@"AVAudioUnitComponentManager");
+        if (c == nil || ! [c respondsToSelector: @selector (sharedAudioUnitComponentManager)]) return nil;
+        return [(id) c performSelector: @selector (sharedAudioUnitComponentManager)];
+    }
 
     juce::String fourCC (OSType t)
     {
@@ -61,6 +74,8 @@ namespace
         return d.componentType != 0 && d.componentSubType != 0;
     }
 
+    void splitName (const juce::String& full, juce::String& maker, juce::String& name);
+
     bool describe (const AudioComponentDescription& want, juce::PluginDescription& out)
     {
         AudioComponentDescription d = want;
@@ -73,8 +88,7 @@ namespace
         {
             const auto full = str ((NSString*) cf);
             CFRelease (cf);
-            if (full.contains (": ")) { maker = full.upToFirstOccurrenceOf (": ", false, false); name = full.fromFirstOccurrenceOf (": ", false, false); }
-            else name = full;
+            splitName (full, maker, name);
         }
         out = {};
         out.pluginFormatName = AuV3Format::formatName;
@@ -88,6 +102,79 @@ namespace
         out.uniqueId = out.deprecatedUid = (int) (d.componentSubType ^ d.componentManufacturer);
         out.lastFileModTime = juce::Time();
         return true;
+    }
+
+    void splitName (const juce::String& full, juce::String& maker, juce::String& name)
+    {
+        if (full.contains (": ")) { maker = full.upToFirstOccurrenceOf (": ", false, false); name = full.fromFirstOccurrenceOf (": ", false, false); }
+        else name = full;
+    }
+
+    /** Every Audio Unit instrument (type 'aumu') the system knows right now: first from the AUv3 registry
+        (AVAudioUnitComponentManager - this is what finds iPhone / iPad instrument apps), then from
+        AudioComponentFindNext (adds AUv2 instruments on the Mac). Keyed by identifier, so no duplicates. */
+    std::map<std::string, AuInstrument> collectInstruments()
+    {
+        std::map<std::string, AuInstrument> found;
+        @autoreleasepool
+        {
+            AudioComponentDescription want {};
+            want.componentType = kAudioUnitType_MusicDevice;
+
+            if (AVAudioUnitComponentManager* mgr = (AVAudioUnitComponentManager*) componentManager())
+            {
+                @try
+                {
+                    NSArray* comps = nil;
+                    if ([mgr respondsToSelector: @selector (componentsMatchingDescription:)])
+                        comps = [mgr componentsMatchingDescription: want];
+                    for (id obj in comps)
+                    {
+                        AVAudioUnitComponent* c = (AVAudioUnitComponent*) obj;
+                        AudioComponentDescription d = [c audioComponentDescription];
+                        if (d.componentType != kAudioUnitType_MusicDevice) continue;
+                        AuInstrument a;
+                        a.identifier = identifierFor (d).toStdString();
+                        a.name = str ([c name]).toStdString();
+                        a.manufacturer = str ([c manufacturerName]).toStdString();
+                        if (a.name.empty()) a.name = fourCC (d.componentSubType).toStdString();
+                        a.isV3 = (d.componentFlags & kAudioComponentFlag_IsV3AudioUnit) != 0;
+                        if (! a.isV3)
+                        {
+                            AudioComponentDescription full {};
+                            if (AudioComponent comp = [c audioComponent])
+                                if (AudioComponentGetDescription (comp, &full) == noErr)
+                                    a.isV3 = (full.componentFlags & kAudioComponentFlag_IsV3AudioUnit) != 0;
+                        }
+                        found[a.identifier] = a;
+                    }
+                }
+                @catch (NSException*) {}
+            }
+
+            for (AudioComponent c = AudioComponentFindNext (nullptr, &want); c != nullptr; c = AudioComponentFindNext (c, &want))
+            {
+                AudioComponentDescription d {};
+                if (AudioComponentGetDescription (c, &d) != noErr) continue;
+                const auto key = identifierFor (d).toStdString();
+                auto& a = found[key];
+                a.identifier = key;
+                a.isV3 = a.isV3 || (d.componentFlags & kAudioComponentFlag_IsV3AudioUnit) != 0;
+                if (a.name.empty())
+                {
+                    juce::String maker, name;
+                    CFStringRef cf = nullptr;
+                    if (AudioComponentCopyName (c, &cf) == noErr && cf != nullptr)
+                    {
+                        splitName (str ((NSString*) cf), maker, name);
+                        CFRelease (cf);
+                    }
+                    a.name = (name.isNotEmpty() ? name : fourCC (d.componentSubType)).toStdString();
+                    a.manufacturer = maker.toStdString();
+                }
+            }
+        }
+        return found;
     }
 
     //==============================================================================
@@ -330,14 +417,32 @@ bool AuV3Format::doesPluginStillExist (const juce::PluginDescription& pd)
 juce::StringArray AuV3Format::searchPathsForPlugins (const juce::FileSearchPath&, bool, bool)
 {
     juce::StringArray ids;
-    AudioComponentDescription want {};
-    want.componentType = kAudioUnitType_MusicDevice;
-    for (AudioComponent c = AudioComponentFindNext (nullptr, &want); c != nullptr; c = AudioComponentFindNext (c, &want))
-    {
-        AudioComponentDescription d {};
-        if (AudioComponentGetDescription (c, &d) == noErr) ids.addIfNotAlreadyThere (identifierFor (d));
-    }
+    for (auto& [key, a] : collectInstruments()) ids.add (juce::String (key));
     return ids;
+}
+
+//==============================================================================
+bool canScanAuInstruments() { return AuV3Format::isAvailable(); }
+
+void scanAuInstruments (std::function<void (std::vector<AuInstrument>)> done)
+{
+    if (! AuV3Format::isAvailable()) { if (done) done ({}); return; }
+    // First pass now: asking the registry makes the system load its AUv3 app extensions in the background.
+    auto first = std::make_shared<std::map<std::string, AuInstrument>> (collectInstruments());
+    juce::Timer::callAfterDelay (1500, [first, done]
+    {
+        auto all = *first;
+        for (auto& [key, a] : collectInstruments()) all[key] = a;   // second pass: the extensions that finished loading
+        std::vector<AuInstrument> out;
+        for (auto& [key, a] : all) out.push_back (a);
+        std::sort (out.begin(), out.end(), [] (const AuInstrument& x, const AuInstrument& y)
+        {
+            const auto mx = juce::String (juce::CharPointer_UTF8 (x.manufacturer.c_str())), my = juce::String (juce::CharPointer_UTF8 (y.manufacturer.c_str()));
+            const int c = mx.compareIgnoreCase (my);
+            return c != 0 ? c < 0 : juce::String (juce::CharPointer_UTF8 (x.name.c_str())).compareIgnoreCase (juce::String (juce::CharPointer_UTF8 (y.name.c_str()))) < 0;
+        });
+        if (done) done (std::move (out));
+    });
 }
 
 void AuV3Format::createPluginInstance (const juce::PluginDescription& pd, double, int, PluginCreationCallback callback)
