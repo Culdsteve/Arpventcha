@@ -24,6 +24,11 @@ FIRST START: "CANNOT BE OPENED" / "IS DAMAGED"
   Or for the app only: try to open it once, then System Settings > Privacy & Security >
   scroll down > "Open Anyway".
 
+MOBILE LAYOUT (new in 1.8)
+  Click "Mobile" next to the logo for big-button pages across the top:
+  Generator, SEQ, VST3, Synth, FX, Mixer, Batch. Click "Desktop Layout" on the
+  Generator page to switch back. The choice is remembered.
+
 QUICK START
   1. Press the big dice (or "New Arp / Motif").
   2. Press Play (or Space). LOOP / SINGLE chooses looping or one pass.
