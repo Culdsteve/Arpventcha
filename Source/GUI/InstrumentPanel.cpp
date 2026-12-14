@@ -1,5 +1,6 @@
 #include "InstrumentPanel.h"
 #include "AuInstruments.h"
+#include "SaveFolder.h"
 
 namespace arp
 {
@@ -129,27 +130,25 @@ InstrumentPanel::InstrumentPanel (ArpventchaProcessor& p, bool c) : proc (p), co
        #else
         const juce::File vst3Dir ("~/.vst3");
        #endif
+        juce::Component::SafePointer<InstrumentPanel> safe (this);
+       #if ! JUCE_IOS
+        // mobile layout / iPhone / iPad hosts: remote-screen apps such as StudioPort show only the plugin window,
+        // so browse inside it (start next to Arpventcha, where the host keeps its imported plug-ins)
+        if (mobile || compact || PluginScan::runningOnIPhoneOrIPad())
+        {
+            const auto own = PluginScan::ownBundle();
+            const auto start = own != juce::File() ? own.getParentDirectory() : vst3Dir;
+            if (SaveFolder::browseInWindow (this, "Choose a .vst3 instrument, or a folder to scan", start,
+                                            [safe] (const juce::File& f) { if (safe != nullptr) safe->loadOrScan (f); }))
+                return;
+        }
+       #endif
         chooser = std::make_unique<juce::FileChooser> ("Load a VST3 instrument, or choose a folder to scan", vst3Dir, "*.vst3");
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
                                   | juce::FileBrowserComponent::canSelectDirectories,
-            [this] (const juce::FileChooser& fc)
+            [safe] (const juce::FileChooser& fc)
             {
-                auto f = fc.getResult();
-                if (f == juce::File()) return;
-                if (f.isDirectory() && ! f.hasFileExtension ("vst3"))
-                {
-                    // a folder: remember it and scan it (and everything inside) first
-                    PluginScan::addExtraFolder (f);
-                    scanForVst3 ({ { "Your folder", f, 8 } });
-                    return;
-                }
-                juce::OwnedArray<juce::PluginDescription> found;
-                for (auto* fmt : proc.formatManager.getFormats())
-                    if (fmt->fileMightContainThisPluginType (f.getFullPathName()))
-                        proc.knownPlugins.scanAndAddFile (f.getFullPathName(), true, found, *fmt);
-                if (found.isEmpty()) { status.setText ("No plugin found in " + f.getFileName(), juce::dontSendNotification); return; }
-                proc.saveKnownPlugins();
-                load (*found.getFirst());
+                if (safe != nullptr) safe->loadOrScan (fc.getResult());
             });
     };
 
@@ -192,6 +191,31 @@ InstrumentPanel::~InstrumentPanel()
     pluginWindow.reset();
 }
 
+void InstrumentPanel::loadOrScan (const juce::File& f)
+{
+    if (f == juce::File()) return;
+    if (f.isDirectory() && ! f.hasFileExtension ("vst3"))
+    {
+        // a folder: remember it and scan it (and everything inside) first
+        PluginScan::addExtraFolder (f);
+        scanForVst3 ({ { "Your folder", f, 8 } });
+        return;
+    }
+    juce::OwnedArray<juce::PluginDescription> found;
+    proc.knownPlugins.removeFromBlacklist (f.getFullPathName());
+    for (auto* fmt : proc.formatManager.getFormats())
+        if (fmt->fileMightContainThisPluginType (f.getFullPathName()))
+            proc.knownPlugins.scanAndAddFile (f.getFullPathName(), false, found, *fmt);
+    if (found.isEmpty())
+    {
+        auto why = f.hasFileExtension ("vst3") ? PluginScan::vst3Problem (f) : juce::String ("not a .vst3 instrument");
+        status.setText ("Could not load " + f.getFileName() + (why.isNotEmpty() ? ": " + why : juce::String()), juce::dontSendNotification);
+        return;
+    }
+    proc.saveKnownPlugins();
+    load (*found.getFirst());
+}
+
 void InstrumentPanel::refreshList()
 {
     listed.clear();
@@ -199,6 +223,7 @@ void InstrumentPanel::refreshList()
     int id = 1;
     for (auto& d : proc.knownPlugins.getTypes())
     {
+        if (d.name.startsWithIgnoreCase ("Arpventcha")) continue;   // never load Arpventcha into itself
         listed.add (d);
         pluginBox.addItem (d.name + "  -  " + d.manufacturerName + (d.pluginFormatName == "AUv3" ? "  (AUv3)" : "")
                                + (d.isInstrument ? "" : "  (effect)"), id++);
@@ -277,6 +302,12 @@ void InstrumentPanel::scanForAuV3()
         if (safe == nullptr) return;
         safe->auScanning = false;
         safe->auScanBtn.setEnabled (true);
+        // Arpventcha itself is not an instrument to load into Arpventcha
+        const auto before = found.size();
+        found.erase (std::remove_if (found.begin(), found.end(), [] (const AuInstrument& a)
+                     { return juce::String (juce::CharPointer_UTF8 (a.name.c_str())).containsIgnoreCase ("Arpventcha"); }),
+                     found.end());
+        const bool onlySelf = found.empty() && before > 0;
 
         // keep the instrument list in step with what is installed: replace the AUv3 entries
         auto& known = safe->proc.knownPlugins;
@@ -299,9 +330,18 @@ void InstrumentPanel::scanForAuV3()
 
         int v3 = 0;
         for (auto& a : found) v3 += a.isV3 ? 1 : 0;
+       #if JUCE_IOS
+        const bool macPluginOnMobile = false;
+       #else
+        const bool macPluginOnMobile = PluginScan::runningOnIPhoneOrIPad();
+       #endif
         const juce::String msg = found.empty()
-            ? "No AUv3 instruments found on " + where + ". Install an AUv3 instrument app (the kind AUM or GarageBand loads), "
-              "open it once, then tap Scan for AUv3 again."
+            ? (macPluginOnMobile || onlySelf
+                   ? juce::String ("Only Arpventcha itself is visible here: this host (e.g. StudioPort) shows a Mac plugin only the plugins it "
+                                   "imported, not the iPhone / iPad AUv3 apps. For AUv3 instruments use the Arpventcha iOS app (it hosts "
+                                   "them like AUM / Cubasis); for Spire and other imported Mac plugins tap Scan for VST3.")
+                   : "No AUv3 instruments found on " + where + ". Install an AUv3 instrument app (the kind AUM or GarageBand loads), "
+                     "open it once, then tap Scan for AUv3 again.")
             : "Found " + juce::String ((int) found.size()) + " Audio Unit instrument" + (found.size() == 1 ? "" : "s")
               + " (" + juce::String (v3) + " AUv3) on " + where + ". Pick one from the menu or from the instrument list.";
         safe->status.setText (msg, juce::dontSendNotification);
@@ -367,32 +407,46 @@ void InstrumentPanel::scanForVst3 (std::vector<PluginScan::Place> extraPlaces)
         {
             if (safe != nullptr) safe->status.setText ("Scanning for VST3 instruments...\n" + place, juce::dontSendNotification);
         },
-        [safe] (juce::StringArray files, int searched, bool timedOut)
+        [safe] (PluginScan::Found found, int searched, bool timedOut)
         {
-            if (safe != nullptr) safe->addVst3Files (files, 0, 0, searched, timedOut);
+            if (safe == nullptr) return;
+            auto job = std::make_shared<Vst3Check>();
+            job->found = std::move (found);
+            job->placesSearched = searched;
+            job->timedOut = timedOut;
+            safe->addVst3Files (job);
         });
 }
 
-void InstrumentPanel::addVst3Files (juce::StringArray files, int index, int added, int placesSearched, bool timedOut)
+void InstrumentPanel::addVst3Files (std::shared_ptr<Vst3Check> job)
 {
     auto* fmt = vst3Format();
-    if (fmt != nullptr && index < files.size())
+    const auto& files = job->found.vst3;
+    if (fmt != nullptr && job->index < files.size())
     {
         // one file per message-loop turn, so the page stays responsive while the plugins are checked
-        const auto path = files[index];
-        status.setText ("Checking VST3 " + juce::String (index + 1) + " of " + juce::String (files.size()) + ":\n"
-                            + juce::File (path).getFileName(), juce::dontSendNotification);
+        const auto path = files[job->index];
+        const juce::File file (path);
+        status.setText ("Checking VST3 " + juce::String (job->index + 1) + " of " + juce::String (files.size()) + ":\n"
+                            + file.getFileName(), juce::dontSendNotification);
         if (! proc.knownPlugins.isListingUpToDate (path, *fmt))
         {
+            // a file that failed before is tried again (it may have been fixed or replaced)
+            proc.knownPlugins.removeFromBlacklist (path);
             juce::OwnedArray<juce::PluginDescription> found;
-            proc.knownPlugins.scanAndAddFile (path, true, found, *fmt);
-            added += found.size();
+            proc.knownPlugins.scanAndAddFile (path, false, found, *fmt);
+            job->added += found.size();
+            if (found.isEmpty() && file.getFileNameWithoutExtension() != "Arpventcha")
+            {
+                auto why = PluginScan::vst3Problem (file);
+                if (why.isEmpty()) why = "it did not load in this host (it may need its own installer or licence, "
+                                         "or an Apple-silicon / iOS-compatible build)";
+                job->failed.add (file.getFileNameWithoutExtension() + ": " + why);
+            }
         }
+        ++job->index;
         juce::Component::SafePointer<InstrumentPanel> safe (this);
-        juce::MessageManager::callAsync ([safe, files, index, added, placesSearched, timedOut]
-        {
-            if (safe != nullptr) safe->addVst3Files (files, index + 1, added, placesSearched, timedOut);
-        });
+        juce::MessageManager::callAsync ([safe, job] { if (safe != nullptr) safe->addVst3Files (job); });
         return;
     }
     vst3Finder.reset();
@@ -401,16 +455,32 @@ void InstrumentPanel::addVst3Files (juce::StringArray files, int index, int adde
     refreshList();
     int vst3Count = 0;
     for (auto& t : proc.knownPlugins.getTypes()) vst3Count += t.pluginFormatName == "VST3" ? 1 : 0;
-    const juce::String msg = files.isEmpty()
-        ? "No .vst3 files found (" + juce::String (placesSearched) + " places searched"
-              + (timedOut ? ", stopped at the time limit" : "") + "). Put .vst3 instruments in a folder (e.g. Files > On My "
+    juce::String msg = files.isEmpty()
+        ? "No .vst3 files found (" + juce::String (job->placesSearched) + " places searched"
+              + (job->timedOut ? ", stopped at the time limit" : "") + "). Put .vst3 instruments in a folder (e.g. Files > On My "
               "iPhone / iPad), then tap Load .vst3... and choose that folder."
         : "VST3 scan: " + juce::String (files.size()) + " .vst3 file" + (files.size() == 1 ? "" : "s") + " in "
-              + juce::String (placesSearched) + " places" + (added > 0 ? ", " + juce::String (added) + " new" : juce::String())
-              + (timedOut ? " (stopped at the time limit)" : "") + ". " + juce::String (vst3Count)
+              + juce::String (job->placesSearched) + " places" + (job->added > 0 ? ", " + juce::String (job->added) + " new" : juce::String())
+              + (job->timedOut ? " (stopped at the time limit)" : "") + ". " + juce::String (vst3Count)
               + " VST3 plugins in the list - choose one and tap Load Selected.";
+    // found, but not usable: say so, so "not found" and "found but would not load" can be told apart
+    if (! job->failed.isEmpty())
+        msg << "\nFound but could not load: " << job->failed.joinIntoString ("; ");
+    auto names = [] (const juce::StringArray& paths)
+    {
+        juce::StringArray n;
+        for (auto& p : paths)
+            if (juce::File (p).getFileNameWithoutExtension() != "Arpventcha") n.addIfNotAlreadyThere (juce::File (p).getFileNameWithoutExtension());
+        return n;
+    };
+    const auto comps = names (job->found.components), vst2 = names (job->found.vst2);
+    if (! comps.isEmpty())
+        msg << "\nAU (.component) found: " << comps.joinIntoString (", ")
+            << " - Audio Units are loaded by the host app itself; use its .vst3 version here, or Scan for AUv3.";
+    if (! vst2.isEmpty())
+        msg << "\nVST2 (.vst) found: " << vst2.joinIntoString (", ") << " - VST2 is not supported; use the plugin's VST3 version.";
     status.setText (msg, juce::dontSendNotification);
-    if (onStatus) onStatus (msg);
+    if (onStatus) onStatus (msg.upToFirstOccurrenceOf ("\n", false, false));
 }
 
 void InstrumentPanel::loadAsync (const juce::PluginDescription& d)

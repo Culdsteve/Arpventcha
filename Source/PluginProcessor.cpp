@@ -139,6 +139,8 @@ ArpventchaProcessor::ArpventchaProcessor()
     clip.progression = Theory::parseProgression ("I II vi V");
     genStyle = 2;
     if (auto* p = findFactoryPreset (currentPresetName)) applySynthPreset (*p);
+    setPartPreset (bassPart, bassPresetName);
+    setPartPreset (counterPart, counterPresetName);
     applyMixerPreset (Mixer::defaultPreset());
     regenPending.store (false);
     generateNew (false);
@@ -161,6 +163,12 @@ bool ArpventchaProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 void ArpventchaProcessor::prepareToPlay (double sr, int block)
 {
     synth.prepare (sr, block);
+    bassSynth.prepare (sr, block);
+    counterSynth.prepare (sr, block);
+    mainMidi.ensureSize (16384);
+    bassMidi.ensureSize (4096);
+    counterMidi.ensureSize (4096);
+    partBuffer.setSize (2, juce::jmax (1, block));
     player.prepare (sr);
     fxChain.prepare (sr, block);
     previewCollector.reset (sr);
@@ -230,6 +238,8 @@ void ArpventchaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     {
         player.allNotesOff (midi, 0);
         synth.allNotesOff (0, false);
+        bassSynth.allNotesOff (0, false);
+        counterSynth.allNotesOff (0, false);
         keyboardState.allNotesOff (0);
         fxChain.reset();
     }
@@ -240,6 +250,24 @@ void ArpventchaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     if (! previewMidi.isEmpty()) midi.addEvents (previewMidi, 0, n, 0);
 
     const bool sound = apvts.getRawParameterValue (IDs::sound)->load() > 0.5f;
+
+    // The bass (channel 2) and the counter melody (channel 3) go to their own instruments; everything else
+    // goes to the melody instrument. `midi` itself stays complete for the MIDI output.
+    mainMidi.clear();
+    bassMidi.clear();
+    counterMidi.clear();
+    {
+        const auto ps = playerSettings (false);
+        for (const auto meta : midi)
+        {
+            const auto m = meta.getMessage();
+            const int ch = m.getChannel();
+            if (ch > 0 && ch == ps.bassChannel && ch != ps.outChannel)         bassMidi.addEvent (m, meta.samplePosition);
+            else if (ch > 0 && ch == ps.counterChannel && ch != ps.outChannel) counterMidi.addEvent (m, meta.samplePosition);
+            else                                                               mainMidi.addEvent (m, meta.samplePosition);
+        }
+    }
+
     bool usedHosted = false;
     {
         const juce::ScopedTryLock tl (hostedLock);
@@ -247,7 +275,7 @@ void ArpventchaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
         {
             usedHosted = true;
             hostedMidi.clear();
-            if (sound) hostedMidi.addEvents (midi, 0, n, 0);
+            if (sound) hostedMidi.addEvents (mainMidi, 0, n, 0);
             const int ch = juce::jmax (2, hostBuffer.getNumChannels());
             if (hostBuffer.getNumSamples() < n || hostBuffer.getNumChannels() < ch)
                 hostBuffer.setSize (ch, n, false, false, true);
@@ -261,7 +289,22 @@ void ArpventchaProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::
     if (! usedHosted)
     {
         synth.setParams (synthParamsSnapshot());
-        synth.renderNextBlock (buffer, midi, 0, n);
+        synth.renderNextBlock (buffer, mainMidi, 0, n);
+    }
+    // bass and counter instruments, mixed in under the melody
+    {
+        auto renderPart = [&] (arp::HybridSynth& ps, const std::shared_ptr<const SynthParams>& params, juce::MidiBuffer& pm, float gainDb)
+        {
+            if (params == nullptr) return;
+            ps.setParams (*params);
+            partBuffer.setSize (2, n, false, false, true);
+            partBuffer.clear();
+            ps.renderNextBlock (partBuffer, pm, 0, n);
+            const float g = juce::Decibels::decibelsToGain (gainDb);
+            for (int c = 0; c < juce::jmin (2, buffer.getNumChannels()); ++c) buffer.addFrom (c, 0, partBuffer, c, 0, n, g);
+        };
+        renderPart (bassSynth, std::atomic_load (&bassParams), bassMidi, bassGainDb);
+        renderPart (counterSynth, std::atomic_load (&counterParams), counterMidi, counterGainDb);
     }
     if (! sound) buffer.clear();
 
@@ -374,6 +417,7 @@ GenParams ArpventchaProcessor::genParams() const
     g.range = get (IDs::range);
     g.lengthBars = (int) get (IDs::length);
     g.seed = seed;
+    g.partsOn = partMelody | (bassOn ? partBass : 0) | (counterOn ? partCounter : 0);
     return g;
 }
 
@@ -382,13 +426,15 @@ Clip ArpventchaProcessor::postProcess (Clip c, juce::int64 s, int noteLen) const
     Generator::applyRests (c, apvts.getRawParameterValue (IDs::rest)->load(), s);
     Generator::applyLoopEnd (c, apvts.getRawParameterValue (IDs::loopEnd)->load() * c.beatsPerBar());
     Transforms::setNoteLength (c, noteLen < 0 ? noteLength : noteLen, false);
-    refreshBass (c);
-    if (noteLen >= 0 && bassOn)
-    {
-        Clip b = c; b.notes = c.bass; b.bass.clear();
-        Transforms::setNoteLength (b, noteLen, false);
-        c.bass = b.notes;
-    }
+    refreshParts (c);
+    if (noteLen >= 0)
+        for (auto* part : { &c.bass, &c.counter })
+        {
+            if (part->empty()) continue;
+            Clip b = c; b.notes = *part; b.bass.clear(); b.counter.clear();
+            Transforms::setNoteLength (b, noteLen, false);
+            *part = b.notes;
+        }
     return c;
 }
 
@@ -396,19 +442,78 @@ void ArpventchaProcessor::refreshBass (Clip& c) const
 {
     c.bass.clear();
     if (! bassOn) return;
-    Clip b = c;
+    Clip b = ClipIO::melodyClip (c);
     b.notes = Generator::makeBass (c);
-    b.bass.clear();
     Transforms::setNoteLength (b, noteLength, false);   // the note-length setting covers the bass too
     c.bass = b.notes;
+    c.applyArrangement (partBass);
+}
+
+void ArpventchaProcessor::refreshCounter (Clip& c) const
+{
+    c.counter.clear();
+    if (! counterOn) return;
+    Clip b = ClipIO::melodyClip (c);
+    b.notes = Generator::makeCounter (c, seed);
+    Transforms::setNoteLength (b, noteLength, false);
+    c.counter = b.notes;
+    c.applyArrangement (partCounter);
 }
 
 void ArpventchaProcessor::setBassOn (bool on)
 {
     bassOn = on;
+    // a song's arrangement depends on which parts are on: write it again (same seed)
+    if (clip.mode == GenMode::Song && genMode == GenMode::Song && ! clip.arrangement.empty()) { generateNew (false); return; }
     Clip c = clip;
     refreshBass (c);
     commitClip (c);
+}
+
+void ArpventchaProcessor::setCounterOn (bool on)
+{
+    counterOn = on;
+    if (clip.mode == GenMode::Song && genMode == GenMode::Song && ! clip.arrangement.empty()) { generateNew (false); return; }
+    Clip c = clip;
+    refreshCounter (c);
+    commitClip (c);
+}
+
+void ArpventchaProcessor::setGenMode (GenMode m)
+{
+    if (m != genMode && (m == GenMode::Theme || m == GenMode::Song))
+    {
+        bassOn = true;      // themes and songs bring bass and counter melody with them
+        counterOn = true;
+    }
+    genMode = m;
+}
+
+juce::StringArray ArpventchaProcessor::partPresetNames (int part)
+{
+    juce::StringArray first, rest;
+    const juce::StringArray counterCats { "Strings", "Flute & Lead", "Woodwind & Brass", "Choir", "Dreamy Piano" };
+    for (auto& p : SynthPresets::all())
+    {
+        const bool fits = part == bassPart ? (p.category == "Bass" || p.category == "Drone & Bass")
+                                           : counterCats.contains (p.category);
+        (fits ? first : rest).add (p.name);
+    }
+    first.addArray (rest);
+    return first;
+}
+
+void ArpventchaProcessor::setPartPreset (int part, const juce::String& name)
+{
+    SynthParams sp = defaultsOf (SynthParams::descriptors());
+    bool found = false;
+    for (auto& p : SynthPresets::all())
+        if (p.name == name) { applyValues (sp, SynthParams::descriptors(), p.values); found = true; break; }
+    if (! found) return;
+    auto ptr = std::make_shared<const SynthParams> (sp);
+    if (part == bassPart) { bassPresetName = name; std::atomic_store (&bassParams, ptr); }
+    else                  { counterPresetName = name; std::atomic_store (&counterParams, ptr); }
+    sendChangeMessage();
 }
 
 void ArpventchaProcessor::setNoteLength (int index)
@@ -453,7 +558,7 @@ void ArpventchaProcessor::applyMoodContext (Clip& c, int mood, juce::Random& r) 
 
 void ArpventchaProcessor::pickMood (int mood)
 {
-    genMode = GenMode::Theme;
+    setGenMode (GenMode::Theme);
     genStyle = juce::jlimit (0, (int) ExtraModes::moods().size() - 1, mood);
     Clip ctx = clip;
     applyMoodContext (ctx, genStyle, rng);
@@ -476,7 +581,7 @@ std::vector<int> ArpventchaProcessor::makeInversions()
     bool any = false;
     for (auto k : inv) any |= k >= 0;
     if (! any) return {};
-    refreshBass (c);
+    refreshParts (c);
     commitClip (confine (c));
     return inv;
 }
@@ -484,7 +589,7 @@ std::vector<int> ArpventchaProcessor::makeInversions()
 void ArpventchaProcessor::makeVariation()
 {
     auto c = Generator::variation (clip, rng);
-    refreshBass (c);
+    refreshParts (c);
     commitClip (confine (c));
 }
 
@@ -955,6 +1060,9 @@ bool ArpventchaProcessor::saveGeneratorTemplate (const juce::File& f)
     x.setProperty ("genStyle", genStyle, nullptr);
     x.setProperty ("genSection", genSection, nullptr);
     x.setProperty ("bassOn", bassOn, nullptr);
+    x.setProperty ("counterOn", counterOn, nullptr);
+    x.setProperty ("bassPreset", bassPresetName, nullptr);
+    x.setProperty ("counterPreset", counterPresetName, nullptr);
     x.setProperty ("noteLength", noteLength, nullptr);
     x.setProperty ("exportKey", exportKey, nullptr);
     x.setProperty ("exportOctave", exportOctave, nullptr);
@@ -993,6 +1101,9 @@ bool ArpventchaProcessor::loadGeneratorTemplate (const juce::File& f)
     genStyle = juce::jlimit (0, Generator::stylesFor (genMode).size() - 1, (int) x.getProperty ("genStyle", genStyle));
     setGenSection (x.getProperty ("genSection", genSection));
     bassOn = x.getProperty ("bassOn", bassOn);
+    counterOn = x.getProperty ("counterOn", counterOn);
+    setPartPreset (bassPart, x.getProperty ("bassPreset", bassPresetName).toString());
+    setPartPreset (counterPart, x.getProperty ("counterPreset", counterPresetName).toString());
     noteLength = juce::jlimit (0, Transforms::noteLengthNames().size() - 1, (int) x.getProperty ("noteLength", noteLength));
     exportKey = juce::jlimit (-1, 11, (int) x.getProperty ("exportKey", exportKey));
     exportOctave = juce::jlimit (-2, 2, (int) x.getProperty ("exportOctave", exportOctave));
@@ -1040,6 +1151,9 @@ juce::ValueTree ArpventchaProcessor::extraState() const
     v.setProperty ("exportKey", exportKey, nullptr);
     v.setProperty ("exportOctave", exportOctave, nullptr);
     v.setProperty ("bassOn", bassOn, nullptr);
+    v.setProperty ("counterOn", counterOn, nullptr);
+    v.setProperty ("bassPreset", bassPresetName, nullptr);
+    v.setProperty ("counterPreset", counterPresetName, nullptr);
     v.setProperty ("noteLength", noteLength, nullptr);
     juce::StringArray lk;
     for (auto& kv : locks) if (kv.second) lk.add (kv.first);
@@ -1086,6 +1200,9 @@ void ArpventchaProcessor::restoreExtraState (const juce::ValueTree& v)
     exportKey = juce::jlimit (-1, 11, (int) v.getProperty ("exportKey", -1));
     exportOctave = juce::jlimit (-2, 2, (int) v.getProperty ("exportOctave", 0));
     bassOn = v.getProperty ("bassOn", false);
+    counterOn = v.getProperty ("counterOn", false);
+    setPartPreset (bassPart, v.getProperty ("bassPreset", "Double Bass (pizz.)").toString());
+    setPartPreset (counterPart, v.getProperty ("counterPreset", "Solo Cello").toString());
     noteLength = juce::jlimit (0, Transforms::noteLengthNames().size() - 1, (int) v.getProperty ("noteLength", 0));
     locks.clear();
     for (auto& k : juce::StringArray::fromTokens (v.getProperty ("locks", "").toString(), ",", ""))
@@ -1164,8 +1281,9 @@ juce::String ArpventchaProcessor::exportBaseName (const Clip& src) const
 
 bool ArpventchaProcessor::exportClipMidi (const Clip& c, const juce::File& f)
 {
-    // melody file + "<name> Bass.mid" when the clip has a bass
-    return ! ClipIO::writeMidiWithBass (bakeClip (c, 1), f).isEmpty();
+    // melody file + "<name> Bass.mid" / "<name> Counter.mid" / "<name> All Parts.mid" when the clip has those parts
+    ClipIO::deletePartFiles (f);
+    return ! ClipIO::writeMidiWithParts (bakeClip (c, 1), f).isEmpty();
 }
 
 juce::StringArray ArpventchaProcessor::writeTempMidiForDrag()
@@ -1173,9 +1291,9 @@ juce::StringArray ArpventchaProcessor::writeTempMidiForDrag()
     auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ArpventchaDrag");
     dir.createDirectory();
     auto f = dir.getChildFile (ClipIO::safeFileName (exportBaseName()) + ".mid");
-    ClipIO::bassFileFor (f).deleteFile();
+    ClipIO::deletePartFiles (f);
     juce::StringArray paths;
-    for (auto& w : ClipIO::writeMidiWithBass (bakeClip (clip, 1), f)) paths.add (w.getFullPathName());
+    for (auto& w : ClipIO::writeMidiWithParts (bakeClip (clip, 1), f)) paths.add (w.getFullPathName());
     return paths;
 }
 
@@ -1211,6 +1329,7 @@ juce::AudioBuffer<float> ArpventchaProcessor::renderHosted (const Clip& baked, d
         view.clear();
         hosted->processBlock (view, midi);
         for (int ch = 0; ch < 2; ++ch) out.copyFrom (ch, pos, view, juce::jmin (ch, view.getNumChannels() - 1), 0, n);
+        if ((pos / block) % 32 == 0) OfflineRenderer::Progress::update ((float) pos / (float) juce::jmax (1, total));
     }
     hosted->reset();
     return out;
@@ -1219,11 +1338,35 @@ juce::AudioBuffer<float> ArpventchaProcessor::renderHosted (const Clip& baked, d
 juce::AudioBuffer<float> ArpventchaProcessor::renderAudio (const Clip& baked, double tail)
 {
     const double sr = getSampleRate() > 0 ? getSampleRate() : 44100.0;
+    using namespace OfflineRenderer;
     std::vector<juce::AudioBuffer<float>> parts;
-    if (hosted != nullptr) parts.push_back (renderHosted (baked, sr, tail));
-    else parts.push_back (OfflineRenderer::renderDry (baked, synthParamsSnapshot(), sr, tail));
-    auto mix = OfflineRenderer::mixAndMaster (parts, { 0.0f }, fxParamsSnapshot(), baked.bpm, sr,
-                                              apvts.getRawParameterValue (IDs::fx)->load() > 0.5f);
+    std::vector<float> gains;
+    const auto melody = ClipIO::melodyClip (baked);
+    const bool hasBass = ! baked.bass.empty(), hasCounter = ! baked.counter.empty();
+    const float partShare = (hasBass ? 0.15f : 0.0f) + (hasCounter ? 0.15f : 0.0f);
+    float at = 0.0f;
+    // melody: the loaded VST3 / AUv3, or the built-in synth
+    Progress::stage (at, at + 0.75f - partShare); at += 0.75f - partShare;
+    if (hosted != nullptr) parts.push_back (renderHosted (melody, sr, tail));
+    else parts.push_back (renderDry (melody, synthParamsSnapshot(), sr, tail));
+    gains.push_back (0.0f);
+    // bass and counter melody on their own instruments
+    if (auto bp = std::atomic_load (&bassParams); hasBass && bp != nullptr)
+    {
+        Progress::stage (at, at + 0.15f); at += 0.15f;
+        parts.push_back (renderDry (ClipIO::bassClip (baked), *bp, sr, tail));
+        gains.push_back (bassGainDb);
+    }
+    if (auto cp = std::atomic_load (&counterParams); hasCounter && cp != nullptr)
+    {
+        Progress::stage (at, at + 0.15f); at += 0.15f;
+        parts.push_back (renderDry (ClipIO::counterClip (baked), *cp, sr, tail));
+        gains.push_back (counterGainDb);
+    }
+    Progress::stage (0.75f, 0.92f);
+    auto mix = mixAndMaster (parts, gains, fxParamsSnapshot(), baked.bpm, sr,
+                             apvts.getRawParameterValue (IDs::fx)->load() > 0.5f);
+    Progress::stage (0.92f, 1.0f);
     // With the mixer on, its limiter already sets the final level; otherwise normalise.
     if (apvts.getRawParameterValue ("fx_mxOn")->load() < 0.5f) OfflineRenderer::normalise (mix, -1.0f);
     return mix;
@@ -1274,10 +1417,11 @@ juce::String ArpventchaProcessor::exportItem (const Clip& item, const juce::File
     // one unique stem for every file type of this item
     juce::String stem = base;
     for (int i = 2; folder.getChildFile (stem + ".mid").exists() || folder.getChildFile (stem + ".mp3").exists()
-                    || folder.getChildFile (stem + ".wav").exists() || folder.getChildFile (stem + " Bass.mid").exists(); ++i)
+                    || folder.getChildFile (stem + ".wav").exists() || folder.getChildFile (stem + " Bass.mid").exists()
+                    || folder.getChildFile (stem + " Counter.mid").exists(); ++i)
         stem = base + " (" + juce::String (i) + ")";
     bool ok = true;
-    if (midi) ok = ! ClipIO::writeMidiWithBass (baked, folder.getChildFile (stem + ".mid")).isEmpty() && ok;
+    if (midi) ok = ! ClipIO::writeMidiWithParts (baked, folder.getChildFile (stem + ".mid")).isEmpty() && ok;
     if (mp3 || wav)
     {
         const double sr = getSampleRate() > 0 ? getSampleRate() : 44100.0;
@@ -1291,7 +1435,7 @@ juce::String ArpventchaProcessor::exportItem (const Clip& item, const juce::File
 // ============================================================================ editing / import / mixer
 void ArpventchaProcessor::clearAll()
 {
-    applyTransform ([] (Clip& c) { c.notes.clear(); c.bass.clear(); });
+    applyTransform ([] (Clip& c) { c.notes.clear(); c.bass.clear(); c.counter.clear(); });
 }
 
 bool ArpventchaProcessor::importMidi (const juce::File& f, juce::String& error)
@@ -1308,8 +1452,9 @@ bool ArpventchaProcessor::importMidi (const juce::File& f, juce::String& error)
     c.sig = imported.sig;
     c.bpm = juce::jlimit (30.0, 240.0, imported.bpm);
     c.lengthBeats = juce::jlimit (c.beatsPerBar(), c.beatsPerBar() * 64.0, imported.lengthBeats);
+    c.arrangement.clear();
     c.clampToLength();
-    refreshBass (c);
+    refreshParts (c);
     commitClip (c);
     return true;
 }

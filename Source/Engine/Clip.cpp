@@ -26,11 +26,29 @@ void Clip::sortNotes()
     auto less = [] (const Note& a, const Note& b) { return a.start < b.start || (a.start == b.start && a.pitch < b.pitch); };
     std::stable_sort (notes.begin(), notes.end(), less);
     std::stable_sort (bass.begin(), bass.end(), less);
+    std::stable_sort (counter.begin(), counter.end(), less);
+}
+
+void Clip::applyArrangement (int bits)
+{
+    if (arrangement.empty()) return;
+    const double bpb = beatsPerBar();
+    auto filter = [&] (std::vector<Note>& v, int bit)
+    {
+        if ((bits & bit) == 0) return;
+        v.erase (std::remove_if (v.begin(), v.end(), [&] (const Note& n)
+        {
+            return (partsAtBar ((int) std::floor ((n.start + 1.0e-6) / bpb)) & bit) == 0;
+        }), v.end());
+    };
+    filter (notes, partMelody);
+    filter (bass, partBass);
+    filter (counter, partCounter);
 }
 
 void Clip::clampToLength()
 {
-    for (auto* v : { &notes, &bass })
+    for (auto* v : { &notes, &bass, &counter })
     {
         v->erase (std::remove_if (v->begin(), v->end(), [this] (const Note& n)
         {
@@ -54,7 +72,7 @@ bool Clip::anySelected() const
 
 bool Clip::sameContent (const Clip& o) const
 {
-    return name == o.name && notes == o.notes && bass == o.bass && section == o.section && key == o.key && scaleIndex == o.scaleIndex
+    return name == o.name && notes == o.notes && bass == o.bass && counter == o.counter && arrangement == o.arrangement && section == o.section && key == o.key && scaleIndex == o.scaleIndex
            && sig.num == o.sig.num && sig.den == o.sig.den && bpm == o.bpm
            && progression == o.progression && lengthBeats == o.lengthBeats && grid == o.grid;
 }
@@ -92,6 +110,13 @@ juce::ValueTree Clip::toValueTree() const
     };
     addNotes (notes, "N");
     addNotes (bass, "B");   // bass track (1.4); older versions ignore it
+    addNotes (counter, "C");   // counter melody (1.11)
+    if (! arrangement.empty())
+    {
+        juce::StringArray arr;
+        for (auto a : arrangement) arr.add (juce::String (a));
+        v.setProperty ("arrangement", arr.joinIntoString (","), nullptr);
+    }
     return v;
 }
 
@@ -117,16 +142,18 @@ Clip Clip::fromValueTree (const juce::ValueTree& v)
     if (c.progression.empty()) c.progression.push_back (0);
     for (auto nt : v)
     {
-        const bool isBass = nt.hasType ("B");
-        if (! nt.hasType ("N") && ! isBass) continue;
+        const bool isBass = nt.hasType ("B"), isCounter = nt.hasType ("C");
+        if (! nt.hasType ("N") && ! isBass && ! isCounter) continue;
         Note n;
         n.pitch = nt.getProperty ("p", 60);
         n.start = nt.getProperty ("s", 0.0);
         n.length = nt.getProperty ("l", 0.25);
         n.velocity = (float) (double) nt.getProperty ("v", 0.8);
         n.gate = (float) (double) nt.getProperty ("g", 1.0);
-        (isBass ? c.bass : c.notes).push_back (n);
+        (isBass ? c.bass : isCounter ? c.counter : c.notes).push_back (n);
     }
+    for (auto& a : juce::StringArray::fromTokens (v.getProperty ("arrangement", "").toString(), ",", ""))
+        if (a.isNotEmpty()) c.arrangement.push_back (juce::jlimit (0, (int) partAll, a.getIntValue()));
     c.sortNotes();
     return c;
 }
@@ -279,26 +306,86 @@ Clip bassClip (const Clip& c)
     Clip b = c;
     b.notes = c.bass;
     b.bass.clear();
+    b.counter.clear();
     b.name = c.name + " Bass";
     return b;
 }
 
-juce::File bassFileFor (const juce::File& melodyFile)
+Clip counterClip (const Clip& c)
 {
-    return melodyFile.getSiblingFile (melodyFile.getFileNameWithoutExtension() + " Bass" + melodyFile.getFileExtension());
+    Clip b = c;
+    b.notes = c.counter;
+    b.bass.clear();
+    b.counter.clear();
+    b.name = c.name + " Counter";
+    return b;
 }
 
-juce::Array<juce::File> writeMidiWithBass (const Clip& c, const juce::File& f)
+Clip melodyClip (const Clip& c)
+{
+    Clip m = c;
+    m.bass.clear();
+    m.counter.clear();
+    return m;
+}
+
+static juce::File siblingWith (const juce::File& f, const juce::String& suffix)
+{
+    return f.getSiblingFile (f.getFileNameWithoutExtension() + suffix + f.getFileExtension());
+}
+
+juce::File bassFileFor (const juce::File& melodyFile)     { return siblingWith (melodyFile, " Bass"); }
+juce::File counterFileFor (const juce::File& melodyFile)  { return siblingWith (melodyFile, " Counter"); }
+juce::File allPartsFileFor (const juce::File& melodyFile) { return siblingWith (melodyFile, " All Parts"); }
+
+void deletePartFiles (const juce::File& melodyFile)
+{
+    bassFileFor (melodyFile).deleteFile();
+    counterFileFor (melodyFile).deleteFile();
+    allPartsFileFor (melodyFile).deleteFile();
+}
+
+juce::Array<juce::File> writeMidiWithParts (const Clip& c, const juce::File& f)
 {
     juce::Array<juce::File> files;
-    Clip melody = c;
-    melody.bass.clear();
-    if (! writeMidi (melody, f)) return files;
+    if (! writeMidi (melodyClip (c), f)) return files;
     files.add (f);
     if (! c.bass.empty())
     {
         auto bf = bassFileFor (f);
         if (writeMidi (bassClip (c), bf)) files.add (bf);
+    }
+    if (! c.counter.empty())
+    {
+        auto cf = counterFileFor (f);
+        if (writeMidi (counterClip (c), cf)) files.add (cf);
+    }
+    if (! c.bass.empty() || ! c.counter.empty())
+    {
+        // one file with every part: melody on channel 1, bass on 2, counter on 3
+        auto m = melodyClip (c);
+        auto b = bassClip (c), k = counterClip (c);
+        juce::MidiFile mf;
+        mf.setTicksPerQuarterNote (960);
+        int ch = 1;
+        for (auto* part : { &m, &b, &k })
+        {
+            const int channel = ch++;
+            if (part->notes.empty() && channel > 1) continue;
+            auto one = part->toMidiFile (channel);
+            auto track = *one.getTrack (0);
+            if (channel > 1)
+                for (int e = track.getNumEvents(); --e >= 0;)
+                {
+                    const auto& msg = track.getEventPointer (e)->message;
+                    if (msg.isTempoMetaEvent() || msg.isTimeSignatureMetaEvent()) track.deleteEvent (e, false);
+                }
+            mf.addTrack (track);
+        }
+        auto af = allPartsFileFor (f);
+        af.deleteFile();
+        juce::FileOutputStream out (af);
+        if (out.openedOk() && mf.writeTo (out, 1)) files.add (af);
     }
     return files;
 }
@@ -308,7 +395,7 @@ juce::File writeTempMidiForDrag (const Clip& c)
     auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("ArpventchaDrag");
     dir.createDirectory();
     auto f = dir.getChildFile (safeFileName (c.name) + ".mid");
-    writeMidi (c, f);
+    writeMidi (melodyClip (c), f);
     return f;
 }
 } // namespace ClipIO

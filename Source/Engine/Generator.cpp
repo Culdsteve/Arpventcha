@@ -1,6 +1,7 @@
 #include "Generator.h"
 #include "NameGenerator.h"
 #include "ExtraModes.h"
+#include "Song.h"
 
 namespace arp::Generator
 {
@@ -23,6 +24,7 @@ juce::StringArray stylesFor (GenMode m)
         case GenMode::Theme:  return ExtraModes::moodNames();
         case GenMode::Groove: return ExtraModes::grooveNames();
         case GenMode::Phrase: return ExtraModes::phraseNames();
+        case GenMode::Song:   return Song::formNames();
     }
     return arpStyles();
 }
@@ -33,8 +35,8 @@ GenMode randomMode (juce::Random& r)
     return x < 0.36f ? GenMode::Arp : x < 0.56f ? GenMode::Motif : x < 0.74f ? GenMode::Theme : x < 0.88f ? GenMode::Phrase : GenMode::Groove;
 }
 
-juce::StringArray modeNames() { return { "Arpeggio", "Motif", "Theme", "Groove", "Phrase" }; }
-juce::String modeShortName (GenMode m) { return juce::StringArray { "Arp", "Motif", "Theme", "Groove", "Phrase" }[(int) m]; }
+juce::StringArray modeNames() { return { "Arpeggio", "Motif", "Theme", "Groove", "Phrase", "Song" }; }
+juce::String modeShortName (GenMode m) { return juce::StringArray { "Arp", "Motif", "Theme", "Groove", "Phrase", "Song" }[(int) m]; }
 
 int rangeOctaves (float r) { return juce::jlimit (1, 4, 1 + (int) std::round (juce::jlimit (0.0f, 1.0f, r) * 3.0f)); }
 
@@ -108,6 +110,8 @@ static Clip generateBase (const Clip& context, const GenParams& p)
     Clip c = context;
     c.notes.clear();
     c.bass.clear();
+    c.counter.clear();
+    c.arrangement.clear();
     c.mode = p.mode;
     c.style = p.style;
     c.section = juce::jlimit (0, sectionNames().size() - 1, p.section);
@@ -380,18 +384,12 @@ SectionShape shapeFor (int s)
 }
 } // namespace
 
-Clip generate (const Clip& context, const GenParams& p)
+void shapeSection (Clip& c, int section, juce::int64 seed, bool shiftDegrees)
 {
-    if (p.section <= 0 || p.section >= sectionNames().size()) return generateBase (context, p);
-    const auto x = shapeFor (p.section);
-    auto q = p;
-    q.density = juce::jlimit (0.0f, 1.0f, p.density * x.density);
-    q.range = juce::jlimit (0.0f, 1.0f, p.range * x.range);
-    Clip c = generateBase (context, q);
-    if (c.notes.empty() || c.lengthBeats <= 0) return c;
-
+    if (section <= 0 || section >= sectionNames().size() || c.notes.empty() || c.lengthBeats <= 0) return;
+    const auto x = shapeFor (section);
     c.sortNotes();
-    juce::Random r (p.seed * 7919 + p.section * 131 + 5);
+    juce::Random r (seed * 7919 + section * 131 + 5);
     const auto& sc = c.scale();
     const double bpb = c.beatsPerBar();
     std::vector<Note> out;
@@ -402,7 +400,7 @@ Clip generate (const Clip& context, const GenParams& p)
         const float keep = x.keepStart + (x.keepEnd - x.keepStart) * t;
         const float roll = r.nextFloat();
         if (i > 0 && roll > keep) continue;                       // always keep the first note
-        if (x.degreeShift != 0)
+        if (shiftDegrees && x.degreeShift != 0)
         {
             const int deg = Theory::pitchToDegree (c.rootMidi(), sc, Theory::snapToScale (n.pitch, c.key, sc));
             n.pitch = juce::jlimit (0, 127, Theory::degreeToPitch (c.rootMidi(), sc, deg + x.degreeShift));
@@ -415,7 +413,7 @@ Clip generate (const Clip& context, const GenParams& p)
     }
     c.notes = out;
 
-    if ((Section) p.section == Section::Ending)
+    if ((Section) section == Section::Ending)
     {
         // Resolve: the last bar is a single long tonic (plus its octave below).
         const double lastBar = juce::jmax (0.0, c.lengthBeats - bpb);
@@ -434,6 +432,18 @@ Clip generate (const Clip& context, const GenParams& p)
         c.notes.push_back (low);
     }
     c.clampToLength();
+}
+
+Clip generate (const Clip& context, const GenParams& p)
+{
+    if (p.mode == GenMode::Song) return Song::generate (context, p);
+    if (p.section <= 0 || p.section >= sectionNames().size()) return generateBase (context, p);
+    const auto x = shapeFor (p.section);
+    auto q = p;
+    q.density = juce::jlimit (0.0f, 1.0f, p.density * x.density);
+    q.range = juce::jlimit (0.0f, 1.0f, p.range * x.range);
+    Clip c = generateBase (context, q);
+    shapeSection (c, p.section, p.seed, true);
     return c;
 }
 
@@ -467,13 +477,18 @@ std::vector<Note> makeBass (const Clip& c)
         const int octave = root + 12 <= ceiling + 7 ? root + 12 : fifth;
 
         float velSum = 0; int velN = 0;
-        std::vector<double> onsets { b0 };
-        for (double t = b0 + pulse; t < b1 - 1.0e-6; t += pulse)
-            for (auto& n : c.notes)
-                if (n.start >= t - 0.02 && n.start < t + pulse * 0.5) { onsets.push_back (t); break; }
         for (auto& n : c.notes)
             if (n.start >= b0 - 1.0e-9 && n.start < b1 - 1.0e-9) { velSum += n.velocity; ++velN; }
-        const float vel = juce::jlimit (0.3f, 0.95f, (velN > 0 ? velSum / (float) velN : 0.6f) * 0.92f);
+        // In an arranged song, a bar where the bass plays without the melody walks on the pulse.
+        const bool walk = ! c.arrangement.empty() && velN == 0 && (c.partsAtBar (bar) & partBass) != 0;
+        std::vector<double> onsets { b0 };
+        for (double t = b0 + pulse; t < b1 - 1.0e-6; t += pulse)
+        {
+            if (walk) { onsets.push_back (t); continue; }
+            for (auto& n : c.notes)
+                if (n.start >= t - 0.02 && n.start < t + pulse * 0.5) { onsets.push_back (t); break; }
+        }
+        const float vel = juce::jlimit (0.3f, 0.95f, (velN > 0 ? velSum / (float) velN : 0.65f) * 0.92f);
 
         for (size_t i = 0; i < onsets.size(); ++i)
         {
@@ -485,6 +500,120 @@ std::vector<Note> makeBass (const Clip& c)
             n.pitch = juce::jlimit (0, 127, n.pitch);
             n.velocity = juce::jlimit (0.2f, 1.0f, i == 0 ? vel + 0.05f : vel - 0.06f);
             out.push_back (n);
+        }
+    }
+    return out;
+}
+
+std::vector<Note> makeCounter (const Clip& c, juce::int64 seed)
+{
+    std::vector<Note> out;
+    if (c.lengthBeats <= 0) return out;
+    const auto& sc = c.scale();
+    const double bpb = c.beatsPerBar();
+    const double pulse = (c.sig.den == 8 && c.sig.num % 3 == 0) ? 1.5 : (c.sig.den == 8 ? 1.0 : 4.0 / juce::jmax (1, c.sig.den));
+    juce::Random r ((seed & 0x7fffffff) * 4813 + 1777);
+
+    auto melodyAt = [&c] (double t) -> int   // pitch sounding at t (the highest), -1 if none
+    {
+        int p = -1;
+        for (auto& n : c.notes)
+            if (n.start <= t + 1.0e-6 && n.start + juce::jmax (n.length, 0.05) > t + 1.0e-6) p = juce::jmax (p, n.pitch);
+        return p;
+    };
+    auto onsetAt = [&c] (double t)
+    {
+        for (auto& n : c.notes) if (std::abs (n.start - t) < 0.06) return true;
+        return false;
+    };
+    auto inScale = [&c, &sc] (int p) { return Theory::snapToScale (p, c.key, sc) == p; };
+
+    double melSum = 0; float velSum = 0;
+    for (auto& n : c.notes) { melSum += n.pitch; velSum += n.velocity; }
+    const int nMel = (int) c.notes.size();
+    const int avgMel = nMel > 0 ? (int) std::round (melSum / nMel) : c.rootMidi() + 7;
+    const float vel = juce::jlimit (0.3f, 0.85f, (nMel > 0 ? velSum / (float) nMel : 0.65f) * 0.8f);
+    // tenor register, under the melody
+    const int centre = juce::jlimit (c.rootMidi() - 10, c.rootMidi() + 9, avgMel - 10);
+    const int lo = centre - 8, hi = centre + 8;
+    int prev = centre;
+
+    for (int bar = 0; bar < c.numBars(); ++bar)
+    {
+        const double b0 = bar * bpb, b1 = juce::jmin (c.lengthBeats, b0 + bpb);
+        if (b1 <= b0 + 1.0e-9) break;
+        const int deg = c.degreeAtBeat (b0 + 1.0e-3);
+        std::array<int, 3> chordPc {};
+        for (int k = 0; k < 3; ++k) chordPc[(size_t) k] = ((Theory::degreeToPitch (c.rootMidi(), sc, deg + 2 * k) % 12) + 12) % 12;
+        auto isChordTone = [&chordPc] (int p) { const int pc = ((p % 12) + 12) % 12; return pc == chordPc[0] || pc == chordPc[1] || pc == chordPc[2]; };
+
+        bool melodyInBar = false;
+        for (auto& n : c.notes) if (n.start >= b0 - 1.0e-9 && n.start < b1 - 1.0e-9) { melodyInBar = true; break; }
+
+        // ---- rhythm
+        std::vector<double> onsets;
+        if (! melodyInBar)
+        {
+            // a lyrical line of its own: long notes
+            double t = b0;
+            while (t < b1 - 1.0e-6)
+            {
+                const double left = b1 - t;
+                const float x = r.nextFloat();
+                double d = x < 0.45f ? 2.0 * pulse : x < 0.8f ? pulse : 3.0 * pulse;
+                if (d > left + 1.0e-6) d = left;
+                onsets.push_back (t);
+                t += d;
+            }
+        }
+        else
+        {
+            // answer the melody: move where it holds or rests
+            const bool skipDownbeat = onsetAt (b0) && r.nextFloat() < 0.35f;
+            for (double t = b0; t < b1 - 1.0e-6; t += pulse)
+            {
+                if (t == b0 && ! skipDownbeat) { onsets.push_back (t); continue; }
+                const bool melodyMoves = onsetAt (t);
+                if (r.nextFloat() < (melodyMoves ? 0.3f : 0.8f)) onsets.push_back (t);
+            }
+            if (onsets.empty()) onsets.push_back (b0 + pulse < b1 - 1.0e-6 ? b0 + pulse : b0);
+        }
+
+        // ---- pitches
+        for (size_t i = 0; i < onsets.size(); ++i)
+        {
+            const double t = onsets[i];
+            const double next = i + 1 < onsets.size() ? onsets[i + 1] : b1;
+            const bool strong = std::abs (t - b0) < 1.0e-6 || (bpb >= 4.0 && std::abs (t - (b0 + bpb * 0.5)) < 1.0e-6);
+            const int mNow = melodyAt (t), mBefore = melodyAt (juce::jmax (0.0, t - pulse));
+            const int melDir = (mNow >= 0 && mBefore >= 0) ? (mNow > mBefore ? 1 : mNow < mBefore ? -1 : 0) : 0;
+            const int want = melDir != 0 ? -melDir : (prev > centre ? -1 : 1);   // contrary motion
+
+            int best = prev;
+            float bestScore = 1.0e9f;
+            for (int p = lo; p <= hi; ++p)
+            {
+                if (! inScale (p)) continue;
+                if (strong && ! isChordTone (p)) continue;
+                float score = (float) std::abs (p - prev);
+                if (std::abs (p - prev) > 7) score += 4.0f;
+                if ((p - prev) * want < 0) score += 3.0f;
+                if (p == prev) score += 1.5f;
+                if (mNow >= 0)
+                {
+                    if (strong && (p % 12) == (mNow % 12)) score += 6.0f;   // never double the melody
+                    if (p > mNow - 3) score += 5.0f;                          // stay under it
+                }
+                score += r.nextFloat() * 1.2f;
+                if (score < bestScore) { bestScore = score; best = p; }
+            }
+            Note n;
+            n.start = t;
+            n.length = juce::jmax (1.0 / 16.0, (next - t) * 0.95);
+            n.pitch = juce::jlimit (0, 127, best);
+            n.velocity = juce::jlimit (0.2f, 1.0f, vel + (strong ? 0.05f : -0.03f));
+            out.push_back (n);
+            prev = best;
         }
     }
     return out;

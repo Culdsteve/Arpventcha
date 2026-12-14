@@ -30,6 +30,27 @@ The zip contains `Arpventcha.exe` (standalone) and `Arpventcha.vst3` (copy to
 
 ![Arpventcha main window](docs/images/main-elven-dusk.png)
 
+## 🎼 New in 1.11: Counter melody, Song mode, bass instruments, export progress
+
+Spec: [`PROMPT-UPDATE-1.11.md`](PROMPT-UPDATE-1.11.md).
+
+- **Counter**: a counter melody that answers the melody (it moves where the melody holds, mostly in
+  contrary motion, below it) on its own instrument; drawn in its own colour. MIDI export writes
+  `... Counter.mid` and `... All Parts.mid` (melody ch 1, bass ch 2, counter ch 3) as well.
+- **Bass instruments**: the bass part has its own instrument: Double Bass (pizz.), Bowed Double Bass,
+  Low Strings, Cello Section, Warm Sub Bass, Tuba & Low Brass, Bass Harp, Fretless Bass...
+- **Song** (in the Arpeggio / Motif / Theme / Groove / Phrase drop-down): Ballad, Hero's Journey, Short Song,
+  Lullaby, Epic Saga and Rondo forms. One main theme returns in every chorus (lightly varied), the verse
+  opens with the motif a third lower, the bridge contrasts, the ending lands on a long tonic. Melody, bass
+  and counter take turns: bass alone, melody alone, counter + bass, all three only in the big choruses.
+  Theme and Song switch Bass and Counter on.
+- **30 new presets** (Guitar, Woodwind & Brass, Bass, World, more strings and choirs); every guitar,
+  harp and pluck preset is softer (−15 dB).
+- **Export progress bar** under Save / Cancel, and an **MP3+MIDI** button that saves both.
+- **Plug-in scan in StudioPort**: Scan for VST3 searches around Arpventcha's own plug-in folder and the
+  host's storage, follows links, and reports plug-ins found but not loadable (Intel-only, Windows-only...),
+  AU `.component` and VST2 `.vst` files. Load .vst3 opens the in-window browser.
+
 ## 📱 New in 1.10: Scan for AUv3, VST3 scan for iPhone / iPad
 
 Spec: [`PROMPT-UPDATE-1.10.md`](PROMPT-UPDATE-1.10.md).

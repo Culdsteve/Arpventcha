@@ -60,6 +60,12 @@ namespace SaveFolder
                    const juce::String& title, const juce::File& startDir, const juce::String& patterns,
                    std::function<void (const juce::File& localCopy, const juce::String& displayName)> onOpened);
 
+    /** The in-window browser (big controls) to pick a folder or a bundle such as a .vst3 (folders are entered
+        with a double tap; "Use This" picks the highlighted item, else the open folder). Returns false when
+        there is no window to show it in (then nothing is shown). */
+    bool browseInWindow (juce::Component* from, const juce::String& title, const juce::File& startDir,
+                         std::function<void (const juce::File&)> onChosen);
+
     /** A fresh empty temporary folder for exports. */
     juce::File freshTempDir();
 

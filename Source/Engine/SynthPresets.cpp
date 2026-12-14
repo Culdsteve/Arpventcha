@@ -24,12 +24,20 @@ namespace
 juce::StringArray categories()
 {
     return { "Pad", "Fantasy Pad", "Bell", "Dreamy Piano", "Choir", "Ambience", "Harp & Pluck",
-             "Mallet & Music Box", "Flute & Lead", "Strings", "Drone & Bass" };
+             "Guitar", "Mallet & Music Box", "Flute & Lead", "Woodwind & Brass", "Strings", "Bass", "Drone & Bass", "World" };
+}
+
+static std::vector<SynthPreset> sortedByCategory (std::vector<SynthPreset> v)
+{
+    const auto cats = categories();
+    std::stable_sort (v.begin(), v.end(), [&cats] (const SynthPreset& a, const SynthPreset& b)
+                      { return cats.indexOf (a.category) < cats.indexOf (b.category); });
+    return v;
 }
 
 const std::vector<SynthPreset>& factory()
 {
-    static const std::vector<SynthPreset> p {
+    static const std::vector<SynthPreset> p = sortedByCategory ({
         // ---------------- Pads
         make ("Pad", "Warm Hearth Pad", { { "s_uniVoices", 5 }, { "s_uniDetune", 14 }, { "s_cutoff", 1400 }, { "s_aA", 1.2f }, { "s_aR", 4 }, { "s_fEnv", 0.25f } }),
         make ("Pad", "Velvet Dusk", { { "s_osc1Wave", 1 }, { "s_osc2Wave", 2 }, { "s_osc2Semi", 12 }, { "s_osc2Level", 0.25f }, { "s_cutoff", 900 }, { "s_aA", 2 }, { "s_aR", 5 }, { "s_lfoFilter", 0.3f } }),
@@ -65,10 +73,10 @@ const std::vector<SynthPreset>& factory()
         make ("Ambience", "Underwater Temple", { { "s_osc1Wave", 1 }, { "s_osc2Wave", 0 }, { "s_osc2Semi", -12 }, { "s_cutoff", 500 }, { "s_reso", 0.6f }, { "s_lfoFilter", 0.7f }, { "s_lfoRate", 0.1f }, { "s_lfoPitch", 12 }, { "s_aA", 4 }, { "s_aR", 9 } }),
         make ("Ambience", "Starfield Drift", { { "s_uniVoices", 7 }, { "s_uniDetune", 35 }, { "s_osc1Wave", 0 }, { "s_osc2Wave", 1 }, { "s_osc2Semi", 19 }, { "s_fmLevel", 0.2f }, { "s_fmRatio", 9 }, { "s_fmIndex", 0.15f }, { "s_fmDecay", 8 }, { "s_aA", 5 }, { "s_aR", 10 }, { "s_cutoff", 4000 } }),
         // ---------------- Harp & pluck
-        make ("Harp & Pluck", "Elven Harp", { NO_OSC, { "s_pluckLevel", 0.9f }, { "s_pluckBright", 0.65f }, { "s_pluckDecay", 0.75f }, { "s_aA", 0.001f }, { "s_aD", 5 }, { "s_aS", 0.6f }, { "s_aR", 3 }, { "s_cutoff", 9000 }, { "s_fEnv", 0 } }),
-        make ("Harp & Pluck", "Lute of the Bard", { NO_OSC, { "s_pluckLevel", 0.9f }, { "s_pluckBright", 0.45f }, { "s_pluckDecay", 0.45f }, { "s_pluckBody", 0.15f }, { "s_aA", 0.001f }, { "s_aD", 3 }, { "s_aS", 0.5f }, { "s_aR", 1 }, { "s_cutoff", 5000 }, { "s_fEnv", 0 } }),
-        make ("Harp & Pluck", "Silver Dulcimer", { NO_OSC, { "s_pluckLevel", 0.8f }, { "s_pluckBright", 0.85f }, { "s_pluckDecay", 0.65f }, { "s_uniVoices", 1 }, { "s_fmLevel", 0.2f }, { "s_fmRatio", 3 }, { "s_fmIndex", 0.25f }, { "s_fmDecay", 0.4f }, { "s_aA", 0.001f }, { "s_aD", 4 }, { "s_aS", 0.4f }, { "s_aR", 2 }, { "s_cutoff", 12000 }, { "s_fEnv", 0 } }),
-        make ("Harp & Pluck", "Koto Mist", { NO_OSC, { "s_pluckLevel", 0.9f }, { "s_pluckBright", 0.75f }, { "s_pluckDecay", 0.5f }, { "s_lfoPitch", 10 }, { "s_lfoRate", 5 }, { "s_aA", 0.001f }, { "s_aD", 3 }, { "s_aS", 0.3f }, { "s_aR", 1.5f }, { "s_cutoff", 7000 }, { "s_fEnv", 0 } }),
+        make ("Harp & Pluck", "Elven Harp", { NO_OSC, { "s_pluckLevel", 0.9f }, { "s_pluckBright", 0.65f }, { "s_pluckDecay", 0.75f }, { "s_aA", 0.001f }, { "s_aD", 5 }, { "s_aS", 0.6f }, { "s_aR", 3 }, { "s_cutoff", 9000 }, { "s_fEnv", 0 }, { "s_level", -15 } }),
+        make ("Harp & Pluck", "Lute of the Bard", { NO_OSC, { "s_pluckLevel", 0.9f }, { "s_pluckBright", 0.45f }, { "s_pluckDecay", 0.45f }, { "s_pluckBody", 0.15f }, { "s_aA", 0.001f }, { "s_aD", 3 }, { "s_aS", 0.5f }, { "s_aR", 1 }, { "s_cutoff", 5000 }, { "s_fEnv", 0 }, { "s_level", -15 } }),
+        make ("Harp & Pluck", "Silver Dulcimer", { NO_OSC, { "s_pluckLevel", 0.8f }, { "s_pluckBright", 0.85f }, { "s_pluckDecay", 0.65f }, { "s_uniVoices", 1 }, { "s_fmLevel", 0.2f }, { "s_fmRatio", 3 }, { "s_fmIndex", 0.25f }, { "s_fmDecay", 0.4f }, { "s_aA", 0.001f }, { "s_aD", 4 }, { "s_aS", 0.4f }, { "s_aR", 2 }, { "s_cutoff", 12000 }, { "s_fEnv", 0 }, { "s_level", -15 } }),
+        make ("Harp & Pluck", "Koto Mist", { NO_OSC, { "s_pluckLevel", 0.9f }, { "s_pluckBright", 0.75f }, { "s_pluckDecay", 0.5f }, { "s_lfoPitch", 10 }, { "s_lfoRate", 5 }, { "s_aA", 0.001f }, { "s_aD", 3 }, { "s_aS", 0.3f }, { "s_aR", 1.5f }, { "s_cutoff", 7000 }, { "s_fEnv", 0 }, { "s_level", -15 } }),
         // ---------------- Mallet & music box
         make ("Mallet & Music Box", "Music Box", { NO_OSC, { "s_fmLevel", 0.8f }, { "s_fmRatio", 5 }, { "s_fmIndex", 0.25f }, { "s_fmDecay", 0.3f }, { "s_pluckLevel", 0.3f }, { "s_pluckBody", 1 }, { "s_pluckBright", 0.9f }, { "s_aA", 0.001f }, { "s_aD", 2.5f }, { "s_aS", 0 }, { "s_aR", 2.5f }, { "s_cutoff", 14000 }, { "s_fEnv", 0 } }),
         make ("Mallet & Music Box", "Celesta of Dreams", { NO_OSC, { "s_fmLevel", 0.85f }, { "s_fmRatio", 4 }, { "s_fmIndex", 0.2f }, { "s_fmDecay", 0.5f }, { "s_aA", 0.001f }, { "s_aD", 2 }, { "s_aS", 0.05f }, { "s_aR", 2 }, { "s_cutoff", 12000 }, { "s_fEnv", 0 } }),
@@ -86,7 +94,44 @@ const std::vector<SynthPreset>& factory()
         make ("Drone & Bass", "Mountain Drone", { { "s_osc2Semi", -12 }, { "s_subLevel", 0.6f }, { "s_cutoff", 400 }, { "s_lfoFilter", 0.4f }, { "s_lfoRate", 0.05f }, { "s_aA", 3 }, { "s_aR", 6 } }),
         make ("Drone & Bass", "Deep Cavern Bass", { { "s_osc1Wave", 1 }, { "s_osc2Level", 0 }, { "s_subLevel", 0.8f }, { "s_uniVoices", 1 }, { "s_cutoff", 300 }, { "s_aA", 0.05f }, { "s_aR", 1.5f } }),
         make ("Drone & Bass", "Titan's Hum", { { "s_osc1Wave", 3 }, { "s_osc2Wave", 2 }, { "s_osc2Semi", 7 }, { "s_subLevel", 0.5f }, { "s_uniVoices", 4 }, { "s_cutoff", 350 }, { "s_reso", 0.5f }, { "s_lfoFilter", 0.6f }, { "s_lfoRate", 0.1f }, { "s_aA", 4 }, { "s_aR", 8 } }),
-    };
+        // ---------------- Guitar (soft: plucked layers are loud, so they sit at -15 dB)
+        make ("Guitar", "Nylon Guitar", { NO_OSC, { "s_pluckLevel", 0.85f }, { "s_pluckBright", 0.4f }, { "s_pluckDecay", 0.6f }, { "s_pluckBody", 0.2f }, { "s_aA", 0.001f }, { "s_aD", 3 }, { "s_aS", 0.4f }, { "s_aR", 1.2f }, { "s_cutoff", 4200 }, { "s_fEnv", 0 }, { "s_uniVoices", 1 }, { "s_level", -15 } }),
+        make ("Guitar", "Steel Guitar", { NO_OSC, { "s_pluckLevel", 0.8f }, { "s_pluckBright", 0.75f }, { "s_pluckDecay", 0.7f }, { "s_pluckBody", 0.1f }, { "s_aA", 0.001f }, { "s_aD", 4 }, { "s_aS", 0.4f }, { "s_aR", 1.5f }, { "s_cutoff", 8000 }, { "s_fEnv", 0 }, { "s_uniVoices", 1 }, { "s_level", -16 } }),
+        make ("Guitar", "Mandolin Tremolo", { NO_OSC, { "s_pluckLevel", 0.8f }, { "s_pluckBright", 0.8f }, { "s_pluckDecay", 0.4f }, { "s_lfoAmp", 0.6f }, { "s_lfoRate", 9 }, { "s_aA", 0.001f }, { "s_aD", 2 }, { "s_aS", 0.6f }, { "s_aR", 0.8f }, { "s_cutoff", 7000 }, { "s_fEnv", 0 }, { "s_uniVoices", 1 }, { "s_level", -16 } }),
+        make ("Guitar", "Campfire Twelve-String", { NO_OSC, { "s_pluckLevel", 0.75f }, { "s_pluckBright", 0.6f }, { "s_pluckDecay", 0.7f }, { "s_uniVoices", 2 }, { "s_uniDetune", 8 }, { "s_fmLevel", 0.1f }, { "s_fmRatio", 2 }, { "s_fmIndex", 0.1f }, { "s_fmDecay", 0.3f }, { "s_aA", 0.001f }, { "s_aD", 4 }, { "s_aS", 0.4f }, { "s_aR", 1.5f }, { "s_cutoff", 6500 }, { "s_fEnv", 0 }, { "s_level", -17 } }),
+        // ---------------- More harp, pluck and mallets
+        make ("Harp & Pluck", "Celtic Harp", { NO_OSC, { "s_pluckLevel", 0.85f }, { "s_pluckBright", 0.55f }, { "s_pluckDecay", 0.85f }, { "s_fmLevel", 0.12f }, { "s_fmRatio", 2 }, { "s_fmIndex", 0.1f }, { "s_fmDecay", 1 }, { "s_aA", 0.001f }, { "s_aD", 6 }, { "s_aS", 0.5f }, { "s_aR", 3.5f }, { "s_cutoff", 7500 }, { "s_fEnv", 0 }, { "s_uniVoices", 1 }, { "s_level", -15 } }),
+        make ("Harp & Pluck", "Kalimba", { NO_OSC, { "s_pluckLevel", 0.7f }, { "s_pluckBody", 0.85f }, { "s_pluckBright", 0.5f }, { "s_pluckDecay", 0.35f }, { "s_fmLevel", 0.3f }, { "s_fmRatio", 5.4f }, { "s_fmIndex", 0.15f }, { "s_fmDecay", 0.25f }, { "s_aA", 0.001f }, { "s_aD", 1.8f }, { "s_aS", 0 }, { "s_aR", 1.5f }, { "s_cutoff", 6000 }, { "s_fEnv", 0 }, { "s_uniVoices", 1 }, { "s_level", -15 } }),
+        make ("Mallet & Music Box", "Glass Harmonica", { NO_OSC, { "s_fmLevel", 0.6f }, { "s_fmRatio", 2 }, { "s_fmIndex", 0.08f }, { "s_fmDecay", 6 }, { "s_osc1Wave", 0 }, { "s_osc1Level", 0.4f }, { "s_aA", 0.35f }, { "s_aD", 3 }, { "s_aS", 0.7f }, { "s_aR", 3 }, { "s_lfoAmp", 0.2f }, { "s_lfoRate", 3.5f }, { "s_cutoff", 9000 }, { "s_fEnv", 0 }, { "s_uniVoices", 1 } }),
+        // ---------------- Woodwind & brass
+        make ("Woodwind & Brass", "Warm Brass", { { "s_osc1Wave", 2 }, { "s_osc2Wave", 2 }, { "s_osc2Detune", 6 }, { "s_uniVoices", 3 }, { "s_uniDetune", 8 }, { "s_cutoff", 700 }, { "s_reso", 0.15f }, { "s_fEnv", 0.5f }, { "s_fA", 0.12f }, { "s_fD", 0.8f }, { "s_fS", 0.55f }, { "s_aA", 0.1f }, { "s_aS", 0.85f }, { "s_aR", 0.8f }, { "s_lfoPitch", 4 }, { "s_lfoRate", 5 } }),
+        make ("Woodwind & Brass", "Low Whistle", { { "s_osc1Wave", 0 }, { "s_osc1Level", 0.85f }, { "s_osc2Level", 0 }, { "s_uniVoices", 1 }, { "s_noise", 0.18f }, { "s_cutoff", 2400 }, { "s_aA", 0.08f }, { "s_aS", 0.9f }, { "s_aR", 0.5f }, { "s_lfoPitch", 12 }, { "s_lfoRate", 5.2f }, { "s_fEnv", 0 } }),
+        make ("Woodwind & Brass", "Clarinet Shadow", { { "s_osc1Wave", 3 }, { "s_osc1Level", 0.7f }, { "s_osc2Level", 0 }, { "s_uniVoices", 1 }, { "s_noise", 0.04f }, { "s_cutoff", 1600 }, { "s_reso", 0.2f }, { "s_fEnv", 0.15f }, { "s_aA", 0.06f }, { "s_aS", 0.85f }, { "s_aR", 0.5f }, { "s_lfoPitch", 5 }, { "s_lfoRate", 4.8f } }),
+        make ("Woodwind & Brass", "Oboe Lament", { { "s_osc1Wave", 2 }, { "s_osc1Level", 0.6f }, { "s_osc2Wave", 3 }, { "s_osc2Level", 0.25f }, { "s_osc2Semi", 12 }, { "s_uniVoices", 1 }, { "s_cutoff", 2200 }, { "s_reso", 0.45f }, { "s_fEnv", 0.1f }, { "s_aA", 0.05f }, { "s_aS", 0.85f }, { "s_aR", 0.4f }, { "s_lfoPitch", 7 }, { "s_lfoRate", 5.5f } }),
+        make ("Woodwind & Brass", "French Horn Call", { { "s_osc1Wave", 2 }, { "s_osc2Wave", 1 }, { "s_osc2Level", 0.3f }, { "s_uniVoices", 2 }, { "s_uniDetune", 5 }, { "s_cutoff", 520 }, { "s_fEnv", 0.4f }, { "s_fA", 0.25f }, { "s_fD", 1.2f }, { "s_fS", 0.6f }, { "s_aA", 0.18f }, { "s_aS", 0.85f }, { "s_aR", 1.2f } }),
+        // ---------------- More strings
+        make ("Strings", "Solo Cello", { { "s_osc1Wave", 2 }, { "s_osc2Wave", 2 }, { "s_osc2Detune", 4 }, { "s_osc2Level", 0.3f }, { "s_uniVoices", 1 }, { "s_cutoff", 1500 }, { "s_reso", 0.25f }, { "s_fEnv", 0.15f }, { "s_aA", 0.18f }, { "s_aS", 0.85f }, { "s_aR", 1.2f }, { "s_lfoPitch", 9 }, { "s_lfoRate", 5 }, { "s_level", -8 } }),
+        make ("Strings", "Viola Song", { { "s_osc1Wave", 2 }, { "s_osc2Wave", 2 }, { "s_osc2Detune", -5 }, { "s_osc2Level", 0.3f }, { "s_uniVoices", 2 }, { "s_uniDetune", 6 }, { "s_cutoff", 2000 }, { "s_reso", 0.2f }, { "s_aA", 0.15f }, { "s_aS", 0.85f }, { "s_aR", 1.2f }, { "s_lfoPitch", 10 }, { "s_lfoRate", 5.3f }, { "s_level", -8 } }),
+        make ("Strings", "String Ensemble", { { "s_uniVoices", 7 }, { "s_uniDetune", 16 }, { "s_osc2Semi", -12 }, { "s_osc2Level", 0.25f }, { "s_cutoff", 2800 }, { "s_aA", 0.6f }, { "s_aS", 0.9f }, { "s_aR", 2.5f }, { "s_lfoPitch", 5 }, { "s_lfoRate", 5 }, { "s_fEnv", 0.05f }, { "s_level", -9 } }),
+        make ("Strings", "Pizzicato Strings", { { "s_uniVoices", 3 }, { "s_uniDetune", 8 }, { "s_pluckLevel", 0.4f }, { "s_pluckBright", 0.4f }, { "s_pluckDecay", 0.3f }, { "s_cutoff", 2400 }, { "s_fEnv", 0.3f }, { "s_fA", 0.001f }, { "s_fD", 0.3f }, { "s_fS", 0 }, { "s_aA", 0.002f }, { "s_aD", 0.5f }, { "s_aS", 0 }, { "s_aR", 0.4f }, { "s_level", -13 } }),
+        // ---------------- More choir
+        make ("Choir", "Choir Pad Ahh", { { "s_osc1Level", 0.12f }, { "s_osc2Level", 0 }, { "s_uniVoices", 7 }, { "s_uniDetune", 14 }, { "s_choirLevel", 0.85f }, { "s_choirVowel", 0.05f }, { "s_choirBreath", 0.2f }, { "s_aA", 1.8f }, { "s_aR", 5 }, { "s_cutoff", 4500 } }),
+        make ("Choir", "Ethereal Voice", { NO_OSC, { "s_choirLevel", 0.9f }, { "s_choirVowel", 0.9f }, { "s_choirBreath", 0.4f }, { "s_uniVoices", 1 }, { "s_aA", 0.6f }, { "s_aR", 3 }, { "s_cutoff", 7000 }, { "s_lfoPitch", 14 }, { "s_lfoRate", 5.2f } }),
+        // ---------------- Bass (for the Bass part)
+        make ("Bass", "Double Bass (pizz.)", { { "s_osc1Wave", 1 }, { "s_osc1Level", 0.35f }, { "s_osc2Level", 0 }, { "s_subLevel", 0.35f }, { "s_pluckLevel", 0.6f }, { "s_pluckBright", 0.25f }, { "s_pluckDecay", 0.55f }, { "s_pluckBody", 0.3f }, { "s_uniVoices", 1 }, { "s_cutoff", 900 }, { "s_fEnv", 0.2f }, { "s_fA", 0.001f }, { "s_fD", 0.4f }, { "s_fS", 0.1f }, { "s_aA", 0.003f }, { "s_aD", 1.2f }, { "s_aS", 0.0f }, { "s_aR", 0.6f }, { "s_level", -9 } }),
+        make ("Bass", "Bowed Double Bass", { { "s_osc1Wave", 2 }, { "s_osc2Wave", 2 }, { "s_osc2Detune", 5 }, { "s_osc2Level", 0.3f }, { "s_subLevel", 0.3f }, { "s_uniVoices", 2 }, { "s_uniDetune", 6 }, { "s_cutoff", 700 }, { "s_reso", 0.2f }, { "s_fEnv", 0.15f }, { "s_aA", 0.2f }, { "s_aS", 0.85f }, { "s_aR", 1.0f }, { "s_lfoPitch", 6 }, { "s_lfoRate", 4.6f }, { "s_level", -8 } }),
+        make ("Bass", "Low Strings", { { "s_osc1Wave", 2 }, { "s_osc2Wave", 2 }, { "s_osc2Semi", -12 }, { "s_osc2Level", 0.35f }, { "s_uniVoices", 5 }, { "s_uniDetune", 12 }, { "s_cutoff", 1000 }, { "s_aA", 0.35f }, { "s_aS", 0.9f }, { "s_aR", 1.8f }, { "s_lfoPitch", 5 }, { "s_lfoRate", 5 }, { "s_fEnv", 0.1f }, { "s_level", -9 } }),
+        make ("Bass", "Cello Section", { { "s_osc1Wave", 2 }, { "s_osc2Wave", 2 }, { "s_osc2Detune", -6 }, { "s_osc2Level", 0.3f }, { "s_uniVoices", 4 }, { "s_uniDetune", 10 }, { "s_cutoff", 1300 }, { "s_reso", 0.2f }, { "s_aA", 0.25f }, { "s_aS", 0.85f }, { "s_aR", 1.5f }, { "s_lfoPitch", 7 }, { "s_lfoRate", 4.9f }, { "s_level", -9 } }),
+        make ("Bass", "Warm Sub Bass", { { "s_osc1Wave", 0 }, { "s_osc1Level", 0.6f }, { "s_osc2Level", 0 }, { "s_subLevel", 0.7f }, { "s_uniVoices", 1 }, { "s_cutoff", 400 }, { "s_fEnv", 0 }, { "s_aA", 0.01f }, { "s_aS", 0.9f }, { "s_aR", 0.6f }, { "s_lfoPitch", 0 }, { "s_level", -8 } }),
+        make ("Bass", "Tuba & Low Brass", { { "s_osc1Wave", 2 }, { "s_osc2Wave", 2 }, { "s_osc2Semi", -12 }, { "s_osc2Level", 0.4f }, { "s_subLevel", 0.2f }, { "s_uniVoices", 2 }, { "s_uniDetune", 5 }, { "s_cutoff", 380 }, { "s_fEnv", 0.45f }, { "s_fA", 0.08f }, { "s_fD", 0.6f }, { "s_fS", 0.5f }, { "s_aA", 0.06f }, { "s_aS", 0.85f }, { "s_aR", 0.6f }, { "s_level", -8 } }),
+        make ("Bass", "Bass Harp", { NO_OSC, { "s_pluckLevel", 0.85f }, { "s_pluckBright", 0.3f }, { "s_pluckDecay", 0.8f }, { "s_subLevel", 0.25f }, { "s_uniVoices", 1 }, { "s_aA", 0.001f }, { "s_aD", 4 }, { "s_aS", 0.4f }, { "s_aR", 2 }, { "s_cutoff", 2500 }, { "s_fEnv", 0 }, { "s_level", -14 } }),
+        make ("Bass", "Fretless Bass", { { "s_osc1Wave", 1 }, { "s_osc1Level", 0.6f }, { "s_osc2Wave", 0 }, { "s_osc2Level", 0.3f }, { "s_osc2Detune", 0 }, { "s_subLevel", 0.3f }, { "s_uniVoices", 1 }, { "s_cutoff", 650 }, { "s_reso", 0.3f }, { "s_fEnv", 0.3f }, { "s_fA", 0.02f }, { "s_fD", 0.6f }, { "s_fS", 0.3f }, { "s_aA", 0.02f }, { "s_aD", 1.5f }, { "s_aS", 0.6f }, { "s_aR", 0.5f }, { "s_lfoPitch", 0 }, { "s_level", -8 } }),
+        // ---------------- World
+        make ("World", "Sitar Dream", { NO_OSC, { "s_pluckLevel", 0.8f }, { "s_pluckBright", 0.9f }, { "s_pluckDecay", 0.8f }, { "s_fmLevel", 0.25f }, { "s_fmRatio", 3 }, { "s_fmIndex", 0.35f }, { "s_fmDecay", 2 }, { "s_lfoPitch", 8 }, { "s_lfoRate", 0.5f }, { "s_aA", 0.001f }, { "s_aD", 5 }, { "s_aS", 0.5f }, { "s_aR", 2 }, { "s_cutoff", 9000 }, { "s_reso", 0.4f }, { "s_fEnv", 0 }, { "s_uniVoices", 1 }, { "s_level", -16 } }),
+        make ("World", "Pan Flute Valley", { { "s_osc1Wave", 0 }, { "s_osc1Level", 0.75f }, { "s_osc2Level", 0 }, { "s_uniVoices", 1 }, { "s_noise", 0.3f }, { "s_cutoff", 2800 }, { "s_keyTrack", 1 }, { "s_aA", 0.06f }, { "s_aS", 0.8f }, { "s_aR", 0.7f }, { "s_lfoPitch", 6 }, { "s_lfoRate", 5 }, { "s_fEnv", 0 } }),
+        make ("World", "Hang Drum", { NO_OSC, { "s_fmLevel", 0.7f }, { "s_fmRatio", 2.0f }, { "s_fmIndex", 0.2f }, { "s_fmDecay", 0.6f }, { "s_pluckLevel", 0.35f }, { "s_pluckBody", 1 }, { "s_pluckBright", 0.3f }, { "s_aA", 0.001f }, { "s_aD", 3 }, { "s_aS", 0 }, { "s_aR", 3 }, { "s_cutoff", 5000 }, { "s_fEnv", 0 }, { "s_uniVoices", 1 }, { "s_level", -11 } }),
+        make ("World", "Erhu Mist", { { "s_osc1Wave", 2 }, { "s_osc1Level", 0.6f }, { "s_osc2Level", 0 }, { "s_uniVoices", 1 }, { "s_noise", 0.05f }, { "s_cutoff", 2600 }, { "s_reso", 0.5f }, { "s_aA", 0.12f }, { "s_aS", 0.85f }, { "s_aR", 0.7f }, { "s_lfoPitch", 18 }, { "s_lfoRate", 5.5f }, { "s_level", -8 } }),
+    });
     return p;
 }
 

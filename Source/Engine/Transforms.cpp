@@ -128,6 +128,8 @@ void conformTo (Clip& c, int key, int scaleIndex)
         n.pitch = juce::jlimit (0, 127, Theory::snapToScale (n.pitch + delta, key, c.scale()));
     for (auto& n : c.bass)
         n.pitch = juce::jlimit (0, 127, Theory::snapToScale (n.pitch + delta, key, c.scale()));
+    for (auto& n : c.counter)
+        n.pitch = juce::jlimit (0, 127, Theory::snapToScale (n.pitch + delta, key, c.scale()));
 }
 
 Clip chain (const std::vector<Clip>& clips, const std::vector<int>& repeats)
@@ -137,6 +139,8 @@ Clip chain (const std::vector<Clip>& clips, const std::vector<int>& repeats)
     out = clips.front();
     out.notes.clear();
     out.bass.clear();
+    out.counter.clear();
+    out.arrangement.clear();
     out.section = 0;   // a chained pattern spans several song sections
     double t = 0.0;
     juce::StringArray names;
@@ -149,6 +153,7 @@ Clip chain (const std::vector<Clip>& clips, const std::vector<int>& repeats)
         {
             for (auto n : c.notes) { n.start += t; n.selected = false; out.notes.push_back (n); }
             for (auto n : c.bass)  { n.start += t; n.selected = false; out.bass.push_back (n); }
+            for (auto n : c.counter) { n.start += t; n.selected = false; out.counter.push_back (n); }
             t += c.lengthBeats;
         }
         names.addIfNotAlreadyThere (c.name);
@@ -208,6 +213,7 @@ void transposeForExport (Clip& c, int key, int octaves)
     if (delta == 0) return;
     for (auto& n : c.notes) n.pitch = juce::jlimit (0, 127, n.pitch + delta);
     for (auto& n : c.bass)  n.pitch = juce::jlimit (0, 127, n.pitch + delta);
+    for (auto& n : c.counter) n.pitch = juce::jlimit (0, 127, n.pitch + delta);
 }
 
 juce::StringArray noteLengthNames()
@@ -245,7 +251,7 @@ void setNoteLength (Clip& c, int index, bool includeBass)
     const double len = noteLengthBeats (index);
     if (len == 0.0) return;   // Free: keep the lengths as they are
     setLengths (c.notes, len, c.lengthBeats);
-    if (includeBass) setLengths (c.bass, len, c.lengthBeats);
+    if (includeBass) { setLengths (c.bass, len, c.lengthBeats); setLengths (c.counter, len, c.lengthBeats); }
     c.sortNotes();
 }
 
@@ -277,6 +283,7 @@ Clip mergeBar (const Clip& before, const Clip& after, int bar)
     if (b1 <= b0) return out;
     replaceRange (out.notes, after.notes, b0, b1);
     replaceRange (out.bass, after.bass, b0, b1);
+    replaceRange (out.counter, after.counter, b0, b1);
     out.sortNotes();
     return out;
 }
@@ -297,15 +304,18 @@ void applyInBar (Clip& c, int bar, const std::function<void (Clip&)>& fn)
     Clip sub = c;
     sub.notes = cut (c.notes);
     sub.bass = cut (c.bass);
+    sub.counter = cut (c.counter);
+    sub.arrangement = { c.partsAtBar (bar) };
     sub.lengthBeats = b1 - b0;
     sub.progression = { c.degreeAtBeat (b0 + 1.0e-3) };
     fn (sub);
     sub.clampToLength();
-    for (auto* v : { &sub.notes, &sub.bass })
+    for (auto* v : { &sub.notes, &sub.bass, &sub.counter })
         for (auto& n : *v) n.start += b0;
     Clip after = c;
     after.notes = sub.notes;
     after.bass = sub.bass;
+    after.counter = sub.counter;
     c = mergeBar (c, after, bar);
 }
 

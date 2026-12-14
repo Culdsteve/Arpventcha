@@ -22,6 +22,18 @@ struct RenderOptions
 
 namespace OfflineRenderer
 {
+    /** Progress (0..1) of the export running now. The render loops report their part of the job;
+        the save panel shows it as a progress bar. One export at a time. */
+    namespace Progress
+    {
+        void reset();
+        /** The next work covers [from, to] of the whole export. */
+        void stage (float from, float to);
+        /** Progress inside the current stage (0..1). */
+        void update (float fraction);
+        float get();
+    }
+
     /** Renders the clip through the built-in hybrid synth + FX chain. */
     juce::AudioBuffer<float> render (const Clip&, const SynthParams&, const FxParams&, const RenderOptions&);
 

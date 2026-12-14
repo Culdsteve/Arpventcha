@@ -71,6 +71,7 @@ void PianoRoll::zoomToFit()
     int lo = 127, hi = 0;
     for (auto& n : c.notes) { lo = juce::jmin (lo, n.pitch); hi = juce::jmax (hi, n.pitch); }
     for (auto& n : c.bass)  { lo = juce::jmin (lo, n.pitch); hi = juce::jmax (hi, n.pitch); }
+    for (auto& n : c.counter) { lo = juce::jmin (lo, n.pitch); hi = juce::jmax (hi, n.pitch); }
     if (c.notes.empty()) { lo = c.rootMidi() - 12; hi = c.rootMidi() + 12; }
     const int span = juce::jmax (24, hi - lo + 6);
     rowH = juce::jlimit (5.0f, 22.0f, (float) ga.getHeight() / (float) span);
@@ -200,11 +201,11 @@ void PianoRoll::paint (juce::Graphics& g)
             g.drawVerticalLine ((int) endX, (float) ga.getY(), (float) ga.getBottom());
         }
 
-        // ---------------- bass track (display only, its own colour)
-        if (! c.bass.empty())
+        // ---------------- bass and counter tracks (display only, each in its own colour)
+        auto drawPart = [&] (const std::vector<Note>& part, juce::Colour bc, const juce::String& label, int labelIndex)
         {
-            const auto bc = Themes::bassColour (t);
-            for (auto& n : c.bass)
+            if (part.empty()) return;
+            for (auto& n : part)
             {
                 juce::Rectangle<float> r (beatToX (n.start), pitchToY (n.pitch), (float) (n.length * ppb), rowH);
                 if (! r.intersects (ga.toFloat())) continue;
@@ -224,8 +225,10 @@ void PianoRoll::paint (juce::Graphics& g)
             }
             g.setColour (bc);
             g.setFont (juce::Font (juce::FontOptions (11.0f, juce::Font::bold)));
-            g.drawText ("BASS", ga.reduced (8, 4).removeFromBottom (14), juce::Justification::bottomLeft);
-        }
+            g.drawText (label, ga.reduced (8, 4).removeFromBottom (14).translated (labelIndex * 70, 0), juce::Justification::bottomLeft);
+        };
+        drawPart (c.bass, Themes::bassColour (t), "BASS", 0);
+        drawPart (c.counter, Themes::counterColour (t), "COUNTER", 1);
 
         // ---------------- notes
         for (auto& n : c.notes)

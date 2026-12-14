@@ -177,11 +177,10 @@ void PatternPanel::exportChain (const juce::String& ext)
     juce::Component::SafePointer<PatternPanel> safe (this);
     SaveFolder::saveAs (chooser, this, mobile, "Save pattern chain",
         ClipIO::safeFileName (proc.exportBaseName (c)) + "." + ext,
-        [safe, ext, c] (const juce::File& f) -> juce::Array<juce::File>
+        [pp = &proc, ext, c] (const juce::File& f) -> juce::Array<juce::File>
         {
-            if (safe == nullptr) return {};
-            safe->status ("Exporting " + f.getFileName() + "...");
-            const bool ok = ext == "mid" ? safe->proc.exportClipMidi (c, f) : safe->proc.exportClipAudio (c, f, 1, 5.0);
+            // runs on a background thread: only the processor (which outlives the panel) and the copied clip
+            const bool ok = ext == "mid" ? pp->exportClipMidi (c, f) : pp->exportClipAudio (c, f, 1, 5.0);
             return ok ? juce::Array<juce::File> { f } : juce::Array<juce::File>();
         },
         [safe] (const juce::String& msg) { if (safe != nullptr) safe->status (msg); });

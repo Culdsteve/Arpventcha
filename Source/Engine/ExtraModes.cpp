@@ -1,4 +1,5 @@
 #include "ExtraModes.h"
+#include "Song.h"
 #include <cmath>
 #include <array>
 
@@ -15,6 +16,7 @@ juce::String describe (GenMode m, int style)
         if (v.empty()) return {};
         return v[(size_t) juce::jlimit (0, (int) v.size() - 1, style)].description;
     };
+    if (m == GenMode::Song) return Song::describe (style);
     if (m == GenMode::Theme) return pick (moods());
     if (m == GenMode::Groove) return pick (grooves());
     if (m == GenMode::Phrase)

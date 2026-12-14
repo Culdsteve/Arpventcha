@@ -134,6 +134,8 @@ public:
         exportMidiBtn.onClick = [this] { exportMidi(); };
         exportMp3Btn.onClick = [this] { exportAudio ("mp3"); };
         exportWavBtn.onClick = [this] { exportAudio ("wav"); };
+        exportBothBtn.setTooltip ("Save an MP3 and the MIDI together (one Save As, same name)");
+        exportBothBtn.onClick = [this] { exportMp3AndMidi(); };
         dragZone.makeFile = [this] { return proc.writeTempMidiForDrag(); };
         dragZone.setTooltip ("Drag the clip into your DAW as a MIDI file (with a second \"... Bass\" file when Bass is on)");
 
@@ -150,7 +152,9 @@ public:
         };
         modeBox.addItemList (Generator::modeNames(), 1);
         modeBox.setTooltip ("Arpeggio: broken chords - Motif: short melodic shapes - Theme: a melody in a mood (the box below)\n"
-                            "Groove: a rhythmic riff on the chord roots - Phrase: whole melodic sentences with cadences");
+                            "Groove: a rhythmic riff on the chord roots - Phrase: whole melodic sentences with cadences\n"
+                            "Song: a whole song (intro, verses, repeated chorus, bridge, ending) around one main theme;\n"
+                            "melody, bass and counter take turns. Theme and Song switch Bass and Counter on.");
         modeBox.onChange = [this]
         {
             const auto m = genModeFromInt (modeBox.getSelectedId() - 1);
@@ -242,6 +246,35 @@ public:
             proc.setBassOn (bassBtn.getToggleState());
             roll.zoomToFit();
             status (bassBtn.getToggleState() ? "Bass added (" + juce::String ((int) proc.getClip().bass.size()) + " notes)" : "Bass removed");
+        };
+        counterBtn.setClickingTogglesState (true);
+        counterBtn.getProperties().set ("bass", true);
+        counterBtn.setTooltip ("Counter: adds a counter melody that answers the melody (it moves where the melody holds,\n"
+                               "mostly in contrary motion, below it) on its own instrument (the box next to it).\n"
+                               "MIDI export writes \"... Counter.mid\" and \"... All Parts.mid\" too.");
+        counterBtn.onClick = [this]
+        {
+            proc.setCounterOn (counterBtn.getToggleState());
+            roll.zoomToFit();
+            status (counterBtn.getToggleState() ? "Counter melody added (" + juce::String ((int) proc.getClip().counter.size()) + " notes) on "
+                                                   + proc.getPartPreset (ArpventchaProcessor::counterPart)
+                                                : juce::String ("Counter melody removed"));
+        };
+        bassInstBox.setTooltip ("The bass part's instrument (double bass, low strings, cello, tuba...)");
+        counterInstBox.setTooltip ("The counter melody's instrument (solo cello, viola, flute, clarinet, choir...)");
+        syncPartBox (bassInstBox, ArpventchaProcessor::bassPart);
+        syncPartBox (counterInstBox, ArpventchaProcessor::counterPart);
+        bassInstBox.onChange = [this]
+        {
+            if (syncing || bassInstBox.getSelectedId() <= 0) return;
+            proc.setPartPreset (ArpventchaProcessor::bassPart, bassInstBox.getText());
+            status ("Bass instrument: " + bassInstBox.getText());
+        };
+        counterInstBox.onChange = [this]
+        {
+            if (syncing || counterInstBox.getSelectedId() <= 0) return;
+            proc.setPartPreset (ArpventchaProcessor::counterPart, counterInstBox.getText());
+            status ("Counter instrument: " + counterInstBox.getText());
         };
 
         auto transform = [this] (juce::TextButton& b, const juce::String& tip, std::function<void (Clip&)> fn)
@@ -490,7 +523,7 @@ public:
     {
         return {
                  &renameBtn, &undoBtn, &redoBtn, &presetsBtn, &templatesBtn, &themeBox, &zoomBox, &maxBtn, &panicBtn,
-                 &exportMidiBtn, &dragZone, &exportMp3Btn, &exportWavBtn,
+                 &exportMidiBtn, &dragZone, &exportMp3Btn, &exportWavBtn, &exportBothBtn, &counterBtn, &bassInstBox, &counterInstBox,
                  &sectionBox, &sectionLock, &modeBox, &modeLock, &styleBox, &styleLock, &density, &range, &speed, &length, &rest, &loopEnd, &dice, &newBtn, &variationBtn,
                  &chordBtn, &chordTypeBox, &chordLock, &loopBtn, &singleBtn, &hostSyncBtn, &instLock, &meter,
                  &restartBtn, &strumTypeBox, &strumKnob, &strumVaryKnob, &octaveKnob, &clearAllBtn, &importBtn, &recLoopBtn, &overdubBtn,
@@ -511,7 +544,7 @@ public:
 
     void firstLayoutDone() { roll.zoomToFit(); }
     void selectTab (int i) { if (mobile) showPage (i); else tabs.setCurrentTabIndex (juce::jlimit (0, tabs.getNumTabs() - 1, i)); }
-    void testSaveDialog() { exportMidi(); }   // snapshot hook: ARPV_DIALOG=save
+    void testSaveDialog (bool mp3) { if (mp3) exportMp3AndMidi(); else exportMidi(); }   // snapshot hook: ARPV_DIALOG=save / savemp3
     bool isMobile() const { return mobile; }
 
     void addDesktopTabs()
@@ -606,13 +639,14 @@ public:
     {
         std::vector<juce::Component*> v {
             &nameLabel, &renameBtn, &undoBtn, &redoBtn, &presetsBtn, &templatesBtn,
-            &dice, &newBtn, &variationBtn, &bassBtn, &sectionBox, &sectionLock, &modeBox, &modeLock, &styleBox, &styleLock,
+            &dice, &newBtn, &variationBtn, &bassBtn, &counterBtn, &sectionBox, &sectionLock, &modeBox, &modeLock, &styleBox, &styleLock,
             &instLabel, &instLock,
             &density, &range, &rest, &speed, &length, &loopEnd,
             &keyBox, &keyLock, &scaleBox, &scaleLock, &sigBox, &sigLock, &bpmSlider, &bpmLock, &progBox, &progLock, &noteLenBox, &noteLenLock,
             &chordBtn, &restartBtn, &chordTypeBox, &chordLock, &strumTypeBox, &loopBtn, &singleBtn, &hostSyncBtn,
             &strumKnob, &strumVaryKnob, &octaveKnob, &soundBtn, &fxBtn, &panicBtn,
-            &importBtn, &exportMidiBtn, &exportMp3Btn, &exportWavBtn, &themeBox };
+            &importBtn, &exportMidiBtn, &exportMp3Btn, &exportWavBtn, &exportBothBtn, &themeBox,
+            &counterBtn, &bassInstBox, &counterInstBox };
        #if ARPV_HAS_AUDIO_SETTINGS
         v.push_back (&audioBtn);
        #endif
@@ -653,7 +687,9 @@ public:
                            { &presetsBtn, 12 * b }, { &templatesBtn, 14 * b } });
         section ("Generator", { { &dice, 2 * rowH, nullptr, 2.0f, true }, { &newBtn, 12 * b, nullptr, 2.0f }, { &variationBtn, 10 * b, nullptr, 2.0f },
                                 { &sectionBox, 22 * b, &sectionLock, 1, true }, { &modeBox, 20 * b, &modeLock }, { &styleBox, 24 * b, &styleLock },
-                                { &instLabel, 30 * b, &instLock, 1, true }, { &bassBtn, 10 * b } });
+                                { &instLabel, 30 * b, &instLock, 1, true },
+                                { &bassBtn, 10 * b, nullptr, 1, true }, { &bassInstBox, 24 * b },
+                                { &counterBtn, 12 * b, nullptr, 1, true }, { &counterInstBox, 24 * b } });
         section ("Knobs", { { &density, 10 * b, nullptr, knobRows, true }, { &range, 10 * b, nullptr, knobRows }, { &rest, 10 * b, nullptr, knobRows },
                             { &speed, 10 * b, nullptr, knobRows }, { &length, 10 * b, nullptr, knobRows }, { &loopEnd, 10 * b, nullptr, knobRows } });
         section ("Key, scale, tempo & chords", { { &keyBox, 12 * b, &keyLock, 1, true }, { &scaleBox, 22 * b, &scaleLock }, { &sigBox, 14 * b, &sigLock },
@@ -662,7 +698,8 @@ public:
                                   { &strumTypeBox, 18 * b }, { &loopBtn, 10 * b }, { &singleBtn, 10 * b }, { &hostSyncBtn, 14 * b },
                                   { &strumKnob, 10 * b, nullptr, knobRows, true }, { &strumVaryKnob, 10 * b, nullptr, knobRows }, { &octaveKnob, 10 * b, nullptr, knobRows },
                                   { &soundBtn, 6 * b, nullptr, 1, true }, { &fxBtn, 6 * b }, { &panicBtn, 6 * b } });
-        std::vector<FlowItem> io { { &importBtn, 16 * b, nullptr, 1, true }, { &exportMidiBtn, 12 * b }, { &exportMp3Btn, 10 * b }, { &exportWavBtn, 10 * b } };
+        std::vector<FlowItem> io { { &importBtn, 16 * b, nullptr, 1, true }, { &exportMidiBtn, 12 * b }, { &exportMp3Btn, 10 * b }, { &exportWavBtn, 10 * b },
+                                       { &exportBothBtn, 16 * b } };
        #if ! (JUCE_ANDROID || JUCE_IOS)
         io.push_back ({ &dragZone, 16 * b });
        #endif
@@ -815,6 +852,10 @@ public:
         redoBtn.setBounds (right.removeFromRight (44).reduced (2, 7));
         undoBtn.setBounds (right.removeFromRight (44).reduced (2, 7));
         top.removeFromRight (8);
+        // the instruments of the bass and counter parts
+        counterInstBox.setBounds (top.removeFromRight (150).reduced (3, 12));
+        bassInstBox.setBounds (top.removeFromRight (150).reduced (3, 12));
+        top.removeFromRight (6);
         renameBtn.setBounds (top.removeFromRight (70).reduced (2, 12));
         nameLabel.setBounds (top.reduced (10, 4));
         r.removeFromTop (6);
@@ -879,7 +920,7 @@ public:
             auto put = [&a] (juce::Component& c, int w) { c.setBounds (a.removeFromLeft (w).reduced (2, 0)); };
             auto gap = [&a] (int w) { a.removeFromLeft (w); };
             put (playBtn, 42); put (stopBtn, 42); put (recBtn, 42); gap (6);
-            put (soundBtn, 42); put (fxBtn, 42); put (bassBtn, 56); gap (10);
+            put (soundBtn, 42); put (fxBtn, 42); put (bassBtn, 50); put (counterBtn, 66); gap (10);
             put (quantizeBtn, 74); put (humanizeBtn, 80); put (lengthsBtn, 66); put (slideBtn, 52); put (scatterBtn, 64); put (inversionBtn, 74); gap (6);
             put (leftBtn, 32); put (rightBtn, 32); put (upBtn, 32); put (downBtn, 32); gap (4);
             put (octUpBtn, 34); put (octDownBtn, 34); gap (10);
@@ -893,7 +934,7 @@ public:
         // ---------------- info strip
         {
             auto a = r.removeFromTop (30);
-            noteInfo.setBounds (a.removeFromLeft (132));
+            noteInfo.setBounds (a.removeFromLeft (110));
             auto put = [&a] (juce::Component& c, int w) { c.setBounds (a.removeFromLeft (w).reduced (2, 2)); };
             put (keyBox, 62); put (keyLock, 22);
             put (scaleBox, 150); put (scaleLock, 22);
@@ -902,12 +943,13 @@ public:
             put (progBox, 150); put (progLock, 22);
             put (noteLenBox, 112); put (noteLenLock, 22);
             a.removeFromLeft (6);
-            put (recQuantize, 100); put (recLoopBtn, 80); put (overdubBtn, 78);
+            put (recQuantize, 92); put (recLoopBtn, 80); put (overdubBtn, 78);
             a.removeFromLeft (6);
-            exportWavBtn.setBounds (a.removeFromRight (56).reduced (2, 1));
-            exportMp3Btn.setBounds (a.removeFromRight (56).reduced (2, 1));
-            exportMidiBtn.setBounds (a.removeFromRight (56).reduced (2, 1));
-            dragZone.setBounds (a.removeFromRight (100).reduced (2, 0));
+            exportBothBtn.setBounds (a.removeFromRight (84).reduced (2, 1));
+            exportWavBtn.setBounds (a.removeFromRight (50).reduced (2, 1));
+            exportMp3Btn.setBounds (a.removeFromRight (50).reduced (2, 1));
+            exportMidiBtn.setBounds (a.removeFromRight (50).reduced (2, 1));
+            dragZone.setBounds (a.removeFromRight (88).reduced (2, 0));
             importBtn.setBounds (a.removeFromRight (juce::jmin (96, a.getWidth())).reduced (2, 1));
         }
         r.removeFromTop (4);
@@ -945,6 +987,10 @@ public:
         barBtn.setToggleState (proc.getSelectedBar() >= 0, juce::dontSendNotification);
         bassBtn.setToggleState (proc.isBassOn(), juce::dontSendNotification);
         bassBtn.setColour (juce::TextButton::buttonOnColourId, Themes::bassColour (editor.getLnf().theme()));
+        counterBtn.setToggleState (proc.isCounterOn(), juce::dontSendNotification);
+        counterBtn.setColour (juce::TextButton::buttonOnColourId, Themes::counterColour (editor.getLnf().theme()));
+        syncPartBox (bassInstBox, ArpventchaProcessor::bassPart);
+        syncPartBox (counterInstBox, ArpventchaProcessor::counterPart);
         undoBtn.setEnabled (proc.canUndo());
         redoBtn.setEnabled (proc.canRedo());
         recBtn.setToggleState (proc.recording.load(), juce::dontSendNotification);
@@ -1031,13 +1077,22 @@ private:
 
     juce::Label nameLabel;
     juce::TextButton renameBtn { "Rename" }, presetsBtn { "Presets" }, templatesBtn { "Templates" };
-    juce::TextButton bassBtn { "Bass" }, barBtn { "Bar: All" };
+    juce::TextButton bassBtn { "Bass" }, counterBtn { "Counter" }, barBtn { "Bar: All" };
+    juce::ComboBox bassInstBox, counterInstBox;   // the instruments of the bass and counter parts (built-in synth presets)
+
+    void syncPartBox (juce::ComboBox& box, int part)
+    {
+        const auto names = ArpventchaProcessor::partPresetNames (part);
+        if (box.getNumItems() != names.size()) { box.clear (juce::dontSendNotification); box.addItemList (names, 1); }
+        const int i = names.indexOf (proc.getPartPreset (part));
+        if (i >= 0) box.setSelectedId (i + 1, juce::dontSendNotification);
+    }
     juce::ComboBox noteLenBox;
     LockButton noteLenLock;
     IconButton maxBtn { IconButton::Square, "Maximize" }, panicBtn { IconButton::Skull, "Panic", true };
     UndoRedoButton undoBtn { false, "Undo (Ctrl+Z)" }, redoBtn { true, "Redo (Ctrl+Y)" };
     juce::ComboBox themeBox, zoomBox;
-    juce::TextButton exportMidiBtn { "MIDI" }, exportMp3Btn { "MP3" }, exportWavBtn { "WAV" };
+    juce::TextButton exportMidiBtn { "MIDI" }, exportMp3Btn { "MP3" }, exportWavBtn { "WAV" }, exportBothBtn { "MP3+MIDI" };
     MidiDragZone dragZone;
 
     juce::ComboBox sectionBox, modeBox, styleBox, chordTypeBox;
@@ -1185,36 +1240,67 @@ private:
     }
 
     // MIDI, MP3 and WAV export: Save As with the automatic name "Key Scale BPM - Name" filled in
-    // (plus "... Bass.mid" next to it when Bass is on). Pick any folder, change the name if you like, press Save.
+    // (plus "... Bass.mid", "... Counter.mid" and "... All Parts.mid" next to it when those parts exist).
+    // The files are written on a background thread while the save panel shows a progress bar, so the
+    // write functions only use the processor and a copy of the clip.
+    static juce::Array<juce::File> midiFilesWritten (const juce::File& f)
+    {
+        juce::Array<juce::File> out;
+        for (auto& x : { f, ClipIO::bassFileFor (f), ClipIO::counterFileFor (f), ClipIO::allPartsFileFor (f) })
+            if (x.existsAsFile()) out.add (x);
+        return out;
+    }
+
+    std::function<void (const juce::String&)> statusReporter()
+    {
+        juce::Component::SafePointer<MainView> safe (this);
+        return [safe] (const juce::String& msg) { if (safe != nullptr) safe->status (msg); };
+    }
+
     void exportMidi()
     {
         stopForSave();
         SaveFolder::saveAs (chooser, this, mobile, "Save MIDI",
             ClipIO::safeFileName (proc.exportBaseName()) + ".mid",
-            [this] (const juce::File& f) -> juce::Array<juce::File>
+            [pp = &proc, c = proc.getClip()] (const juce::File& f) -> juce::Array<juce::File>
             {
-                if (! proc.exportMidi (f)) return {};
-                juce::Array<juce::File> out { f };
-                const auto bf = ClipIO::bassFileFor (f);
-                if (bf.existsAsFile()) out.add (bf);
-                return out;
+                if (! pp->exportClipMidi (c, f)) return {};
+                return midiFilesWritten (f);
             },
-            [this] (const juce::String& msg) { status (msg); });
+            statusReporter());
     }
 
     void exportAudio (const juce::String& ext)
     {
         stopForSave();
+        const bool loop = proc.apvts.getRawParameterValue (IDs::loop)->load() > 0.5f;
+        status ("Choose where to save the " + ext.toUpperCase() + "...");
         SaveFolder::saveAs (chooser, this, mobile, "Save " + ext.toUpperCase(),
             ClipIO::safeFileName (proc.exportBaseName()) + "." + ext,
-            [this] (const juce::File& f) -> juce::Array<juce::File>
+            [pp = &proc, c = proc.getClip(), loop] (const juce::File& f) -> juce::Array<juce::File>
             {
-                status ("Rendering " + f.getFileName() + "...");
-                const bool loop = proc.apvts.getRawParameterValue (IDs::loop)->load() > 0.5f;
-                if (! proc.exportAudio (f, loop ? 2 : 1, 5.0)) return {};
+                if (! pp->exportClipAudio (c, f, loop ? 2 : 1, 5.0)) return {};
                 return { f };
             },
-            [this] (const juce::String& msg) { status (msg); });
+            statusReporter());
+    }
+
+    /** MP3 + MIDI: one Save As, both files (and the part MIDI files) with the same name. */
+    void exportMp3AndMidi()
+    {
+        stopForSave();
+        const bool loop = proc.apvts.getRawParameterValue (IDs::loop)->load() > 0.5f;
+        SaveFolder::saveAs (chooser, this, mobile, "Save MP3 + MIDI",
+            ClipIO::safeFileName (proc.exportBaseName()) + ".mp3",
+            [pp = &proc, c = proc.getClip(), loop] (const juce::File& f) -> juce::Array<juce::File>
+            {
+                const auto mid = f.withFileExtension (".mid");
+                juce::Array<juce::File> out;
+                if (pp->exportClipMidi (c, mid)) out.addArray (midiFilesWritten (mid));
+                if (pp->exportClipAudio (c, f, loop ? 2 : 1, 5.0)) out.insert (0, f);
+                return out;
+            },
+            statusReporter());
     }
 
     void showBarMenu()
@@ -1402,20 +1488,29 @@ ArpventchaEditor::ArpventchaEditor (ArpventchaProcessor& p) : AudioProcessorEdit
             proc.sendChangeMessage();
         }
         if (juce::SystemStats::getEnvironmentVariable ("ARPV_BASS", {}).isNotEmpty()) { proc.setBassOn (true); view->firstLayoutDone(); }
+        const int modeEnv = juce::SystemStats::getEnvironmentVariable ("ARPV_GENMODE", "0").getIntValue();   // 1 = Arp ... 6 = Song
+        if (modeEnv > 0)
+        {
+            proc.setGenMode (genModeFromInt (modeEnv - 1));
+            proc.setGenStyle (0);
+            proc.generateNew (false);
+            view->syncFromProcessor();
+            view->firstLayoutDone();
+        }
         const int moodEnv = juce::SystemStats::getEnvironmentVariable ("ARPV_MOOD", "0").getIntValue();   // 1 = first mood
         if (moodEnv > 0) { proc.pickMood (moodEnv - 1); view->syncFromProcessor(); }
         const int barEnv = juce::SystemStats::getEnvironmentVariable ("ARPV_BAR", "0").getIntValue();
         if (barEnv > 0) { proc.setSelectedBar (barEnv - 1); proc.rollDice(); }
         const auto dialogEnv = juce::SystemStats::getEnvironmentVariable ("ARPV_DIALOG", {});
         if (dialogEnv.startsWith ("save"))
-            juce::Timer::callAfterDelay (1200, [this] { view->testSaveDialog(); });
-        if (dialogEnv == "savego")   // press Save in the panel (self-test of the export)
+            juce::Timer::callAfterDelay (1200, [this, mp3 = dialogEnv.contains ("mp3")] { view->testSaveDialog (mp3); });
+        if (dialogEnv.endsWith ("go"))   // press Save in the panel (self-test of the export)
             juce::Timer::callAfterDelay (1800, [this]
             {
                 if (auto* panel = view->getChildComponent (view->getNumChildComponents() - 1))
                     panel->keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
             });
-        juce::Timer::callAfterDelay (2500, [this, snap]
+        juce::Timer::callAfterDelay (juce::jmax (2500, juce::SystemStats::getEnvironmentVariable ("ARPV_SNAPDELAY", "0").getIntValue()), [this, snap]
         {
             const bool mob = view->isMobile();
             if (! mob) proc.uiScale = 1.0f;          // the view is captured at 100 %

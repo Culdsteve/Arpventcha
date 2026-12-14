@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(Arpventcha VERSION 1.10.0 LANGUAGES C CXX)
+project(Arpventcha VERSION 1.11.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -70,6 +70,7 @@ set(ARPV_ENGINE_SOURCES
     Source/Engine/Clip.cpp
     Source/Engine/NameGenerator.cpp
     Source/Engine/Generator.cpp
+    Source/Engine/Song.cpp
     Source/Engine/ExtraModes.cpp
     Source/Engine/ModeTables.cpp
     Source/Engine/HostedPresets.cpp

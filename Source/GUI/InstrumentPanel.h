@@ -61,7 +61,16 @@ private:
     /** Scan for VST3: searches the VST3 folders and the iPhone / iPad file structure (see PluginScan),
         then checks each .vst3 found and adds the instruments to the list. extraPlaces: searched first. */
     void scanForVst3 (std::vector<PluginScan::Place> extraPlaces = {});
-    void addVst3Files (juce::StringArray files, int index, int added, int placesSearched, bool timedOut);
+    /** A .vst3 file / bundle: add it and load it; a folder: remember it and scan it. */
+    void loadOrScan (const juce::File&);
+    struct Vst3Check
+    {
+        PluginScan::Found found;
+        int index = 0, added = 0, placesSearched = 0;
+        bool timedOut = false;
+        juce::StringArray failed;   // "Name: reason"
+    };
+    void addVst3Files (std::shared_ptr<Vst3Check>);
     juce::AudioPluginFormat* vst3Format() const;
     void loadAsync (const juce::PluginDescription&);
     void openEditor();

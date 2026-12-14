@@ -83,7 +83,8 @@ public:
         selected bar). Returns the inversion per bar (-1 = unchanged), empty when bar 1 has no notes. */
     std::vector<int> makeInversions();
     void rollDice();
-    void setGenMode (arp::GenMode m) { genMode = m; }
+    /** Theme and Song turn Bass and Counter on when you switch to them. */
+    void setGenMode (arp::GenMode m);
     arp::GenMode getGenMode() const { return genMode; }
     void setGenStyle (int s) { genStyle = s; }
     /** Theme mode: choose a mood. Its scale, tempo and progression are applied (each unless locked),
@@ -100,6 +101,20 @@ public:
     void setBassOn (bool on);
     /** Rebuilds (or clears, when bass is off) the bass of `c` from its notes and progression. */
     void refreshBass (arp::Clip& c) const;
+
+    // ---- counter melody: while on, every generated clip gets a counter line (Clip::counter)
+    bool isCounterOn() const { return counterOn; }
+    void setCounterOn (bool on);
+    void refreshCounter (arp::Clip& c) const;
+    /** Rebuilds bass and counter (each only where it is on and where the arrangement lets it play). */
+    void refreshParts (arp::Clip& c) const { refreshBass (c); refreshCounter (c); }
+
+    // ---- the bass and the counter play on their own built-in instruments (MIDI channels 2 and 3)
+    enum Part { bassPart = 0, counterPart = 1 };
+    /** Built-in presets offered for the part (bass: bass-like instruments first; counter: melodic ones). */
+    static juce::StringArray partPresetNames (int part);
+    juce::String getPartPreset (int part) const { return part == bassPart ? bassPresetName : counterPresetName; }
+    void setPartPreset (int part, const juce::String& name);
 
     // ---- bar select: while a bar is selected (0-based; -1 = all), it is the only bar that changes
     int getSelectedBar() const { return selectedBar; }
@@ -252,6 +267,13 @@ private:
     std::vector<std::shared_ptr<const arp::Clip>> retired;   // keeps audio-side clips alive
     arp::ArpPlayer player;
     arp::HybridSynth synth;
+    arp::HybridSynth bassSynth, counterSynth;
+    std::shared_ptr<const arp::SynthParams> bassParams, counterParams;   // atomic_load / atomic_store
+    juce::String bassPresetName { "Double Bass (pizz.)" }, counterPresetName { "Solo Cello" };
+    juce::MidiBuffer mainMidi, bassMidi, counterMidi;
+    juce::AudioBuffer<float> partBuffer;
+    /** Gain of the bass / counter instrument under the melody. */
+    static constexpr float bassGainDb = -2.0f, counterGainDb = -4.0f;
     arp::GenMode genMode = arp::GenMode::Arp;
     int genStyle = 0, genSection = 0;
     juce::int64 seed = 1;
@@ -270,7 +292,7 @@ private:
     void parameterChanged (const juce::String&, float) override;
     void pushClipToAudio();
     arp::Clip postProcess (arp::Clip, juce::int64 seed, int noteLen = -1) const;   // -1 = current note length
-    bool bassOn = false;
+    bool bassOn = false, counterOn = false;
     int noteLength = 0;
     int selectedBar = -1;
     arp::Clip confine (arp::Clip) const;   // keeps everything but the selected bar from the current clip

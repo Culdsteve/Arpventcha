@@ -23,6 +23,16 @@ INSTALL
     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Arpventcha Mobile.vst3"
     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"Arpventcha Mobile.component"
 
+NEW IN 1.11
+  - Counter button: a counter melody on its own instrument (box next to it). Bass has its own
+    instrument too (Double Bass, Low Strings, Cello Section, Tuba...).
+  - Song mode (in the Arpeggio / Motif / Theme... drop-down): intro, verses, repeated chorus around one
+    main theme, bridge, ending; melody, bass and counter take turns.
+  - 30 new synth presets; guitar, harp and pluck presets are softer.
+  - Progress bar under Save / Cancel while exporting, and an MP3+MIDI button.
+  - Scan for VST3 inside StudioPort searches next to Arpventcha's own plug-in folder and the host's
+    storage, and lists plug-ins it found but could not load (with the reason).
+
 NEW IN 1.10
   - VST3 page: "Scan for AUv3..." finds the AUv3 instruments installed on the iPhone, iPad or
     Mac it runs on (it replaces "Load AUv3..." and "Load AUv3 using AUM..."). Pick one from the

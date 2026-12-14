@@ -21,6 +21,12 @@ namespace Themes
         auto c = t.note.withRotatedHue (0.5f);
         return c.withSaturation (juce::jmax (0.55f, c.getSaturation())).withBrightness (juce::jmax (0.75f, c.getBrightness()));
     }
+    /** Counter melody notes: a third hue, between the note colour and the bass colour. */
+    inline juce::Colour counterColour (const Theme& t)
+    {
+        auto c = t.note.withRotatedHue (0.25f);
+        return c.withSaturation (juce::jmax (0.5f, c.getSaturation())).withBrightness (juce::jmax (0.8f, c.getBrightness()));
+    }
 }
 
 class FantasyLookAndFeel : public juce::LookAndFeel_V4

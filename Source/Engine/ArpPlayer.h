@@ -66,6 +66,8 @@ public:
         double speed = 1.0;
         bool recording = false;
         int outChannel = 1;
+        int bassChannel = 2;            // the bass track plays on its own channel (its own instrument)
+        int counterChannel = 3;         // so does the counter melody
         bool restartOnRelease = true;   // releasing every key returns the motif to its start
         int octave = 0;                 // -3 .. +3
         int strumType = 0;              // StrumType
@@ -96,7 +98,8 @@ public:
     RecordFifo recordFifo;
 
 private:
-    struct Active { int pitch; double samplesLeft; bool bass = false; };
+    /** channel 0 = the melody (Settings::outChannel); bass / counter notes carry their own channel. */
+    struct Active { int pitch; double samplesLeft; int channel = 0; };
     struct Pending { int pitch; float vel; double lenSamples; double due; double clipPos; double strumBeats; };
     struct GroupNote { int pitch; float vel; double lenBeats; };
 
@@ -118,7 +121,7 @@ private:
     std::array<std::atomic<bool>, 128> activeFlags {};
 
     void noteOn (juce::MidiBuffer& out, int pitch, float vel, double lenSamples, int offset, const Settings&, double beatAt, double clipPosAt,
-                 double strumBeats = 0.0, bool bass = false);
+                 double strumBeats = 0.0, int partChannel = 0);
     void emitGroup (juce::MidiBuffer& out, int offset, int s0, int s1, double rate, double beatsPerSample,
                     const Settings&, double clipPosAt, double clipLen);
     void advance (juce::MidiBuffer& out, int s0, int s1, double beatsPerSample, const Settings&);

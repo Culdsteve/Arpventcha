@@ -18,6 +18,21 @@ namespace PluginScan
         int depth = 4;   // how many folder levels below dir are searched
     };
 
+    /** The scan result: .vst3 files, and the plugin files that cannot be used here (AU v2 .component and
+        VST2 .vst bundles), so the user can tell "not found" from "found but not loadable". */
+    struct Found
+    {
+        juce::StringArray vst3, components, vst2;
+    };
+
+    /** Why a .vst3 bundle cannot load here, as far as its files tell (no Mac binary, Intel-only, ...);
+        empty when nothing looks wrong. */
+    juce::String vst3Problem (const juce::File& bundle);
+
+    /** The folder Arpventcha's own plugin bundle (or app) is in. Hosts such as StudioPort keep imported
+        plugins side by side, so the scan searches around it. */
+    juce::File ownBundle();
+
     /** True when this code runs inside an iPhone / iPad app (also the Mac plugin hosted on iOS). */
     bool runningOnIPhoneOrIPad();
 
@@ -34,7 +49,7 @@ namespace PluginScan
     {
     public:
         Vst3Finder (std::vector<Place>, std::function<void (const juce::String& place)> progress,
-                    std::function<void (juce::StringArray files, int placesSearched, bool timedOut)> done);
+                    std::function<void (Found found, int placesSearched, bool timedOut)> done);
         ~Vst3Finder() override;
 
     private:
@@ -43,8 +58,8 @@ namespace PluginScan
 
         std::vector<Place> places;
         std::function<void (const juce::String&)> progress;
-        std::function<void (juce::StringArray, int, bool)> done;
-        juce::StringArray found;
+        std::function<void (Found, int, bool)> done;
+        Found found;
         std::set<juce::String> visited;
         juce::uint32 deadline = 0;
         bool timedOut = false;

@@ -52,6 +52,7 @@ jobs:
           Copy-Item PROMPT-UPDATE-1.8.md $out/
           Copy-Item PROMPT-UPDATE-1.9.md $out/
           Copy-Item PROMPT-UPDATE-1.10.md $out/
+          Copy-Item PROMPT-UPDATE-1.11.md $out/
           Compress-Archive -Path "$out/*" -DestinationPath Arpventcha-Windows-x64.zip -Force
 
       # The zip is published as a release asset below; no workflow artifact is stored
@@ -60,22 +61,26 @@ jobs:
       - name: Publish GitHub release (latest)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.10.${{ github.run_number }}
-          name: Arpventcha 1.10.${{ github.run_number }}
+          tag_name: v1.11.${{ github.run_number }}
+          name: Arpventcha 1.11.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           make_latest: true
           body: |
-            Arpventcha 1.10 — ambient fantasy arpeggio & motif generator. **Mobile update**:
-            - **New: the native iPhone / iPad app** (`Arpventcha-iOS.ipa`). It scans the AUv3 instruments installed
-              on the device the way AUM and Cubasis do, plays the generated MIDI through them, and opens each
-              synth's own screen.
-            - **AUv3 instruments are found again**: the scan asks the system's AUv3 registry (what AUM shows) and
-              waits for the app extensions to register.
-            - **Scan for AUv3...** replaces "Load AUv3..." and "Load AUv3 using AUM...": it scans the iPhone, iPad
-              or Mac for AUv3 instruments, lists them by maker and adds them to the instrument list.
-            - **Scan for VST3...** (mobile layout / on iPhone / iPad) also searches the iPhone / iPad file structure (Files: On My iPhone / iPad, iCloud
-              Drive, app Documents) and on the Mac iCloud Drive and iPhone / iPad app folders. **Load .vst3 File...**
-              accepts a folder to scan.
+            Arpventcha 1.11 — ambient fantasy arpeggio & motif generator. **Mobile update**:
+            - **Counter** button: a counter melody that answers the melody, on its own instrument (Solo Cello,
+              Viola, flutes, clarinet, choir...). MIDI export adds "... Counter.mid" and "... All Parts.mid".
+            - **Bass instruments**: the bass plays on its own instrument (Double Bass pizz. / bowed, Low Strings,
+              Cello Section, Warm Sub Bass, Tuba & Low Brass, Bass Harp, Fretless Bass...).
+            - **Song** mode: intro, verses, a repeated chorus built on one main theme (lightly varied on each
+              return), bridge and ending. Melody, bass and counter take turns. Theme and Song switch Bass and
+              Counter on.
+            - **30 new synth presets** (Guitar, Woodwind & Brass, Bass and World categories, more strings and
+              choirs). The guitar, harp and pluck presets are much softer.
+            - **Progress bar** under Save / Cancel while MIDI / MP3 / WAV export, and an **MP3+MIDI** button.
+            - **Plug-in scan inside StudioPort**: Scan for VST3 searches around Arpventcha's own plug-in folder
+              and the host's storage, and reports plug-ins it found but could not load (with the reason), AU
+              .component and VST2 files. Arpventcha no longer lists itself.
+            1.10: the native iPhone / iPad app (AUv3 hosting like AUM), Scan for AUv3, VST3 scan of iPhone / iPad folders.
             1.9: Stop always stops, export is a Save As with the Arpventcha file name, AUv3 hosting, wider scroll bar.
             1.8: the **mobile layout** (pages across the top, big controls) and Android.
             1.7: **Theme** moods, **Groove** and **Phrase** modes, VST3 **Random Preset** with a lock.
@@ -104,7 +109,7 @@ jobs:
     runs-on: macos-15
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: v1.10.${{ github.run_number }}
+      TAG: v1.11.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -203,7 +208,7 @@ jobs:
     runs-on: macos-15
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: v1.10.${{ github.run_number }}
+      TAG: v1.11.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -243,8 +248,8 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: v1.10.${{ github.run_number }}
-      VERSION: 1.10.${{ github.run_number }}
+      TAG: v1.11.${{ github.run_number }}
+      VERSION: 1.11.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 

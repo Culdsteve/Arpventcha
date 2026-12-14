@@ -1,6 +1,7 @@
 #include "SaveFolder.h"
 #include "Widgets.h"
 #include "../Engine/Clip.h"
+#include "../Engine/OfflineRenderer.h"
 
 namespace arp
 {
@@ -214,9 +215,10 @@ public:
         addAndMakeVisible (browser);
         okBtn.setButtonText (okText());
         okBtn.onClick = [this] { confirm(); };
-        cancelBtn.onClick = [this] { finish ({}); };
+        cancelBtn.onClick = [this] { if (! busy) finish ({}); };
         addAndMakeVisible (okBtn);
         addAndMakeVisible (cancelBtn);
+        addChildComponent (progressBar);
 
         const auto docs = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
         const std::vector<std::pair<juce::String, juce::File>> places {
@@ -264,6 +266,13 @@ public:
         auto r = box.reduced (12);
         titleLabel.setFont (juce::Font (juce::FontOptions ((wide ? 17.0f : 22.0f) * b, juce::Font::bold)));
         auto bottom = r.removeFromBottom (rowH);
+        if (save)
+        {
+            // the export progress bar sits below Save / Cancel
+            progressBar.setBounds (bottom);
+            r.removeFromBottom (gap);
+            bottom = r.removeFromBottom (rowH);
+        }
         cancelBtn.setBounds (bottom.removeFromLeft (bottom.getWidth() / 2).reduced (gap / 2, 0));
         okBtn.setBounds (bottom.reduced (gap / 2, 0));
         r.removeFromBottom (gap);
@@ -288,8 +297,32 @@ public:
         browser.setBounds (r);
     }
 
+    /** Save mode: the panel stays open while the files are written; the progress bar shows how far it got.
+        Call close() when done. */
+    void startBusy()
+    {
+        busy = true;
+        progressValue = 0.0;
+        progressBar.setVisible (true);
+        okBtn.setButtonText ("Saving...");
+        okBtn.setEnabled (false);
+        cancelBtn.setEnabled (false);
+        browser.setEnabled (false);
+        for (auto* p : placeBtns) p->setEnabled (false);
+        busyTimer.owner = this;
+        busyTimer.startTimerHz (20);
+    }
+    void close()
+    {
+        busyTimer.stopTimer();
+        delete this;
+    }
+    /** Called with the chosen file (save mode) instead of closing the panel. */
+    std::function<void (const juce::File&)> onSaveChosen;
+
     bool keyPressed (const juce::KeyPress& k) override
     {
+        if (busy) return true;
         if (k == juce::KeyPress::escapeKey) { finish ({}); return true; }
         if (k == juce::KeyPress::returnKey) { confirm(); return true; }
         return false;
@@ -308,6 +341,14 @@ private:
     juce::Rectangle<int> box;
     std::function<void (const juce::File&)> callback;
     juce::File pendingReplace;
+    bool busy = false;
+    double progressValue = 0.0;
+    juce::ProgressBar progressBar { progressValue };
+    struct BusyTimer : juce::Timer
+    {
+        FilePanel* owner = nullptr;
+        void timerCallback() override { if (owner != nullptr) owner->progressValue = juce::jlimit (0.0, 1.0, (double) OfflineRenderer::Progress::get()); }
+    } busyTimer;
 
     void componentMovedOrResized (juce::Component&, bool, bool) override { setBounds (hostComp.getLocalBounds()); }
 
@@ -345,6 +386,7 @@ private:
             }
         }
         else if (! f.existsAsFile()) return;
+        if (save && onSaveChosen) { auto cb = onSaveChosen; cb (f); return; }
         finish (f);
     }
 
@@ -363,11 +405,72 @@ private:
     }
 };
 
-void writeAndSave (const juce::File& chosen, std::function<juce::Array<juce::File> (const juce::File&)> write,
-                   std::function<void (const juce::String&)> done)
+/** Shown over the plugin window while an export started from the system Save dialog is written. */
+class ProgressPanel : public juce::Component, private juce::Timer
 {
-    const auto tmp = freshTempDir();
-    const auto files = write (tmp.getChildFile (chosen.getFileName()));
+public:
+    ProgressPanel (juce::Component& host, const juce::String& title)
+    {
+        label.setText (title, juce::dontSendNotification);
+        label.setJustificationType (juce::Justification::centred);
+        addAndMakeVisible (label);
+        addAndMakeVisible (bar);
+        host.addAndMakeVisible (this);
+        setBounds (host.getLocalBounds());
+        toFront (false);
+        startTimerHz (20);
+    }
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (juce::Colours::black.withAlpha (0.45f));
+        g.setColour (findColour (juce::ResizableWindow::backgroundColourId).brighter (0.06f));
+        g.fillRoundedRectangle (box.toFloat(), 12.0f);
+        g.setColour (findColour (juce::TextButton::buttonOnColourId).withAlpha (0.8f));
+        g.drawRoundedRectangle (box.toFloat().reduced (1.0f), 12.0f, 2.0f);
+    }
+    void resized() override
+    {
+        const float b = boostOf (*this);
+        const int rowH = juce::roundToInt (34 * b);
+        box = getLocalBounds().withSizeKeepingCentre (juce::jmin (getWidth() - 20, juce::roundToInt (460 * b)), rowH * 2 + 40);
+        auto r = box.reduced (14);
+        label.setFont (juce::Font (juce::FontOptions (16.0f * b, juce::Font::bold)));
+        label.setBounds (r.removeFromTop (rowH));
+        r.removeFromTop (6);
+        bar.setBounds (r.removeFromTop (rowH));
+    }
+private:
+    juce::Label label;
+    double value = 0.0;
+    juce::ProgressBar bar { value };
+    juce::Rectangle<int> box;
+    void timerCallback() override { value = juce::jlimit (0.0, 1.0, (double) OfflineRenderer::Progress::get()); }
+};
+
+std::atomic<bool>& exportRunning()
+{
+    static std::atomic<bool> running { false };
+    return running;
+}
+
+/** Runs write() on a background thread (rendering can take a while), then, on the message thread,
+    finished (files) - files is empty when it failed. */
+void runInBackground (const juce::File& target, std::function<juce::Array<juce::File> (const juce::File&)> write,
+                      std::function<void (const juce::Array<juce::File>&)> finished)
+{
+    OfflineRenderer::Progress::reset();
+    const bool launched = juce::Thread::launch ([target, write, finished]
+    {
+        auto files = write (target);
+        juce::MessageManager::callAsync ([files, finished] { finished (files); });
+    });
+    if (! launched) finished (write (target));   // no thread: do it here
+}
+
+/** Copies the written files from the temporary folder next to `chosen` and reports. */
+void deliver (const juce::File& chosen, const juce::File& tmp, const juce::Array<juce::File>& files,
+              std::function<void (const juce::String&)> done)
+{
     if (files.isEmpty()) { tmp.deleteRecursively(); done ("Export failed"); return; }
     const Target t { juce::URL (chosen.getParentDirectory()) };
     juce::String err;
@@ -378,6 +481,32 @@ void writeAndSave (const juce::File& chosen, std::function<juce::Array<juce::Fil
     juce::StringArray names;
     for (auto& f : files) names.add (f.getFileName());
     done ("Saved " + names.joinIntoString (" + ") + "  to  " + t.displayName() + (err.isNotEmpty() ? "  (" + err + ")" : juce::String()));
+}
+
+/** Writes in the background, with the progress shown by `panel` (the in-window Save panel) or by a
+    progress overlay on `host`. */
+void writeAndSave (const juce::File& chosen, std::function<juce::Array<juce::File> (const juce::File&)> write,
+                   std::function<void (const juce::String&)> done, juce::Component* host, FilePanel* panel = nullptr)
+{
+    if (exportRunning().exchange (true))
+    {
+        if (panel != nullptr) panel->close();
+        done ("Busy: the previous export is still being written");
+        return;
+    }
+    juce::Component::SafePointer<FilePanel> panelPtr (panel);
+    juce::Component::SafePointer<juce::Component> overlay;
+    if (panel != nullptr) panel->startBusy();
+    else if (host != nullptr) overlay = new ProgressPanel (*host, "Saving " + chosen.getFileName() + "...");
+    const auto tmp = freshTempDir();
+    runInBackground (tmp.getChildFile (chosen.getFileName()), write,
+        [chosen, tmp, done, panelPtr, overlay] (const juce::Array<juce::File>& files)
+        {
+            exportRunning() = false;
+            if (panelPtr != nullptr) panelPtr->close();
+            if (overlay != nullptr) delete overlay.getComponent();
+            deliver (chosen, tmp, files, done);
+        });
 }
 } // namespace
 
@@ -395,37 +524,47 @@ void saveAs (std::unique_ptr<juce::FileChooser>& holder, juce::Component* from, 
         if (auto* host = overlayHostFor (from))
         {
             const auto start = (folder.isLocal() ? folder.localDir() : ClipIO::userSubDir ("Exports")).getChildFile (fileName);
-            new FilePanel (*host, title, FilePanel::Mode::save, start, "*" + ext, [write, done, ensureExt] (const juce::File& f)
+            auto* panel = new FilePanel (*host, title, FilePanel::Mode::save, start, "*" + ext, [] (const juce::File&) {});
+            juce::Component::SafePointer<FilePanel> sp (panel);
+            panel->onSaveChosen = [write, done, ensureExt, sp] (const juce::File& f)
             {
-                if (f != juce::File()) writeAndSave (ensureExt (f), write, done);
-            });
+                if (sp != nullptr) writeAndSave (ensureExt (f), write, done, nullptr, sp.getComponent());
+            };
             return;
         }
    #else
-    juce::ignoreUnused (from, inWindow);
+    juce::ignoreUnused (inWindow);
    #endif
 
+    juce::Component::SafePointer<juce::Component> host (overlayHostFor (from));
     const auto startDir = folder.isLocal() ? folder.localDir() : juce::File();
     holder = std::make_unique<juce::FileChooser> (title, startDir != juce::File() ? startDir.getChildFile (fileName) : juce::File(), "*" + ext);
     holder->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
                              | juce::FileBrowserComponent::warnAboutOverwriting,
-        [write, done, ensureExt, fileName] (const juce::FileChooser& fc)
+        [write, done, ensureExt, fileName, host] (const juce::FileChooser& fc)
         {
             const auto url = fc.getURLResult();
             if (url.isEmpty()) return;
-            if (url.isLocalFile()) { writeAndSave (ensureExt (url.getLocalFile()), write, done); return; }
+            if (url.isLocalFile()) { writeAndSave (ensureExt (url.getLocalFile()), write, done, host.getComponent()); return; }
            #if JUCE_ANDROID
             // a document the system picker created: write the main file into it
+            if (exportRunning().exchange (true)) { done ("Busy: the previous export is still being written"); return; }
+            juce::Component::SafePointer<juce::Component> overlay;
+            if (host != nullptr) overlay = new ProgressPanel (*host, "Saving...");
             const auto tmp = freshTempDir();
-            const auto files = write (tmp.getChildFile (fileName));
-            const auto doc = juce::AndroidDocument::fromDocument (url);
-            std::unique_ptr<juce::OutputStream> os (doc.hasValue() ? doc.createOutputStream() : nullptr);
-            juce::FileInputStream in (files.isEmpty() ? juce::File() : files.getFirst());
-            if (os == nullptr || ! in.openedOk()) { tmp.deleteRecursively(); done ("Export failed"); return; }
-            os->writeFromInputStream (in, -1);
-            os->flush();
-            tmp.deleteRecursively();
-            done ("Saved " + doc.getInfo().getName());
+            runInBackground (tmp.getChildFile (fileName), write, [url, tmp, done, overlay] (const juce::Array<juce::File>& files)
+            {
+                exportRunning() = false;
+                if (overlay != nullptr) delete overlay.getComponent();
+                const auto doc = juce::AndroidDocument::fromDocument (url);
+                std::unique_ptr<juce::OutputStream> os (doc.hasValue() ? doc.createOutputStream() : nullptr);
+                juce::FileInputStream in (files.isEmpty() ? juce::File() : files.getFirst());
+                if (os == nullptr || ! in.openedOk()) { tmp.deleteRecursively(); done ("Export failed"); return; }
+                os->writeFromInputStream (in, -1);
+                os->flush();
+                tmp.deleteRecursively();
+                done ("Saved " + doc.getInfo().getName());
+            });
            #else
             done ("Export failed: that location can't be written");
            #endif
@@ -455,6 +594,21 @@ void chooseFolder (std::unique_ptr<juce::FileChooser>& holder, juce::Component* 
     juce::ignoreUnused (from, inWindow);
    #endif
     choose (holder, title, onChosen);
+}
+
+bool browseInWindow (juce::Component* from, const juce::String& title, const juce::File& startDir,
+                     std::function<void (const juce::File&)> onChosen)
+{
+   #if JUCE_ANDROID || JUCE_IOS
+    juce::ignoreUnused (from, title, startDir, onChosen);
+    return false;
+   #else
+    auto* host = overlayHostFor (from);
+    if (host == nullptr) return false;
+    new FilePanel (*host, title, FilePanel::Mode::folder, startDir.isDirectory() ? startDir : juce::File::getSpecialLocation (juce::File::userHomeDirectory),
+                   "*", [onChosen] (const juce::File& f) { if (f.exists()) onChosen (f); });
+    return true;
+   #endif
 }
 
 void openFile (std::unique_ptr<juce::FileChooser>& holder, juce::Component* from, bool inWindow,

@@ -4,6 +4,15 @@
 
 namespace arp::OfflineRenderer
 {
+namespace Progress
+{
+    static std::atomic<float> value { 0.0f }, from { 0.0f }, to { 1.0f };
+    void reset() { value = 0.0f; from = 0.0f; to = 1.0f; }
+    void stage (float a, float b) { from = a; to = b; value = juce::jmax (value.load(), a); }
+    void update (float f) { value = juce::jmax (value.load(), from + (to - from) * juce::jlimit (0.0f, 1.0f, f)); }
+    float get() { return value.load(); }
+}
+
 juce::AudioBuffer<float> render (const Clip& clip, const SynthParams& sp, const FxParams& fp, const RenderOptions& o)
 {
     constexpr int block = 512;
@@ -70,22 +79,17 @@ Clip bake (const Clip& clip, ArpPlayer::Settings st, int passes, double sr)
 {
     // The melody is baked with every performance setting; the bass is baked on its own as written
     // (no chord, no strum) so it stays a separate track.
-    Clip melody = clip;
-    melody.bass.clear();
+    Clip melody = ClipIO::melodyClip (clip);
     Clip out = bakeMelody (melody, st, passes, sr);
-    if (! clip.bass.empty())
-    {
-        Clip b = clip;
-        b.notes = clip.bass;
-        b.bass.clear();
-        auto bs = st;
-        bs.chordMode = false;
-        bs.strumType = 0;
-        bs.strumMs = 0.0;
-        bs.strumVary = 0.0f;
-        out.bass = bakeMelody (b, bs, passes, sr).notes;
-        out.sortNotes();
-    }
+    auto bs = st;
+    bs.chordMode = false;
+    bs.strumType = 0;
+    bs.strumMs = 0.0;
+    bs.strumVary = 0.0f;
+    if (! clip.bass.empty())   out.bass    = bakeMelody (ClipIO::bassClip (clip), bs, passes, sr).notes;
+    if (! clip.counter.empty()) out.counter = bakeMelody (ClipIO::counterClip (clip), bs, passes, sr).notes;
+    out.arrangement.clear();   // baked: the notes already follow it
+    out.sortNotes();
     return out;
 }
 
@@ -175,6 +179,7 @@ juce::AudioBuffer<float> renderDry (const Clip& baked, const SynthParams& sp, do
         tmp.clear();
         synth.renderNextBlock (tmp, midi, 0, n);
         for (int ch = 0; ch < 2; ++ch) out.copyFrom (ch, pos, tmp, ch, 0, n);
+        if ((pos / block) % 32 == 0) Progress::update ((float) pos / (float) juce::jmax (1, total));
     }
     return out;
 }
@@ -203,6 +208,7 @@ juce::AudioBuffer<float> mixAndMaster (const std::vector<juce::AudioBuffer<float
         for (int ch = 0; ch < 2; ++ch) tmp.copyFrom (ch, 0, mix, ch, pos, n);
         fx.process (tmp, fp, bpm, fxEnabled);
         for (int ch = 0; ch < 2; ++ch) mix.copyFrom (ch, pos, tmp, ch, 0, n);
+        if ((pos / block) % 32 == 0) Progress::update ((float) pos / (float) juce::jmax (1, total));
     }
     return mix;
 }
