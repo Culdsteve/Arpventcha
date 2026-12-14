@@ -103,10 +103,12 @@ jobs:
             demos/*.mid
 
   # Universal (Apple silicon + Intel) app, VST3 and Audio Unit, added to the same release.
-  # (macos-14 resolves to an unavailable runner configuration on this account; macos-15 works.)
+  # (macos-14 resolves to an unavailable runner configuration on this account. The Apple-silicon
+  # macos-15 runners were often not available for this public repository, so the Intel image is used:
+  # Xcode there still builds the arm64 + x86_64 universal binaries and the iOS app.)
   macos:
     needs: windows
-    runs-on: macos-15
+    runs-on: macos-15-intel
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: v1.11.${{ github.run_number }}
@@ -205,7 +207,7 @@ jobs:
   # device, the way AUM and Cubasis do. Built unsigned (no Apple Developer account in CI) as an .ipa that
   # is installed with a sideloading tool (Sideloadly, AltStore), which signs it with your Apple ID.
   ios:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: v1.11.${{ github.run_number }}
