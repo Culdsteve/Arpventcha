@@ -1,0 +1,25 @@
+# Arpventcha Web
+
+Arpventcha Mobile as a web page: https://culdsteve.github.io/arpventcha/
+
+The real Arpventcha engine (generator, Song mode, bass, counter melody, the hybrid synth and its presets,
+FX and mixer, MIDI / MP3 / WAV export) compiled to WebAssembly. It runs entirely in the browser, in a
+Web Worker; nothing is uploaded. Ideas you keep are stored on the device (localStorage).
+
+On a phone: open the link, then Share → Add to Home Screen (iPhone) or ⋮ → Install app (Android).
+
+Not in the web version: hosting VST3 / AUv3 plugins (e.g. Spire), use inside StudioPort or a DAW,
+and live MIDI in/out (iPhone Safari has no Web MIDI).
+
+## Build
+
+    source /path/to/emsdk/emsdk_env.sh      # Emscripten 7.0.5
+    Web/build.sh                            # fetches JUCE 8.0.4, patches it for WebAssembly, builds Web/site
+    python3 -m http.server -d Web/site      # then open http://localhost:8000
+
+- `ArpWeb.cpp`: the engine API the page calls (JSON in / out, mirrors the plugin's processor).
+- `JuceWasmGlue.cpp`, `patch-juce.sh`, `web-prefix.h`: the bits JUCE 8.0.4 lacks for WebAssembly.
+- `www/`: the page (`app.js`), the worker that runs the engine, the offline service worker and icons.
+
+`.github/workflows/web.yml` builds it on every push that touches the engine or `Web/` and publishes
+`Web/site` to the `gh-pages` branch, which GitHub Pages serves.

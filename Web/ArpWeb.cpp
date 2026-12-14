@@ -1,0 +1,616 @@
+// Arpventcha Web: the Arpventcha engine (generator, Song, bass, counter melody, hybrid synth, FX, MIDI and
+// MP3 export) compiled to WebAssembly. It runs in a Web Worker (web/worker.js); the page talks to it with
+// small JSON messages. The logic mirrors ArpventchaProcessor (generate -> rests / loop end -> bass + counter).
+#include <emscripten/bind.h>
+#include <emscripten/val.h>
+#include "Engine/Generator.h"
+#include "Engine/ExtraModes.h"
+#include "Engine/Song.h"
+#include "Engine/Transforms.h"
+#include "Engine/SynthPresets.h"
+#include "Engine/OfflineRenderer.h"
+#include "Engine/NameGenerator.h"
+
+using namespace arp;
+
+namespace
+{
+struct State
+{
+    Clip clip;
+    GenMode mode = GenMode::Theme;
+    int style = 0, section = 0;
+    float density = 0.6f, range = 0.4f, rest = 0.0f, loopEnd = 0.25f;
+    int lengthBars = 4;
+    juce::int64 seed = 1;
+    bool bassOn = true, counterOn = true, fxOn = true, loop = true;
+    juce::String preset { "Elven Aurora" }, bassPreset { "Same as melody" }, counterPreset { "Solo Cello" };
+    std::vector<Clip> history;
+    int historyIndex = -1;
+    juce::Random rng;
+    std::vector<float> audio;   // the last render, interleaved stereo
+    double sampleRate = 44100.0;
+};
+
+State& st()
+{
+    static State s;
+    return s;
+}
+
+juce::var notesVar (const std::vector<Note>& v)
+{
+    juce::Array<juce::var> a;
+    for (auto& n : v)
+        a.add (juce::Array<juce::var> { n.pitch, n.start, n.length, n.velocity });
+    return a;
+}
+
+std::string clipJson()
+{
+    auto& s = st();
+    auto& c = s.clip;
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("name", c.name);
+    o->setProperty ("key", c.key);
+    o->setProperty ("scale", c.scaleIndex);
+    o->setProperty ("bpm", c.bpm);
+    int sig = 0;
+    for (int i = 0; i < (int) Theory::timeSigs().size(); ++i)
+        if (Theory::timeSigs()[(size_t) i].num == c.sig.num && Theory::timeSigs()[(size_t) i].den == c.sig.den) sig = i;
+    o->setProperty ("sig", sig);
+    o->setProperty ("beatsPerBar", c.beatsPerBar());
+    o->setProperty ("progression", Theory::progressionToText (c.progression, c.scale()));
+    juce::Array<juce::var> chords;
+    for (int b = 0; b < c.numBars(); ++b)
+    {
+        const int deg = c.degreeAtBeat (b * c.beatsPerBar() + 1.0e-3);
+        chords.add (Theory::diatonicChordName (c.key, c.scale(), deg));
+    }
+    o->setProperty ("chords", chords);
+    o->setProperty ("lengthBeats", c.lengthBeats);
+    o->setProperty ("notes", notesVar (c.notes));
+    o->setProperty ("bass", notesVar (c.bass));
+    o->setProperty ("counter", notesVar (c.counter));
+    juce::Array<juce::var> arr;
+    for (auto b : c.arrangement) arr.add (b);
+    o->setProperty ("arrangement", arr);
+    o->setProperty ("mode", (int) s.mode);
+    o->setProperty ("style", s.style);
+    o->setProperty ("section", s.section);
+    o->setProperty ("form", s.mode == GenMode::Song ? Song::formNames()[Song::formFor (s.seed)] : juce::String());
+    o->setProperty ("description", ExtraModes::describe (s.mode, s.style));
+    o->setProperty ("canUndo", s.historyIndex > 0);
+    o->setProperty ("canRedo", s.historyIndex + 1 < (int) s.history.size());
+    o->setProperty ("bassOn", s.bassOn);
+    o->setProperty ("counterOn", s.counterOn);
+    o->setProperty ("preset", s.preset);
+    o->setProperty ("bassPreset", s.bassPreset);
+    o->setProperty ("counterPreset", s.counterPreset);
+    o->setProperty ("density", s.density);
+    o->setProperty ("range", s.range);
+    o->setProperty ("rest", s.rest);
+    o->setProperty ("lengthBars", s.lengthBars);
+    o->setProperty ("fxOn", s.fxOn);
+    o->setProperty ("loop", s.loop);
+    return juce::JSON::toString (juce::var (o), true).toStdString();
+}
+
+void commit (Clip c)
+{
+    auto& s = st();
+    c.sortNotes();
+    s.clip = c;
+    if (s.historyIndex + 1 < (int) s.history.size()) s.history.resize ((size_t) s.historyIndex + 1);
+    s.history.push_back (c);
+    if (s.history.size() > 100) s.history.erase (s.history.begin());
+    s.historyIndex = (int) s.history.size() - 1;
+}
+
+void refreshParts (Clip& c)
+{
+    auto& s = st();
+    c.bass.clear();
+    c.counter.clear();
+    if (s.bassOn) { c.bass = Generator::makeBass (c); c.applyArrangement (partBass); }
+    if (s.counterOn) { c.counter = Generator::makeCounter (c, s.seed); c.applyArrangement (partCounter); }
+}
+
+GenParams genParams()
+{
+    auto& s = st();
+    GenParams g;
+    g.mode = s.mode;
+    g.style = s.style;
+    g.section = s.section;
+    g.density = s.density;
+    g.range = s.range;
+    g.lengthBars = s.lengthBars;
+    g.seed = s.seed;
+    g.partsOn = partMelody | (s.bassOn ? partBass : 0) | (s.counterOn ? partCounter : 0);
+    return g;
+}
+
+Clip generated (const Clip& ctx)
+{
+    auto& s = st();
+    Clip c = Generator::generate (ctx, genParams());
+    Generator::applyRests (c, s.rest, s.seed);
+    Generator::applyLoopEnd (c, s.loopEnd * c.beatsPerBar());
+    refreshParts (c);
+    return c;
+}
+
+void applyMoodContext (Clip& c, int mood)
+{
+    const auto m = ExtraModes::moodContext (mood, st().rng);
+    c.scaleIndex = m.scaleIndex;
+    c.bpm = m.bpm;
+    if (m.progression.isNotEmpty()) c.progression = Theory::parseProgression (m.progression);
+}
+
+bool usesMoods (GenMode m) { return m == GenMode::Theme || m == GenMode::Song; }
+
+SynthParams presetParams (const juce::String& name)
+{
+    SynthParams sp = defaultsOf (SynthParams::descriptors());
+    for (auto& p : SynthPresets::factory())
+        if (p.name == name) { applyValues (sp, SynthParams::descriptors(), p.values); break; }
+    return sp;
+}
+
+/** Renders an already-baked clip: every part through its sound, then the FX chain and mixer. */
+juce::AudioBuffer<float> mixBaked (const Clip& baked, double tail, bool normalise)
+{
+    auto& s = st();
+    const double sr = s.sampleRate;
+    std::vector<juce::AudioBuffer<float>> parts;
+    std::vector<float> gains;
+    const auto melodySp = presetParams (s.preset);
+    parts.push_back (OfflineRenderer::renderDry (ClipIO::melodyClip (baked), melodySp, sr, tail));
+    gains.push_back (0.0f);
+    if (! baked.bass.empty())
+    {
+        parts.push_back (OfflineRenderer::renderDry (ClipIO::bassClip (baked),
+                                                     s.bassPreset == "Same as melody" ? melodySp : presetParams (s.bassPreset), sr, tail));
+        gains.push_back (-2.0f);
+    }
+    if (! baked.counter.empty())
+    {
+        parts.push_back (OfflineRenderer::renderDry (ClipIO::counterClip (baked), presetParams (s.counterPreset), sr, tail));
+        gains.push_back (-4.0f);
+    }
+    int len = 0;
+    for (auto& p : parts) len = juce::jmax (len, p.getNumSamples());
+    for (auto& p : parts)
+        if (p.getNumSamples() < len) p.setSize (2, len, true, true);
+    auto mix = OfflineRenderer::mixAndMaster (parts, gains, defaultsOf (FxParams::descriptors()), baked.bpm, sr, s.fxOn);
+    // Phones and laptops play at whatever level the device is at: exports are brought to -1 dB peak so quiet
+    // plucks are as present as pads. (Playback sets its level in the page from the first segment.)
+    if (normalise) OfflineRenderer::normalise (mix, -1.0f);
+    return mix;
+}
+
+Clip bakeOf (const Clip& c, int passes)
+{
+    ArpPlayer::Settings ps;
+    ps.transportPlaying = true;
+    ps.loop = false;
+    return OfflineRenderer::bake (c, ps, passes);
+}
+
+/** Playback renders the clip in segments of whole bars, so a long song starts playing after the first one. */
+struct Segments
+{
+    Clip baked;
+    std::vector<std::pair<double, double>> beats;   // [from, to) in beats
+};
+Segments& segments()
+{
+    static Segments s;
+    return s;
+}
+constexpr double segmentTail = 3.5;
+
+juce::String baseName()
+{
+    return ClipIO::safeFileName (ClipIO::exportBaseName (st().clip));
+}
+
+juce::File outDir()
+{
+    juce::File d ("/out");
+    d.deleteRecursively();
+    d.createDirectory();
+    return d;
+}
+
+juce::String zipUp (const juce::Array<juce::File>& files, const juce::String& name)
+{
+    if (files.size() == 1) return files[0].getFileName();
+    juce::ZipFile::Builder b;
+    for (auto& f : files) b.addFile (f, 0, f.getFileName());
+    auto z = juce::File ("/out").getChildFile (name + ".zip");
+    juce::FileOutputStream os (z);
+    if (! os.openedOk()) return {};
+    b.writeToStream (os, nullptr);
+    return z.getFileName();
+}
+} // namespace
+
+// ============================================================================ API (all return JSON strings)
+std::string lists()
+{
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("modes", Generator::modeNames());
+    juce::Array<juce::var> styles;
+    for (int m = 0; m < numGenModes; ++m) styles.add (Generator::stylesFor ((GenMode) m));
+    o->setProperty ("styles", styles);
+    o->setProperty ("sections", Generator::sectionNames());
+    o->setProperty ("keys", Theory::keyNames());
+    juce::StringArray scales;
+    for (auto& sc : Theory::scales()) scales.add (sc.name);
+    o->setProperty ("scales", scales);
+    juce::StringArray sigs;
+    for (auto& t : Theory::timeSigs()) sigs.add (juce::String (t.num) + "/" + juce::String (t.den));
+    o->setProperty ("sigs", sigs);
+    o->setProperty ("progressions", Theory::progressionPresets());
+    juce::Array<juce::var> presets;
+    for (auto& p : SynthPresets::factory())
+        presets.add (juce::Array<juce::var> { p.name, p.category });
+    o->setProperty ("presets", presets);
+    return juce::JSON::toString (juce::var (o), true).toStdString();
+}
+
+std::string init (double sampleRate, int seed)
+{
+    auto& s = st();
+    s.sampleRate = sampleRate;
+    s.rng.setSeed (seed);
+    s.seed = seed & 0x7fffffff;
+    Clip ctx;
+    applyMoodContext (ctx, s.style);
+    commit (generated (ctx));
+    return clipJson();
+}
+
+std::string generateNew (bool newSeed)
+{
+    auto& s = st();
+    if (newSeed) s.seed = s.rng.nextInt64() & 0x7fffffff;
+    commit (generated (s.clip));
+    return clipJson();
+}
+
+std::string setMode (int mode)
+{
+    auto& s = st();
+    const auto m = genModeFromInt (mode);
+    if (m != s.mode && usesMoods (m)) { s.bassOn = true; s.counterOn = true; }
+    s.mode = m;
+    s.style = 0;
+    Clip ctx = s.clip;
+    if (usesMoods (m)) applyMoodContext (ctx, 0);
+    s.seed = s.rng.nextInt64() & 0x7fffffff;
+    commit (generated (ctx));
+    return clipJson();
+}
+
+std::string setStyle (int style)
+{
+    auto& s = st();
+    s.style = juce::jlimit (0, Generator::stylesFor (s.mode).size() - 1, style);
+    Clip ctx = s.clip;
+    if (usesMoods (s.mode)) applyMoodContext (ctx, s.style);
+    s.seed = s.rng.nextInt64() & 0x7fffffff;
+    commit (generated (ctx));
+    return clipJson();
+}
+
+std::string setSection (int section)
+{
+    st().section = juce::jlimit (0, Generator::sectionNames().size() - 1, section);
+    return generateNew (false);
+}
+
+/** Knobs: the same seed, so the idea is reshaped rather than replaced. */
+std::string setKnobs (float density, float range, float rest, int lengthBars)
+{
+    auto& s = st();
+    s.density = density; s.range = range; s.rest = rest; s.lengthBars = juce::jlimit (1, 16, lengthBars);
+    auto c = generated (s.clip);
+    c.name = s.clip.name;
+    commit (c);
+    return clipJson();
+}
+
+/** Key, scale, tempo, time signature and progression. Key / scale changes move the notes into the new key. */
+std::string setContext (int key, int scale, double bpm, int sig, std::string progression)
+{
+    auto& s = st();
+    Clip c = s.clip;
+    const bool keyChanged = key != c.key || scale != c.scaleIndex;
+    const auto newSig = Theory::timeSigs()[(size_t) juce::jlimit (0, (int) Theory::timeSigs().size() - 1, sig)];
+    const bool sigChanged = newSig.num != c.sig.num || newSig.den != c.sig.den;
+    auto prog = Theory::parseProgression (juce::String (progression));
+    const bool progChanged = ! prog.empty() && prog != c.progression;
+    if (keyChanged) { Transforms::conformTo (c, key, scale); refreshParts (c); }
+    c.bpm = juce::jlimit (30.0, 300.0, bpm);
+    c.sig = newSig;
+    if (! prog.empty()) c.progression = prog;
+    if (sigChanged || progChanged)
+    {
+        auto g = generated (c);
+        g.name = c.name;
+        c = g;
+    }
+    commit (c);
+    return clipJson();
+}
+
+std::string dice()
+{
+    auto& s = st();
+    auto& r = s.rng;
+    Clip c = s.clip;
+    s.mode = Generator::randomMode (r);
+    s.style = r.nextInt (Generator::stylesFor (s.mode).size());
+    s.section = r.nextInt (Generator::sectionNames().size());
+    c.key = r.nextInt (12);
+    c.scaleIndex = r.nextInt ((int) Theory::scales().size());
+    static const int weights[] = { 1, 3, 6, 1, 3, 1, 1, 1, 1, 1 };
+    int total = 0; for (auto w : weights) total += w;
+    int pick = r.nextInt (total), i = 0;
+    while (pick >= weights[i]) pick -= weights[i++];
+    c.sig = Theory::timeSigs()[(size_t) juce::jmin (i, (int) Theory::timeSigs().size() - 1)];
+    c.bpm = std::round (60.0 + r.nextFloat() * 68.0);
+    auto presets = Theory::progressionPresets();
+    c.progression = Theory::parseProgression (presets[r.nextInt (presets.size())]);
+    if (usesMoods (s.mode)) applyMoodContext (c, s.style);
+    s.density = 0.25f + r.nextFloat() * 0.65f;
+    s.range = 0.1f + r.nextFloat() * 0.7f;
+    s.rest = r.nextFloat() < 0.5f ? 0.0f : 0.05f + r.nextFloat() * 0.35f;
+    static const int bars[] = { 2, 4, 4, 4, 8 };
+    s.lengthBars = bars[r.nextInt (5)];
+    s.seed = r.nextInt64() & 0x7fffffff;
+    commit (generated (c));
+    return clipJson();
+}
+
+std::string variation()
+{
+    auto& s = st();
+    auto c = Generator::variation (s.clip, s.rng);
+    refreshParts (c);
+    commit (c);
+    return clipJson();
+}
+
+std::string setParts (bool bassOn, bool counterOn)
+{
+    auto& s = st();
+    s.bassOn = bassOn;
+    s.counterOn = counterOn;
+    if (s.mode == GenMode::Song && ! s.clip.arrangement.empty()) return generateNew (false);   // the arrangement depends on the parts
+    Clip c = s.clip;
+    refreshParts (c);
+    commit (c);
+    return clipJson();
+}
+
+std::string setSound (std::string preset, std::string bassPreset, std::string counterPreset, bool fxOn, bool loop)
+{
+    auto& s = st();
+    s.preset = preset;
+    s.bassPreset = bassPreset;
+    s.counterPreset = counterPreset;
+    s.fxOn = fxOn;
+    s.loop = loop;
+    return clipJson();
+}
+
+std::string transform (std::string what)
+{
+    auto& s = st();
+    Clip c = s.clip;
+    juce::Random& r = s.rng;
+    if (what == "octUp" || what == "octDown")
+    {
+        Transforms::selectAll (c, false);
+        Transforms::transposeOctave (c, what == "octUp" ? 1 : -1);
+    }
+    else if (what == "quantize")  Transforms::quantize (c, c.grid);
+    else if (what == "humanize")  Transforms::humanize (c, r);
+    else if (what == "scatter")   Transforms::scatterPitch (c, r);
+    else if (what == "velocity")  Transforms::randomizeVelocities (c, r);
+    else if (what == "gates")     Transforms::randomizeGates (c, r);
+    else return clipJson();
+    refreshParts (c);
+    commit (c);
+    return clipJson();
+}
+
+std::string undo()
+{
+    auto& s = st();
+    if (s.historyIndex > 0) s.clip = s.history[(size_t) --s.historyIndex];
+    return clipJson();
+}
+
+std::string redo()
+{
+    auto& s = st();
+    if (s.historyIndex + 1 < (int) s.history.size()) s.clip = s.history[(size_t) ++s.historyIndex];
+    return clipJson();
+}
+
+std::string renameClip (std::string name)
+{
+    auto& s = st();
+    Clip c = s.clip;
+    c.name = juce::String (name).trim();
+    if (c.name.isEmpty()) c.name = NameGenerator::generate (c, s.rng);
+    commit (c);
+    return clipJson();
+}
+
+/** Bakes the clip for playback and splits it into segments of whole bars (about 8 seconds each).
+    Returns { clipSeconds, tail, segments: [[startSeconds, endSeconds], ...] }. */
+std::string prepareSegments()
+{
+    auto& s = st();
+    auto& seg = segments();
+    seg.baked = bakeOf (s.clip, 1);
+    seg.beats.clear();
+    const double secPerBeat = 60.0 / juce::jmax (1.0, seg.baked.bpm);
+    const double bar = seg.baked.beatsPerBar(), total = juce::jmax (bar * 0.25, seg.baked.lengthBeats);
+    const int barsPerSegment = juce::jlimit (1, 8, (int) std::floor (8.0 / (bar * secPerBeat)));
+    for (double b = 0.0; b < total - 1.0e-6; b += bar * barsPerSegment)
+        seg.beats.push_back ({ b, juce::jmin (total, b + bar * barsPerSegment) });
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("clipSeconds", total * secPerBeat);
+    o->setProperty ("tail", segmentTail);
+    juce::Array<juce::var> list;
+    for (auto& [a, b] : seg.beats) list.add (juce::Array<juce::var> { a * secPerBeat, b * secPerBeat });
+    o->setProperty ("segments", list);
+    return juce::JSON::toString (juce::var (o), true).toStdString();
+}
+
+/** Renders segment i (its notes, plus their tails) into the shared audio buffer. Returns { frames, sampleRate }. */
+std::string renderSegment (int i)
+{
+    auto& s = st();
+    auto& seg = segments();
+    s.audio.clear();
+    int n = 0;
+    if (i >= 0 && i < (int) seg.beats.size())
+    {
+        const auto [from, to] = seg.beats[(size_t) i];
+        Clip part = seg.baked;
+        auto cut = [from = from, to = to] (std::vector<Note>& v)
+        {
+            std::vector<Note> out;
+            for (auto n : v)
+                if (n.start >= from - 1.0e-6 && n.start < to - 1.0e-6) { n.start -= from; out.push_back (n); }
+            v = out;
+        };
+        cut (part.notes); cut (part.bass); cut (part.counter);
+        part.lengthBeats = to - from;
+        if (! (part.notes.empty() && part.bass.empty() && part.counter.empty()))
+        {
+            auto mix = mixBaked (part, segmentTail, false);
+            n = mix.getNumSamples();
+            s.audio.assign ((size_t) n * 2, 0.0f);
+            for (int k = 0; k < n; ++k)
+            {
+                s.audio[(size_t) k * 2] = mix.getSample (0, k);
+                s.audio[(size_t) k * 2 + 1] = mix.getSample (juce::jmin (1, mix.getNumChannels() - 1), k);
+            }
+        }
+    }
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("frames", n);
+    o->setProperty ("sampleRate", s.sampleRate);
+    return juce::JSON::toString (juce::var (o), true).toStdString();
+}
+
+emscripten::val audioData()
+{
+    auto& a = st().audio;
+    return emscripten::val (emscripten::typed_memory_view (a.size(), a.data()));
+}
+
+/** Writes the export into /out and returns { file } (a .mid, .mp3, .wav or a .zip of several). */
+std::string exportFiles (std::string kind)
+{
+    auto& s = st();
+    const auto dir = outDir();
+    const auto base = baseName();
+    juce::Array<juce::File> files;
+    if (kind == "midi" || kind == "mp3midi")
+    {
+        files.addArray (ClipIO::writeMidiWithParts (bakeOf (s.clip, 1), dir.getChildFile (base + ".mid")));
+    }
+    if (kind == "mp3" || kind == "wav" || kind == "mp3midi")
+    {
+        OfflineRenderer::Progress::reset();
+        auto mix = mixBaked (bakeOf (s.clip, 1), 5.0, true);
+        auto f = dir.getChildFile (base + (kind == "wav" ? ".wav" : ".mp3"));
+        if (OfflineRenderer::writeAudioFile (mix, s.sampleRate, f)) files.insert (0, f);
+    }
+    auto* o = new juce::DynamicObject();
+    o->setProperty ("file", files.isEmpty() ? juce::String() : "/out/" + zipUp (files, base));
+    return juce::JSON::toString (juce::var (o), true).toStdString();
+}
+
+std::string saveState()
+{
+    auto& s = st();
+    auto v = s.clip.toValueTree();
+    v.setProperty ("web_mode", (int) s.mode, nullptr);
+    v.setProperty ("web_style", s.style, nullptr);
+    v.setProperty ("web_section", s.section, nullptr);
+    v.setProperty ("web_seed", (juce::int64) s.seed, nullptr);
+    v.setProperty ("web_density", s.density, nullptr);
+    v.setProperty ("web_range", s.range, nullptr);
+    v.setProperty ("web_rest", s.rest, nullptr);
+    v.setProperty ("web_length", s.lengthBars, nullptr);
+    v.setProperty ("web_bass", s.bassOn, nullptr);
+    v.setProperty ("web_counter", s.counterOn, nullptr);
+    v.setProperty ("web_preset", s.preset, nullptr);
+    v.setProperty ("web_bassPreset", s.bassPreset, nullptr);
+    v.setProperty ("web_counterPreset", s.counterPreset, nullptr);
+    v.setProperty ("web_fx", s.fxOn, nullptr);
+    v.setProperty ("web_loop", s.loop, nullptr);
+    return v.toXmlString().toStdString();
+}
+
+std::string loadState (std::string xml)
+{
+    auto& s = st();
+    auto v = juce::ValueTree::fromXml (juce::String (xml));
+    if (! v.isValid()) return clipJson();
+    s.mode = genModeFromInt ((int) v.getProperty ("web_mode", (int) s.mode));
+    s.style = v.getProperty ("web_style", s.style);
+    s.section = v.getProperty ("web_section", s.section);
+    s.seed = (juce::int64) v.getProperty ("web_seed", (juce::int64) s.seed);
+    s.density = v.getProperty ("web_density", s.density);
+    s.range = v.getProperty ("web_range", s.range);
+    s.rest = v.getProperty ("web_rest", s.rest);
+    s.lengthBars = v.getProperty ("web_length", s.lengthBars);
+    s.bassOn = v.getProperty ("web_bass", s.bassOn);
+    s.counterOn = v.getProperty ("web_counter", s.counterOn);
+    s.preset = v.getProperty ("web_preset", s.preset).toString();
+    s.bassPreset = v.getProperty ("web_bassPreset", s.bassPreset).toString();
+    s.counterPreset = v.getProperty ("web_counterPreset", s.counterPreset).toString();
+    s.fxOn = v.getProperty ("web_fx", s.fxOn);
+    s.loop = v.getProperty ("web_loop", s.loop);
+    commit (Clip::fromValueTree (v));
+    return clipJson();
+}
+
+EMSCRIPTEN_BINDINGS (arpventcha)
+{
+    emscripten::function ("lists", &lists);
+    emscripten::function ("init", &init);
+    emscripten::function ("generateNew", &generateNew);
+    emscripten::function ("setMode", &setMode);
+    emscripten::function ("setStyle", &setStyle);
+    emscripten::function ("setSection", &setSection);
+    emscripten::function ("setKnobs", &setKnobs);
+    emscripten::function ("setContext", &setContext);
+    emscripten::function ("dice", &dice);
+    emscripten::function ("variation", &variation);
+    emscripten::function ("setParts", &setParts);
+    emscripten::function ("setSound", &setSound);
+    emscripten::function ("transform", &transform);
+    emscripten::function ("undo", &undo);
+    emscripten::function ("redo", &redo);
+    emscripten::function ("rename", &renameClip);
+    emscripten::function ("prepareSegments", &prepareSegments);
+    emscripten::function ("renderSegment", &renderSegment);
+    emscripten::function ("audioData", &audioData);
+    emscripten::function ("exportFiles", &exportFiles);
+    emscripten::function ("saveState", &saveState);
+    emscripten::function ("loadState", &loadState);
+}

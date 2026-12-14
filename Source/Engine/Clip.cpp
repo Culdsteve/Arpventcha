@@ -249,7 +249,8 @@ juce::File userSubDir (const juce::String& sub)
 
 juce::String safeFileName (const juce::String& name)
 {
-    auto s = juce::File::createLegalFileName (name.trim());
+    // createLegalFileName drops '#', which every file system allows: keep the sharps of "F# Dorian".
+    auto s = juce::File::createLegalFileName (name.trim().replace ("#", "\x01")).replace ("\x01", "#");
     return s.isEmpty() ? juce::String ("Arpventcha") : s;
 }
 
