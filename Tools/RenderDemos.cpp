@@ -460,10 +460,11 @@ static int selfTest()
         auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("arpv-bass-test");
         dir.deleteRecursively(); dir.createDirectory();
         auto f = dir.getChildFile (ClipIO::exportBaseName (c) + ".mid");
-        auto files = ClipIO::writeMidiWithBass (c, f);
-        check (files.size() == 2 && files[1].getFileName() == "C Major (Ionian) 100bpm Ending - Moonlit Glade Bass.mid"
-                   && files[0].getFileName() == "C Major (Ionian) 100bpm Ending - Moonlit Glade.mid",
-               "MIDI export: melody file + \"... Bass.mid\" file");
+        auto files = ClipIO::writeMidiWithParts (c, f);
+        check (files.size() == 3 && files[1].getFileName() == "C Major (Ionian) 100bpm Ending - Moonlit Glade Bass.mid"
+                   && files[0].getFileName() == "C Major (Ionian) 100bpm Ending - Moonlit Glade.mid"
+                   && files[2].getFileName() == "C Major (Ionian) 100bpm Ending - Moonlit Glade All Parts.mid",
+               "MIDI export: melody file + \"... Bass.mid\" + \"... All Parts.mid\"");
         juce::FileInputStream in (files[1]);
         juce::MidiFile mf;
         int n = 0;
@@ -629,7 +630,9 @@ static int selfTest()
         juce::Random dr (5);
         std::set<int> seen;
         for (int i = 0; i < 600; ++i) seen.insert ((int) Generator::randomMode (dr));
-        check (seen.size() == (size_t) numGenModes, "dice: picks every one of the five modes");
+        check (seen.size() == (size_t) numGenModes - 1 && seen.count ((int) GenMode::Song) == 0,
+               "dice: picks every one of the five clip modes (never a whole Song)");
+        check (Generator::stylesFor (GenMode::Song) == moodNames(), "modes: Song's styles are the Theme moods");
 
         Clip base;
         base.key = 2; base.scaleIndex = 1; base.bpm = 100; base.progression = { 0, 5, 3, 4 };
