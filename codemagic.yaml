@@ -1,0 +1,142 @@
+# Codemagic builds the iPhone / iPad app and the Mac downloads (GitHub Actions builds Windows and Android).
+# Start a build in Codemagic (Start new build -> choose the branch and the workflow), or push to the branch.
+# The files appear under Artifacts on the build's page. If a GITHUB_TOKEN environment variable is set in
+# Codemagic (a GitHub token that may write releases, kept secret), they are also added to the newest
+# GitHub release next to the Windows and Android files.
+
+definitions:
+  upload_to_release: &upload_to_release
+    name: Add to the newest GitHub release (only when GITHUB_TOKEN is set)
+    script: |
+      if [ -z "$GITHUB_TOKEN" ]; then
+        echo "GITHUB_TOKEN not set: the files are under Artifacts on this build's page."
+        exit 0
+      fi
+      python3 - <<'PY'
+      import json, os, glob, urllib.request
+      repo = "culdsteve/arpventcha"
+      tok = os.environ["GITHUB_TOKEN"]
+      def call(url, method="GET", data=None, ctype=None):
+          req = urllib.request.Request(url, data=data, method=method)
+          req.add_header("Authorization", "Bearer " + tok)
+          req.add_header("Accept", "application/vnd.github+json")
+          if ctype: req.add_header("Content-Type", ctype)
+          with urllib.request.urlopen(req) as r:
+              body = r.read()
+              return json.loads(body) if body else None
+      rel = call(f"https://api.github.com/repos/{repo}/releases/latest")
+      print("release", rel["tag_name"])
+      for path in sorted(glob.glob("upload/*")):
+          name = os.path.basename(path)
+          for a in rel.get("assets", []):
+              if a["name"] == name:
+                  call(a["url"], method="DELETE")
+          url = rel["upload_url"].split("{")[0] + "?name=" + urllib.request.quote(name)
+          with open(path, "rb") as f:
+              call(url, method="POST", data=f.read(), ctype="application/octet-stream")
+          print("uploaded", name)
+      PY
+
+workflows:
+  ios-app:
+    name: iPhone / iPad app (unsigned .ipa)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: "*"
+          include: true
+      cancel_previous_builds: true
+    scripts:
+      - name: CMake
+        script: command -v cmake || brew install cmake
+      - name: Configure (Xcode, iOS arm64)
+        script: cmake -S . -B build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DCMAKE_OSX_ARCHITECTURES=arm64
+      - name: Build the app (unsigned)
+        script: |
+          st=0
+          cmake --build build-ios --config Release --target Arpventcha_Standalone -- \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" > ios-build.log 2>&1 || st=$?
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" ios-build.log | sort -u | head -200 || true
+          [ $st -eq 0 ] || { tail -80 ios-build.log; exit $st; }
+      - name: Package Arpventcha-iOS.ipa
+        script: |
+          APP=$(find build-ios -path "*Release-iphoneos*" -name "Arpventcha.app" -type d | head -1)
+          [ -z "$APP" ] && APP=$(find build-ios -name "Arpventcha.app" -type d | head -1)
+          echo "$APP"
+          lipo -info "$APP/Arpventcha"
+          mkdir -p ipa/Payload upload
+          cp -R "$APP" ipa/Payload/
+          (cd ipa && zip -qry ../Arpventcha-iOS.ipa Payload)
+          cp Arpventcha-iOS.ipa upload/
+          ls -la Arpventcha-iOS.ipa
+      - *upload_to_release
+    artifacts:
+      - Arpventcha-iOS.ipa
+      - ios-build.log
+
+  mac:
+    name: Mac (Universal app / VST3 / AU, and Arpventcha Mobile)
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    environment:
+      xcode: latest
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: "*"
+          include: true
+      cancel_previous_builds: true
+    scripts:
+      - name: CMake
+        script: command -v cmake || brew install cmake
+      - name: Configure (Universal arm64 + x86_64)
+        script: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+      - name: Build app + VST3 + AU
+        script: cmake --build build --config Release --parallel 8
+      - name: No macOS-only symbols (remote hosts load the plugin on iPhone / iPad)
+        script: |
+          set -e
+          for bin in "build/ArpventchaMobile_artefacts/Release/VST3/Arpventcha Mobile.vst3/Contents/MacOS/Arpventcha Mobile" \
+                     "build/Arpventcha_artefacts/Release/VST3/Arpventcha.vst3/Contents/MacOS/Arpventcha"; do
+            for arch in arm64 x86_64; do
+              nm -u -arch $arch "$bin" > undefined.txt
+              if grep -E "AUGenericView|_MusicDeviceMIDIEvent|_MusicDeviceSysEx" undefined.txt; then
+                echo "$bin links macOS-only Audio Unit hosting symbols"; exit 1
+              fi
+            done
+          done
+      - name: Ad-hoc sign and package
+        script: |
+          set -e
+          A=build/Arpventcha_artefacts/Release
+          out=dist/Arpventcha
+          mkdir -p "$out" upload
+          cp -R "$A/Standalone/Arpventcha.app" "$A/VST3/Arpventcha.vst3" "$A/AU/Arpventcha.component" "$out/"
+          for b in "$out/Arpventcha.app" "$out/Arpventcha.vst3" "$out/Arpventcha.component"; do
+            codesign --force --deep --sign - "$b"
+          done
+          cp packaging/README-macOS.txt "$out/README.txt"
+          cp PROMPT.md PROMPT-UPDATE-1.*.md "$out/"
+          (cd dist && ditto -c -k --sequesterRsrc --keepParent Arpventcha ../Arpventcha-macOS-Universal.zip)
+          M=build/ArpventchaMobile_artefacts/Release
+          mob="dist/mobile/Arpventcha Mobile"
+          mkdir -p "$mob"
+          cp -R "$M/VST3/Arpventcha Mobile.vst3" "$M/AU/Arpventcha Mobile.component" "$M/Standalone/Arpventcha Mobile.app" "$mob/"
+          for b in "$mob/Arpventcha Mobile.vst3" "$mob/Arpventcha Mobile.component" "$mob/Arpventcha Mobile.app"; do
+            codesign --force --deep --sign - "$b"
+          done
+          cp packaging/README-macOS-Mobile.txt "$mob/README.txt"
+          (cd dist/mobile && ditto -c -k --sequesterRsrc --keepParent "Arpventcha Mobile" ../../Arpventcha-Mobile-macOS.zip)
+          cp Arpventcha-macOS-Universal.zip Arpventcha-Mobile-macOS.zip upload/
+          ls -la *.zip
+      - *upload_to_release
+    artifacts:
+      - Arpventcha-macOS-Universal.zip
+      - Arpventcha-Mobile-macOS.zip
