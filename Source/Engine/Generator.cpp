@@ -24,7 +24,7 @@ juce::StringArray stylesFor (GenMode m)
         case GenMode::Theme:  return ExtraModes::moodNames();
         case GenMode::Groove: return ExtraModes::grooveNames();
         case GenMode::Phrase: return ExtraModes::phraseNames();
-        case GenMode::Song:   return Song::formNames();
+        case GenMode::Song:   return ExtraModes::moodNames();   // songs use the Theme moods
     }
     return arpStyles();
 }

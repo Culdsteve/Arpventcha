@@ -8,6 +8,7 @@
 #include "GUI/BatchPanel.h"
 #include "GUI/SaveFolder.h"
 #include "Engine/NameGenerator.h"
+#include "Engine/Song.h"
 #include "Engine/ExtraModes.h"
 
 #if JucePlugin_Build_Standalone && (JUCE_ANDROID || JUCE_IOS)
@@ -159,7 +160,7 @@ public:
         {
             const auto m = genModeFromInt (modeBox.getSelectedId() - 1);
             proc.setGenMode (m);
-            if (m == GenMode::Theme) proc.pickMood (0);
+            if (m == GenMode::Theme || m == GenMode::Song) proc.pickMood (0);
             else { proc.setGenStyle (0); proc.generateNew (false); }
             refreshStyles();
             status (Generator::modeNames()[(int) m] + ": " + styleBox.getText() + describeStyle());
@@ -167,7 +168,7 @@ public:
         styleBox.onChange = [this]
         {
             if (styleBox.getSelectedId() <= 0) return;
-            if (proc.getGenMode() == GenMode::Theme) proc.pickMood (styleBox.getSelectedId() - 1);
+            if (proc.getGenMode() == GenMode::Theme || proc.getGenMode() == GenMode::Song) proc.pickMood (styleBox.getSelectedId() - 1);
             else
             {
                 proc.setGenStyle (styleBox.getSelectedId() - 1);
@@ -260,7 +261,8 @@ public:
                                                    + proc.getPartPreset (ArpventchaProcessor::counterPart)
                                                 : juce::String ("Counter melody removed"));
         };
-        bassInstBox.setTooltip ("The bass part's instrument (double bass, low strings, cello, tuba...)");
+        bassInstBox.setTooltip ("The bass part's instrument: Same as melody (default: the melody's preset or the loaded VST3 / AUv3),\n"
+                                "or its own (double bass, low strings, cello, tuba...)");
         counterInstBox.setTooltip ("The counter melody's instrument (solo cello, viola, flute, clarinet, choir...)");
         syncPartBox (bassInstBox, ArpventchaProcessor::bassPart);
         syncPartBox (counterInstBox, ArpventchaProcessor::counterPart);
@@ -1164,8 +1166,10 @@ private:
         styleBox.addItemList (Generator::stylesFor (proc.getGenMode()), 1);
         styleBox.setSelectedId (proc.getGenStyle() + 1, juce::dontSendNotification);
         const auto d = ExtraModes::describe (proc.getGenMode(), proc.getGenStyle());
-        styleBox.setTooltip (proc.getGenMode() == GenMode::Theme
+        const bool moods = proc.getGenMode() == GenMode::Theme || proc.getGenMode() == GenMode::Song;
+        styleBox.setTooltip (moods
                                  ? "Mood: " + d + "\nPicking a mood also sets its scale, tempo and progression (unless locked)"
+                                   + (proc.getGenMode() == GenMode::Song ? "\nSong form: " + Song::describe (Song::formFor (proc.getSeed())) : juce::String())
                                  : d.isNotEmpty() ? d : juce::String ("Style of the arpeggio / motif"));
     }
 
@@ -1173,7 +1177,9 @@ private:
     {
         const auto d = ExtraModes::describe (proc.getGenMode(), proc.getGenStyle());
         if (d.isEmpty()) return {};
-        if (proc.getGenMode() != GenMode::Theme) return " - " + d;
+        if (proc.getGenMode() != GenMode::Theme && proc.getGenMode() != GenMode::Song) return " - " + d;
+        if (proc.getGenMode() == GenMode::Song)
+            return " - " + Song::formNames()[Song::formFor (proc.getSeed())] + " - " + d;
         const auto& c = proc.getClip();
         return " - " + d + " (" + Theory::scales()[(size_t) c.scaleIndex].name + ", " + juce::String ((int) c.bpm) + " BPM)";
     }

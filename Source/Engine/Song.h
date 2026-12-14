@@ -7,8 +7,9 @@ namespace arp
     with an arrangement that hands the melody, bass and counter parts in and out. */
 namespace Song
 {
-    /** "Ballad", "Hero's Journey", ... (the styles of GenMode::Song). */
+    /** "Ballad", "Hero's Journey", ... The song's style is a Theme mood; the form comes from the seed. */
     juce::StringArray formNames();
+    int formFor (juce::int64 seed);
     /** "Intro - Verse - Chorus - ..." */
     juce::String describe (int form);
     /** The sections of a form (Section values). */

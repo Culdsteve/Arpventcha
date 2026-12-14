@@ -22,6 +22,11 @@ std::vector<Section> formSections (int form)
     }
 }
 
+int formFor (juce::int64 seed)
+{
+    return (int) ((seed & 0x7fffffff) % formNames().size());
+}
+
 juce::String describe (int form)
 {
     juce::StringArray names;
@@ -127,12 +132,12 @@ Clip generate (const Clip& context, const GenParams& p)
     song.counter.clear();
     song.arrangement.clear();
 
-    const int form = juce::jlimit (0, formNames().size() - 1, p.style);
+    const int form = formFor (p.seed);
     const auto sections = formSections (form);
     const int bars = sectionBars ((int) context.progression.size());
     juce::Random r (p.seed * 6151 + 29);
     const int numMoods = juce::jmax (1, (int) ExtraModes::moods().size());
-    const int mood = context.mode == GenMode::Theme ? juce::jlimit (0, numMoods - 1, context.style) : r.nextInt (numMoods);
+    const int mood = juce::jlimit (0, numMoods - 1, p.style);   // the song's mood (the Theme moods)
     const int bridgeMood = numMoods > 1 ? (mood + 1 + r.nextInt (numMoods - 1)) % numMoods : mood;
 
     // ---- the materials: one main theme (the chorus), and the sections built from or against it
@@ -209,7 +214,7 @@ Clip generate (const Clip& context, const GenParams& p)
 
     song.lengthBeats = offset;
     song.mode = GenMode::Song;
-    song.style = form;
+    song.style = mood;
     song.section = 0;
     song.name = chorus.name;
     song.clampToLength();

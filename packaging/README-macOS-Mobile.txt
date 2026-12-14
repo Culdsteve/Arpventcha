@@ -24,9 +24,9 @@ INSTALL
     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"Arpventcha Mobile.component"
 
 NEW IN 1.11
-  - Counter button: a counter melody on its own instrument (box next to it). Bass has its own
-    instrument too (Double Bass, Low Strings, Cello Section, Tuba...).
-  - Song mode (in the Arpeggio / Motif / Theme... drop-down): intro, verses, repeated chorus around one
+  - Counter button: a counter melody on its own instrument (box next to it). The bass plays on the
+    melody's instrument by default, or pick its own (Double Bass, Low Strings, Cello Section, Tuba...).
+  - Song mode (in the Arpeggio / Motif / Theme... drop-down, with the Theme moods): intro, verses, repeated chorus around one
     main theme, bridge, ending; melody, bass and counter take turns.
   - 30 new synth presets; guitar, harp and pluck presets are softer.
   - Progress bar under Save / Cancel while exporting, and an MP3+MIDI button.

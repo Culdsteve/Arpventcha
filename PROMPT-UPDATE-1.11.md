@@ -20,11 +20,12 @@
 
 ## 2. Bass on its own instrument
 
-- A **Bass instrument** dropdown next to the Bass button, with presets that make sense for a bass:
-  *Double Bass (pizz.)*, *Bowed Double Bass*, *Low Strings*, *Cello Section*, *Warm Sub Bass*,
-  *Deep Cavern Bass*, *Tuba & Low Brass*, *Bass Harp*, *Fretless Bass*. Default: *Double Bass (pizz.)*.
-- Bass and counter play on their own built-in synths (MIDI channels 2 and 3), so they keep their sound even
-  when the melody uses the built-in synth with another preset, a VST3 or an AUv3. Live playback, MIDI out
+- A **Bass instrument** dropdown next to the Bass button. Default: **Same as melody**: the bass plays on the
+  melody's instrument (the built-in preset, or the loaded VST3 / AUv3). You can change it to a preset that
+  makes sense for a bass: *Double Bass (pizz.)*, *Bowed Double Bass*, *Low Strings*, *Cello Section*,
+  *Warm Sub Bass*, *Deep Cavern Bass*, *Tuba & Low Brass*, *Bass Harp*, *Fretless Bass*.
+- Bass (with its own preset) and counter play on their own built-in synths (MIDI channels 2 and 3), so they
+  keep their sound even when the melody uses another preset, a VST3 or an AUv3. Live playback, MIDI out
   (channels 1 / 2 / 3) and MP3 / WAV export all use the separate instruments.
 - Their levels sit under the melody (bass −2 dB, counter −4 dB, on top of the preset level).
 
@@ -39,8 +40,9 @@
 
 ## 4. Song mode
 
-- **Song** is a sixth entry in the Arpeggio / Motif / Theme / Groove / Phrase dropdown. Its styles are song
-  forms:
+- **Song** is a sixth entry in the Arpeggio / Motif / Theme / Groove / Phrase dropdown. **Its styles are the
+  Theme moods** (picking one also sets the mood's scale, tempo and progression, as for Theme). The song form
+  comes from the seed (New / dice give another form):
   - *Ballad*: Intro, Verse, Chorus, Verse, Chorus, Bridge, Chorus, Ending
   - *Hero's Journey*: Intro, Verse, Pre-Chorus, Chorus, Interlude, Verse, Pre-Chorus, Chorus, Chorus, Outro
   - *Short Song*: Intro, Verse, Chorus, Chorus, Ending
@@ -63,7 +65,7 @@
   - A part whose button is off never plays; a section left with nothing plays the melody.
 - Sections are a whole number of chord cycles (at least 4 bars), so every section starts on the first chord.
   Length: the song form decides it (the Length knob is not used).
-- The theme uses the Theme engine with a mood picked from the seed (or the mood of the current context).
+- The theme uses the Theme engine with the chosen mood; the bridge and interlude borrow a second mood for contrast.
 - **Theme and Song turn Bass and Counter on** when you switch to them (you can turn them off again).
 - The bass and counter follow the arrangement, also after edits that rebuild them (variation, inversions,
   note length). In bars where the bass plays without melody it walks on the beat (root, fifth, octave).

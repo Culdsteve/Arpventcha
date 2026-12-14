@@ -69,9 +69,9 @@ jobs:
             Arpventcha 1.11 — ambient fantasy arpeggio & motif generator. **Mobile update**:
             - **Counter** button: a counter melody that answers the melody, on its own instrument (Solo Cello,
               Viola, flutes, clarinet, choir...). MIDI export adds "... Counter.mid" and "... All Parts.mid".
-            - **Bass instruments**: the bass plays on its own instrument (Double Bass pizz. / bowed, Low Strings,
-              Cello Section, Warm Sub Bass, Tuba & Low Brass, Bass Harp, Fretless Bass...).
-            - **Song** mode: intro, verses, a repeated chorus built on one main theme (lightly varied on each
+            - **Bass instrument**: by default the bass uses the melody's instrument; or pick its own (Double Bass
+              pizz. / bowed, Low Strings, Cello Section, Warm Sub Bass, Tuba & Low Brass, Bass Harp, Fretless Bass...).
+            - **Song** mode (with the Theme moods): intro, verses, a repeated chorus built on one main theme (lightly varied on each
               return), bridge and ending. Melody, bass and counter take turns. Theme and Song switch Bass and
               Counter on.
             - **30 new synth presets** (Guitar, Woodwind & Brass, Bass and World categories, more strings and

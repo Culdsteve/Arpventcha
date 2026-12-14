@@ -37,10 +37,11 @@ Spec: [`PROMPT-UPDATE-1.11.md`](PROMPT-UPDATE-1.11.md).
 - **Counter**: a counter melody that answers the melody (it moves where the melody holds, mostly in
   contrary motion, below it) on its own instrument; drawn in its own colour. MIDI export writes
   `... Counter.mid` and `... All Parts.mid` (melody ch 1, bass ch 2, counter ch 3) as well.
-- **Bass instruments**: the bass part has its own instrument: Double Bass (pizz.), Bowed Double Bass,
-  Low Strings, Cello Section, Warm Sub Bass, Tuba & Low Brass, Bass Harp, Fretless Bass...
-- **Song** (in the Arpeggio / Motif / Theme / Groove / Phrase drop-down): Ballad, Hero's Journey, Short Song,
-  Lullaby, Epic Saga and Rondo forms. One main theme returns in every chorus (lightly varied), the verse
+- **Bass instrument**: by default the bass plays on the melody's instrument (*Same as melody*, also a loaded
+  VST3 / AUv3); pick Double Bass (pizz.), Bowed Double Bass, Low Strings, Cello Section, Warm Sub Bass,
+  Tuba & Low Brass, Bass Harp, Fretless Bass... to give it its own.
+- **Song** (in the Arpeggio / Motif / Theme / Groove / Phrase drop-down) uses the same moods as Theme; the
+  form (Ballad, Hero's Journey, Short Song, Lullaby, Epic Saga, Rondo) comes from the seed. One main theme returns in every chorus (lightly varied), the verse
   opens with the motif a third lower, the bridge contrasts, the ending lands on a long tonic. Melody, bass
   and counter take turns: bass alone, melody alone, counter + bass, all three only in the big choruses.
   Theme and Song switch Bass and Counter on.

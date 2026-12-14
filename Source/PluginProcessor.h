@@ -93,6 +93,7 @@ public:
     /** The scale / tempo / progression a mood suggests, written into `c` where not locked. */
     void applyMoodContext (arp::Clip& c, int mood, juce::Random& r) const;
     int getGenStyle() const { return genStyle; }
+    juce::int64 getSeed() const { return seed; }
     void setGenSection (int s) { genSection = juce::jlimit (0, arp::Generator::sectionNames().size() - 1, s); }
     int getGenSection() const { return genSection; }
 
@@ -113,6 +114,8 @@ public:
     enum Part { bassPart = 0, counterPart = 1 };
     /** Built-in presets offered for the part (bass: bass-like instruments first; counter: melodic ones). */
     static juce::StringArray partPresetNames (int part);
+    /** The bass's default: it plays on the melody's instrument (built-in preset or the loaded VST3 / AUv3). */
+    static juce::String sameAsMelody() { return "Same as melody"; }
     juce::String getPartPreset (int part) const { return part == bassPart ? bassPresetName : counterPresetName; }
     void setPartPreset (int part, const juce::String& name);
 
@@ -269,7 +272,8 @@ private:
     arp::HybridSynth synth;
     arp::HybridSynth bassSynth, counterSynth;
     std::shared_ptr<const arp::SynthParams> bassParams, counterParams;   // atomic_load / atomic_store
-    juce::String bassPresetName { "Double Bass (pizz.)" }, counterPresetName { "Solo Cello" };
+    juce::String bassPresetName { "Same as melody" }, counterPresetName { "Solo Cello" };
+    std::atomic<bool> bassFollowsMelody { true };
     juce::MidiBuffer mainMidi, bassMidi, counterMidi;
     juce::AudioBuffer<float> partBuffer;
     /** Gain of the bass / counter instrument under the melody. */
