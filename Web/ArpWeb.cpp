@@ -159,6 +159,16 @@ SynthParams presetParams (const juce::String& name)
     return sp;
 }
 
+/** Auto-level: half of the way to -1 dB peak from a typical pad (-13 dB), so each sound keeps some of its
+    own level: soft plucks stay softer and bells gentler, while nothing gets lost. Same rule as app.js. */
+float levelGain (float peak)
+{
+    if (peak <= 0.0f) return 1.0f;
+    const float peakDb = juce::Decibels::gainToDecibels (peak);
+    const float outDb = juce::jmin (-1.0f, -1.0f + 0.5f * (peakDb + 13.0f));
+    return juce::jlimit (0.25f, 12.0f, juce::Decibels::decibelsToGain (outDb - peakDb));
+}
+
 /** Renders an already-baked clip: every part through its sound, then the FX chain and mixer. */
 juce::AudioBuffer<float> mixBaked (const Clip& baked, double tail, bool normalise)
 {
@@ -185,9 +195,8 @@ juce::AudioBuffer<float> mixBaked (const Clip& baked, double tail, bool normalis
     for (auto& p : parts)
         if (p.getNumSamples() < len) p.setSize (2, len, true, true);
     auto mix = OfflineRenderer::mixAndMaster (parts, gains, defaultsOf (FxParams::descriptors()), baked.bpm, sr, s.fxOn);
-    // Phones and laptops play at whatever level the device is at: exports are brought to -1 dB peak so quiet
-    // plucks are as present as pads. (Playback sets its level in the page from the first segment.)
-    if (normalise) OfflineRenderer::normalise (mix, -1.0f);
+    // Auto-level (exports here, playback in app.js with the same rule from its first segment).
+    if (normalise) mix.applyGain (levelGain (mix.getMagnitude (0, mix.getNumSamples())));
     return mix;
 }
 
@@ -373,6 +382,15 @@ std::string dice()
     static const int bars[] = { 2, 4, 4, 4, 8 };
     s.lengthBars = bars[r.nextInt (5)];
     s.seed = r.nextInt64() & 0x7fffffff;
+    // new sounds for the melody and the counter melody (not bass or drone sounds, not the same one twice)
+    juce::StringArray melodic;
+    for (auto& p : SynthPresets::factory())
+        if (! p.category.containsIgnoreCase ("Bass") && p.category != "Ambience") melodic.add (p.name);
+    if (melodic.size() > 1)
+    {
+        s.preset = melodic[r.nextInt (melodic.size())];
+        do s.counterPreset = melodic[r.nextInt (melodic.size())]; while (s.counterPreset == s.preset);
+    }
     commit (generated (c));
     return clipJson();
 }

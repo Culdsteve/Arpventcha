@@ -209,6 +209,14 @@ let actx = null, out = null, level = null, playing = false;
 let plan = null, segBufs = [], t0 = null, version = 0, timer = null;
 let live = [];                 // [{ src, key }] scheduled sources
 let done = new Set();          // keys "iteration:segment" already scheduled
+// Auto-level: half of the way to -1 dB peak from a typical pad (-13 dB), so each sound keeps some of its own
+// level (soft plucks stay softer, bells gentler). Same rule as levelGain in ArpWeb.cpp.
+function levelGain(peak) {
+  if (!(peak > 0)) return 1;
+  const peakDb = 20 * Math.log10(peak);
+  const outDb = Math.min(-1, -1 + 0.5 * (peakDb + 13));
+  return Math.min(12, Math.max(0.25, Math.pow(10, (outDb - peakDb) / 20)));
+}
 function setupAudio() {
   actx = new (window.AudioContext || window.webkitAudioContext)();
   level = actx.createGain();
@@ -247,7 +255,7 @@ async function prepare(fromPosition) {
       if (k === 0) {        // the level for this clip: its first segment to about -1 dB
         let peak = 0;
         for (const ch of [r.left, r.right]) for (let j = 0; j < ch.length; ++j) peak = Math.max(peak, Math.abs(ch[j]));
-        level.gain.value = peak > 0 ? Math.min(12, Math.max(1, 0.89 / peak)) : 1;
+        level.gain.value = levelGain(peak);
       }
     }
     segBufs[i] = buf || 'empty';
