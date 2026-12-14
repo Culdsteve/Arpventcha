@@ -7,7 +7,7 @@ and export MIDI / MP3 / WAV.
 
 #**Mac, big-button mobile layout (just the app):** https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-Mobile-macOS.zip
 
-## 🌐 [Arpventcha Web: open it in your browser (iPhone, Android, any computer)](https://culdsteve.github.io/arpventcha/)
+## 🌐 [Arpventcha Web: open it in your browser (iPhone, Android, any computer)](https://culdsteve.github.io/Arpventcha/)
 Nothing to install: the generator (all modes including Song), bass, counter melody, the built-in synth with
 its presets, and MIDI / MP3 / WAV export, in a web page. On iPhone, *Share → Add to Home Screen*.
 It cannot host VST3 / AUv3 plugins or run inside StudioPort. See [Web/README.md](Web/README.md).

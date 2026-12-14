@@ -1,7 +1,7 @@
 name: Arpventcha Web (GitHub Pages)
 
 # Builds the engine as WebAssembly (Web/build.sh) and publishes Web/site to the gh-pages branch:
-# https://culdsteve.github.io/arpventcha/
+# https://culdsteve.github.io/Arpventcha/
 on:
   push:
     branches: [ main, master, 'claude/**' ]

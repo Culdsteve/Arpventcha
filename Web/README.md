@@ -1,6 +1,6 @@
 # Arpventcha Web
 
-Arpventcha Mobile as a web page: https://culdsteve.github.io/arpventcha/
+Arpventcha Mobile as a web page: https://culdsteve.github.io/Arpventcha/
 
 The real Arpventcha engine (generator, Song mode, bass, counter melody, the hybrid synth and its presets,
 FX and mixer, MIDI / MP3 / WAV export) compiled to WebAssembly. It runs entirely in the browser, in a
