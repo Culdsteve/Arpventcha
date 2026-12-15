@@ -78,7 +78,7 @@ function show(clip) {
   $('preset').value = C.preset;
   $('bassPreset').value = C.bassPreset;
   $('counterPreset').value = C.counterPreset;
-  for (const [id, on] of [['bassBtn', C.bassOn], ['counterBtn', C.counterOn], ['loopBtn', C.loop], ['fxBtn', C.fxOn]])
+  for (const [id, on] of [['melodyBtn', C.melodyOn], ['bassBtn', C.bassOn], ['counterBtn', C.counterOn], ['loopBtn', C.loop], ['fxBtn', C.fxOn]])
     $(id).classList.toggle('on', !!on);
   $('lgBass').style.display = C.bass.length ? '' : 'none';
   $('lgCounter').style.display = C.counter.length ? '' : 'none';
@@ -117,6 +117,7 @@ function wire() {
   for (const id of ['density', 'range', 'rest', 'length']) $(id).onchange = knobs;
   for (const id of ['key', 'scale', 'bpm', 'sig', 'prog']) $(id).onchange = context;
   for (const id of ['preset', 'bassPreset', 'counterPreset']) $(id).onchange = sound;
+  $('melodyBtn').onclick = () => act('setMelody', !C.melodyOn);
   $('bassBtn').onclick = () => act('setParts', !C.bassOn, C.counterOn);
   $('counterBtn').onclick = () => act('setParts', C.bassOn, !C.counterOn);
   $('loopBtn').onclick = () => { $('loopBtn').classList.toggle('on'); sound(); };
@@ -176,10 +177,10 @@ function draw() {
       g.fillText(C.chords[bar] || '', x + 5, top / 2);
     }
   }
-  const drawNotes = (notes, colour) => {
+  const drawNotes = (notes, colour, dim = 1) => {
     g.fillStyle = colour;
     for (const [p, s, len, v] of notes) {
-      g.globalAlpha = 0.45 + 0.55 * Math.min(1, v);
+      g.globalAlpha = (0.45 + 0.55 * Math.min(1, v)) * dim;
       const x = s * ppb, y = top + (hi - p) * rowH;
       g.beginPath();
       g.roundRect ? g.roundRect(x + 0.5, y + 0.5, Math.max(3, len * ppb - 1), Math.max(2, rowH - 1), 2)
@@ -190,7 +191,7 @@ function draw() {
   };
   drawNotes(C.bass, colours.bass);
   drawNotes(C.counter, colours.counter);
-  drawNotes(C.notes, colours.melody);
+  drawNotes(C.notes, colours.melody, C.melodyOn === false ? 0.25 : 1);
   // playhead
   if (playing && plan && t0 !== null) {
     const beat = clipPosition() / plan.clipSeconds * C.lengthBeats;

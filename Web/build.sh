@@ -21,7 +21,7 @@ fi
 FLAGS="-std=c++17 -O2 -DNDEBUG -include $HERE/web-prefix.h -I$HERE -I$JUCE/modules -I$ROOT/Source -I$ROOT/ThirdParty/shine -fexceptions"
 OBJS=()
 compile() {   # source object [flags]
-    if [ ! -f "$2" ] || [ "$1" -nt "$2" ]; then echo "  $(basename "$1")"; em++ $FLAGS -c "$1" -o "$2"; fi
+    if [ ! -f "$2" ] || [ "$1" -nt "$2" ] || [ "$HERE/WebAppConfig.h" -nt "$2" ] || [ "$HERE/web-prefix.h" -nt "$2" ]; then echo "  $(basename "$1")"; em++ $FLAGS -c "$1" -o "$2"; fi
     OBJS+=("$2")
 }
 for m in juce_core juce_events juce_data_structures juce_audio_basics juce_audio_formats juce_dsp; do

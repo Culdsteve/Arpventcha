@@ -10,3 +10,6 @@
 #define JUCE_MODULE_AVAILABLE_juce_dsp 1
 #define JUCE_MODULE_AVAILABLE_juce_audio_formats 1
 #define JUCE_DISPLAY_SPLASH_SCREEN 0
+// JUCE 8.0.4 sets no byte order for WebAssembly, so its file writers (zip, MIDI, WAV) wrote big-endian
+// numbers. WebAssembly is little-endian.
+#define JUCE_LITTLE_ENDIAN 1

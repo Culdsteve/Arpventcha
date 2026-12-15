@@ -23,7 +23,7 @@ struct State
     float density = 0.6f, range = 0.4f, rest = 0.0f, loopEnd = 0.25f;
     int lengthBars = 4;
     juce::int64 seed = 1;
-    bool bassOn = true, counterOn = true, fxOn = true, loop = true;
+    bool melodyOn = true, bassOn = true, counterOn = true, fxOn = true, loop = true;
     juce::String preset { "Elven Aurora" }, bassPreset { "Same as melody" }, counterPreset { "Solo Cello" };
     std::vector<Clip> history;
     int historyIndex = -1;
@@ -84,6 +84,7 @@ std::string clipJson()
     o->setProperty ("canRedo", s.historyIndex + 1 < (int) s.history.size());
     o->setProperty ("bassOn", s.bassOn);
     o->setProperty ("counterOn", s.counterOn);
+    o->setProperty ("melodyOn", s.melodyOn);
     o->setProperty ("preset", s.preset);
     o->setProperty ("bassPreset", s.bassPreset);
     o->setProperty ("counterPreset", s.counterPreset);
@@ -177,8 +178,11 @@ juce::AudioBuffer<float> mixBaked (const Clip& baked, double tail, bool normalis
     std::vector<juce::AudioBuffer<float>> parts;
     std::vector<float> gains;
     const auto melodySp = presetParams (s.preset);
-    parts.push_back (OfflineRenderer::renderDry (ClipIO::melodyClip (baked), melodySp, sr, tail));
-    gains.push_back (0.0f);
+    if (s.melodyOn || (baked.bass.empty() && baked.counter.empty()))   // the melody can be muted (not when it is alone)
+    {
+        parts.push_back (OfflineRenderer::renderDry (ClipIO::melodyClip (baked), melodySp, sr, tail));
+        gains.push_back (0.0f);
+    }
     if (! baked.bass.empty())
     {
         parts.push_back (OfflineRenderer::renderDry (ClipIO::bassClip (baked),
@@ -404,6 +408,13 @@ std::string variation()
     return clipJson();
 }
 
+/** Mutes or unmutes the melody in playback and audio exports (MIDI exports still contain it). */
+std::string setMelody (bool on)
+{
+    st().melodyOn = on;
+    return clipJson();
+}
+
 std::string setParts (bool bassOn, bool counterOn)
 {
     auto& s = st();
@@ -575,6 +586,7 @@ std::string saveState()
     v.setProperty ("web_length", s.lengthBars, nullptr);
     v.setProperty ("web_bass", s.bassOn, nullptr);
     v.setProperty ("web_counter", s.counterOn, nullptr);
+    v.setProperty ("web_melody", s.melodyOn, nullptr);
     v.setProperty ("web_preset", s.preset, nullptr);
     v.setProperty ("web_bassPreset", s.bassPreset, nullptr);
     v.setProperty ("web_counterPreset", s.counterPreset, nullptr);
@@ -598,6 +610,7 @@ std::string loadState (std::string xml)
     s.lengthBars = v.getProperty ("web_length", s.lengthBars);
     s.bassOn = v.getProperty ("web_bass", s.bassOn);
     s.counterOn = v.getProperty ("web_counter", s.counterOn);
+    s.melodyOn = v.getProperty ("web_melody", true);
     s.preset = v.getProperty ("web_preset", s.preset).toString();
     s.bassPreset = v.getProperty ("web_bassPreset", s.bassPreset).toString();
     s.counterPreset = v.getProperty ("web_counterPreset", s.counterPreset).toString();
@@ -620,6 +633,7 @@ EMSCRIPTEN_BINDINGS (arpventcha)
     emscripten::function ("dice", &dice);
     emscripten::function ("variation", &variation);
     emscripten::function ("setParts", &setParts);
+    emscripten::function ("setMelody", &setMelody);
     emscripten::function ("setSound", &setSound);
     emscripten::function ("transform", &transform);
     emscripten::function ("undo", &undo);
