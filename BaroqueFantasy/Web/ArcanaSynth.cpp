@@ -554,7 +554,7 @@ std::vector<Preset> makePresets()
                                                   p.cutoff = 6000; p.vibDepth = 9; p.shimmer = 0.15f; p.shimmerTime = 1.5f; p.ensemble = 0.2f; p.velSens = 0.5f; });
     add (S, "Lirone", 42, [] (Params& p) { p.bow = 1; p.bwF1 = 320; p.bwF2 = 1500; p.bwFormant = 0.65f; p.bwQ = 2.5f; p.bwNoise = 0.05f; p.attack = 0.15f; p.sustain = 0.9f; p.release = 0.4f; p.cutoff = 3500; p.ensemble = 0.35f; p.vibDepth = 3; });
     add (W, "Shawm", 69, [] (Params& p) { p.bow = 1; p.bwPulse = 0.85f; p.bwWidth = 0.25f; p.bwF1 = 1300; p.bwF2 = 3200; p.bwFormant = 0.7f; p.bwQ = 4; p.bwNoise = 0.04f; p.attack = 0.02f; p.sustain = 0.9f; p.release = 0.06f; p.cutoff = 7000; p.vibDepth = 3; p.level = 1.0f; });
-    add (W, "Crumhorn", 71, [] (Params& p) { p.bow = 1; p.bwPulse = 1.0f; p.bwWidth = 0.5f; p.bwF1 = 700; p.bwF2 = 1900; p.bwFormant = 0.5f; p.bwQ = 3; p.bwNoise = 0.02f; p.attack = 0.015f; p.sustain = 0.9f; p.release = 0.05f; p.cutoff = 3500; p.level = 1.0f; });
+    add (W, "Crumhorn", 71, [] (Params& p) { p.bow = 1; p.bwPulse = 1.0f; p.bwWidth = 0.5f; p.bwF1 = 700; p.bwF2 = 1900; p.bwFormant = 0.5f; p.bwQ = 3; p.bwNoise = 0.02f; p.attack = 0.015f; p.sustain = 0.9f; p.release = 0.05f; p.cutoff = 3500; p.level = -1.5f; });
     add (W, "Chalumeau", 71, [] (Params& p) { p.bow = 1; p.bwPulse = 0.9f; p.bwWidth = 0.5f; p.bwF1 = 600; p.bwF2 = 1600; p.bwFormant = 0.45f; p.bwQ = 3; p.bwNoise = 0.04f; p.attack = 0.04f; p.sustain = 0.9f; p.release = 0.1f; p.cutoff = 2500; p.vibDepth = 5; p.level = 2.0f; });
     add (B, "Tubular Bells", 14, [&] (Params& p) { bell (p); p.blRatio = 2.4f; p.blIndex = 2.5f; p.blInharm = 0.3f; p.blDecay = 4.0f; p.blIdxDecay = 0.5f; p.release = 1.5f; });
     add (B, "Vibraphone", 11, [&] (Params& p) { bell (p); p.blRatio = 4.0f; p.blIndex = 0.6f; p.blDecay = 3.0f; p.tremolo = 0.3f; p.tremRate = 5.0f; p.release = 0.8f; });
@@ -580,7 +580,7 @@ std::vector<Preset> withVariants (const std::vector<Preset>& bases)
     };
     const std::vector<Mod> pluck {
         { "Bright", [] (Params& p) { p.plBright = juce::jmin (1.0f, p.plBright + 0.15f); p.cutoff *= 1.5f; p.plPos *= 0.8f; } },
-        { "Muted",  [] (Params& p) { p.plDecay *= 0.35f; p.plBright = juce::jmax (0.2f, p.plBright - 0.2f); p.cutoff *= 0.7f; } },
+        { "Muted",  [] (Params& p) { p.plDecay *= 0.35f; p.plBright = juce::jmax (0.2f, p.plBright - 0.2f); p.cutoff *= 0.7f; p.level += 3.0f; } },
         { "Royal",  [] (Params& p) { p.plOct = juce::jmax (p.plOct, 0.5f); p.plDecay *= 1.3f; p.ensemble = juce::jmax (p.ensemble, 0.2f); } },
     };
     const std::vector<Mod> pipe {
