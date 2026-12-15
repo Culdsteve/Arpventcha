@@ -1,6 +1,6 @@
 #!/bin/bash
-# Builds Baroquemancer Web into Baroquemancer/Web/site/. Needs Emscripten (emcc on the PATH).
-#   Baroquemancer/Web/build.sh [path-to-JUCE-8.0.4]
+# Builds Baroque Fantasy Web into BaroqueFantasy/Web/site/. Needs Emscripten (emcc on the PATH).
+#   BaroqueFantasy/Web/build.sh [path-to-JUCE-8.0.4]
 # It shares Arpventcha Web's JUCE patches and objects (build-web/) and adds the baroque composer and the Arcana synth.
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -46,8 +46,8 @@ compile "$HERE/BaroqueComposer.cpp" "$OBJ/bq/BaroqueComposer.o"
 compile "$HERE/BaroqueWeb.cpp" "$OBJ/bq/BaroqueWeb.o"
 mkdir -p "$HERE/site"
 echo "  linking"
-em++ -O2 -fexceptions "${OBJS[@]}" -o "$HERE/site/baroquemancer.js" \
-    -lembind -sMODULARIZE=1 -sEXPORT_NAME=BaroquemancerEngine -sENVIRONMENT=web,worker,node \
+em++ -O2 -fexceptions "${OBJS[@]}" -o "$HERE/site/baroquefantasy.js" \
+    -lembind -sMODULARIZE=1 -sEXPORT_NAME=BaroqueFantasyEngine -sENVIRONMENT=web,worker,node \
     -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sSTACK_SIZE=1MB \
     -sEXPORTED_RUNTIME_METHODS=FS
 cp "$HERE"/www/* "$HERE/site/" 2>/dev/null || true

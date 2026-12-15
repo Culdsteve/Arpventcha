@@ -1,5 +1,5 @@
-// Keeps Baroquemancer Web working offline: answers from the network when it can, else from the cache.
-const CACHE = 'baroquemancer-web';
+// Keeps Baroque Fantasy Web working offline: answers from the network when it can, else from the cache.
+const CACHE = 'baroque-fantasy-web';
 self.addEventListener('install', (e) => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {

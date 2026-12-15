@@ -1,4 +1,4 @@
-// Arcana: the synth of Baroquemancer, made for baroque instruments and magical sounds.
+// Arcana: the synth of Baroque Fantasy, made for baroque instruments and magical sounds.
 // Each voice mixes four sound models (plucked string, organ pipe, bow / reed, FM bell) and a "magic"
 // layer (a shimmer of high partials that blooms over the note, fairy-dust sparkles, ensemble, tremolo),
 // then an amplitude envelope and a filter with its own envelope.

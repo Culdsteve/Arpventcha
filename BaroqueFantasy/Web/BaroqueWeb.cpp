@@ -1,4 +1,4 @@
-// Baroquemancer Web: the baroque composer (BaroqueComposer.cpp), the Arcana synth (ArcanaSynth.cpp),
+// Baroque Fantasy Web: the baroque composer (BaroqueComposer.cpp), the Arcana synth (ArcanaSynth.cpp),
 // Arpventcha's FX, mixer and MP3 encoder, compiled to WebAssembly. The page (www/) talks to it with JSON,
 // like Arpventcha Web.
 #include <emscripten/bind.h>
@@ -652,7 +652,7 @@ std::string exportFiles (std::string kind)
 std::string saveState()
 {
     const auto& i = st().idea;
-    juce::ValueTree v ("Baroquemancer");
+    juce::ValueTree v ("BaroqueFantasy");
     v.setProperty ("form", i.form, nullptr);
     v.setProperty ("mode", i.mode, nullptr);
     v.setProperty ("magic", i.magic, nullptr);
@@ -681,7 +681,7 @@ std::string saveState()
 std::string loadState (std::string xml)
 {
     auto v = juce::ValueTree::fromXml (juce::String (xml));
-    if (! v.isValid() || ! v.hasType ("Baroquemancer")) return ideaJson();
+    if (! v.isValid() || ! v.hasType ("BaroqueFantasy")) return ideaJson();
     Idea i;
     applyForm (i, v.getProperty ("form", 0));
     i.mode = juce::jlimit (0, numModes - 1, (int) v.getProperty ("mode", 0));
@@ -708,7 +708,7 @@ std::string loadState (std::string xml)
     return ideaJson();
 }
 
-EMSCRIPTEN_BINDINGS (baroquemancer)
+EMSCRIPTEN_BINDINGS (baroquefantasy)
 {
     emscripten::function ("lists", &lists);
     emscripten::function ("init", &init);

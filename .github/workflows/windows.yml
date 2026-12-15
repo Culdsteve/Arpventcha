@@ -3,7 +3,7 @@ name: Build & release (Windows + macOS + iOS + Android)
 on:
   push:
     branches: [ main, master, 'claude/**' ]
-    paths-ignore: [ 'docs/**', '**.md', 'Web/**', 'FinalBattleStory/**', 'Baroquemancer/**', '.github/workflows/web.yml' ]
+    paths-ignore: [ 'docs/**', '**.md', 'Web/**', 'FinalBattleStory/**', 'BaroqueFantasy/**', '.github/workflows/web.yml' ]
   workflow_dispatch:
 
 permissions:

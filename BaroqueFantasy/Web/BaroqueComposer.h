@@ -1,4 +1,4 @@
-// The composer of Baroquemancer: baroque forms (dances, preludes, inventions, a chaconne, a concerto...)
+// The composer of Baroque Fantasy: baroque forms (dances, preludes, inventions, a chaconne, a concerto...)
 // built from the harmonic schemata of the period, with four tracks: a melody, magical arpeggios, the
 // continuo chords and the bass.
 #pragma once

@@ -2,12 +2,12 @@ name: Arpventcha Web (GitHub Pages)
 
 # Builds the engine as WebAssembly (Web/build.sh) and publishes Web/site to the gh-pages branch:
 # https://culdsteve.github.io/Arpventcha/ ; Final Battle Story (FinalBattleStory/Web/build.sh) goes in its
-# final-battle-story/ folder: https://culdsteve.github.io/Arpventcha/final-battle-story/ ; Baroquemancer
-# (Baroquemancer/Web/build.sh) in baroquemancer/: https://culdsteve.github.io/Arpventcha/baroquemancer/
+# final-battle-story/ folder: https://culdsteve.github.io/Arpventcha/final-battle-story/ ; Baroque Fantasy
+# (BaroqueFantasy/Web/build.sh) in baroque-fantasy/: https://culdsteve.github.io/Arpventcha/baroque-fantasy/
 on:
   push:
     branches: [ main, master, 'claude/**' ]
-    paths: [ 'Web/**', 'Source/Engine/**', 'ThirdParty/shine/**', 'FinalBattleStory/**', 'Baroquemancer/**', '.github/workflows/web.yml' ]
+    paths: [ 'Web/**', 'Source/Engine/**', 'ThirdParty/shine/**', 'FinalBattleStory/**', 'BaroqueFantasy/**', '.github/workflows/web.yml' ]
   workflow_dispatch:
 
 permissions:
@@ -36,9 +36,9 @@ jobs:
           bash FinalBattleStory/Web/build.sh
           rm -rf Web/site/final-battle-story
           cp -r FinalBattleStory/Web/site Web/site/final-battle-story
-          bash Baroquemancer/Web/build.sh
-          rm -rf Web/site/baroquemancer
-          cp -r Baroquemancer/Web/site Web/site/baroquemancer
+          bash BaroqueFantasy/Web/build.sh
+          rm -rf Web/site/baroque-fantasy
+          cp -r BaroqueFantasy/Web/site Web/site/baroque-fantasy
           echo "$GITHUB_SHA" > Web/site/version.txt
 
       - name: Publish to GitHub Pages (gh-pages branch)

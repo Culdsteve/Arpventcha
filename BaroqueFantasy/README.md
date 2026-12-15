@@ -1,6 +1,6 @@
-# Baroquemancer
+# Baroque Fantasy
 
-**Open it: https://culdsteve.github.io/Arpventcha/baroquemancer/** (iPhone: *Share → Add to Home Screen*)
+**Open it: https://culdsteve.github.io/Arpventcha/baroque-fantasy/** (iPhone: *Share → Add to Home Screen*)
 
 Baroque music with a touch of fantasy. It works like Arpventcha Web (generate, dice, vary, undo, edit, play,
 export, share, keep) with its own composer and its own synth. `PROMPT.md` is the specification.
@@ -56,4 +56,4 @@ Each voice mixes four models and a magic layer:
 
 `Web/build.sh [path-to-JUCE-8.0.4]` with Emscripten on the PATH builds `Web/site/`. It reuses Arpventcha
 Web's JUCE patches, FX, mixer and MP3 encoder. The Arpventcha Web workflow builds it and publishes it in
-the `baroquemancer/` folder of the site.
+the `baroque-fantasy/` folder of the site.

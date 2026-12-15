@@ -1,6 +1,6 @@
-# Baroquemancer: build prompt
+# Baroque Fantasy: build prompt
 
-Build a third web app in the style of Arpventcha Web, Bardbarian Web and Final Battle Story: **Baroquemancer**,
+Build a third web app in the style of Arpventcha Web, Bardbarian Web and Final Battle Story: **Baroque Fantasy**,
 a generator of **baroque music with a touch of fantasy**, where magical-sounding arpeggios run through every
 piece. It works like Arpventcha (generate, dice, vary, undo, edit, play, export, share, keep) but has its own
 composer and its own synth.
@@ -50,4 +50,4 @@ Harpsichords & Lutes, Organs & Pipes, Strings, Winds & Brass, Bells & Glass, Mag
 
 Playback in the browser (rendered in segments on several workers), MIDI (each track and all tracks), MP3,
 WAV and MP3 + MIDI exports, share links by text message, kept favourites, autosave, home-screen app.
-Published with Arpventcha's site at `https://culdsteve.github.io/Arpventcha/baroquemancer/`.
+Published with Arpventcha's site at `https://culdsteve.github.io/Arpventcha/baroque-fantasy/`.

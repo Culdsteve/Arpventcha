@@ -1,4 +1,4 @@
-// Baroquemancer Web: the page. The engine (WebAssembly, in worker.js) composes, renders and exports;
+// Baroque Fantasy Web: the page. The engine (WebAssembly, in worker.js) composes, renders and exports;
 // this file draws the piano roll, plays the rendered audio and keeps ideas in localStorage.
 'use strict';
 const $ = (id) => document.getElementById(id);
@@ -509,7 +509,7 @@ async function sharedState() {
 async function shareIdea() {
   try {
     const url = await shareLink();
-    const text = `🎵 Listen to "${C.name}", a ${L.forms[C.form]} I made in Baroquemancer: `;
+    const text = `🎵 Listen to "${C.name}", a ${L.forms[C.form]} I made in Baroque Fantasy: `;
     const phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     if (phone) {
       location.href = 'sms:?&body=' + encodeURIComponent(text + url);

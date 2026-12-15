@@ -1,8 +1,8 @@
-// Runs the Baroquemancer engine (WebAssembly) off the page's main thread. The page starts one of
+// Runs the Baroque Fantasy engine (WebAssembly) off the page's main thread. The page starts one of
 // these for everything, and a few more that only render playback segments in parallel.
-importScripts('baroquemancer.js');
+importScripts('baroquefantasy.js');
 let engine = null;
-const ready = BaroquemancerEngine().then(m => { engine = m; });
+const ready = BaroqueFantasyEngine().then(m => { engine = m; });
 
 onmessage = async (e) => {
   const { id, fn, args } = e.data;

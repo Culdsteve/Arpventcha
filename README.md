@@ -19,11 +19,11 @@ rhythms, harmony): Title, Map, Explore, Tutorial, Character, Team, Barracks, Sho
 Climax and Fanfare. It composes whole pieces in the form of the example with Arpventcha's and Bardbarian's
 instruments. See [FinalBattleStory/README.md](FinalBattleStory/README.md).
 
-## 🎻 [Baroquemancer: baroque music with a touch of fantasy](https://culdsteve.github.io/Arpventcha/baroquemancer/)
+## 🎻 [Baroque Fantasy: baroque music with a touch of fantasy](https://culdsteve.github.io/Arpventcha/baroque-fantasy/)
 
 Preludes, inventions, dances (minuet, gavotte, bourrée, sarabande, gigue, courante), a chaconne, an air, a
 toccata and a concerto, built from the harmonic patterns of the period, with magical arpeggios running through
-every piece, on its own synth (Arcana). See [Baroquemancer/README.md](Baroquemancer/README.md).
+every piece, on its own synth (Arcana). See [BaroqueFantasy/README.md](BaroqueFantasy/README.md).
 
 ## ⬇️ [Download for Windows (x64)](https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-Windows-x64.zip)
 ### 🍎 [Download for macOS (Universal: Apple silicon + Intel)](https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-macOS-Universal.zip)
