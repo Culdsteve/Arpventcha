@@ -1,0 +1,15 @@
+{
+  "name": "Final Battle Story",
+  "short_name": "Final Battle",
+  "description": "Orchestral game-score generator: title themes, maps, towns, battles and fanfares in the style of 13 example pieces.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f1424",
+  "theme_color": "#0f1424",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

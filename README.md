@@ -12,6 +12,13 @@ Nothing to install: the generator (all modes including Song), bass, counter melo
 its presets, and MIDI / MP3 / WAV export, in a web page. On iPhone, *Share → Add to Home Screen*.
 It cannot host VST3 / AUv3 plugins or run inside StudioPort. See [Web/README.md](Web/README.md).
 
+## ⚔️ [Final Battle Story: a sister web app](https://culdsteve.github.io/Arpventcha/final-battle-story/)
+
+Thirteen music styles, each learned from one of the example MIDI files (tempo, metres, key, form, instruments,
+rhythms, harmony): Title, Map, Explore, Tutorial, Character, Team, Barracks, Shop, Nostalgia, Battle 1, Battle 2,
+Climax and Fanfare. It composes whole pieces in the form of the example with Arpventcha's and Bardbarian's
+instruments. See [FinalBattleStory/README.md](FinalBattleStory/README.md).
+
 ## ⬇️ [Download for Windows (x64)](https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-Windows-x64.zip)
 ### 🍎 [Download for macOS (Universal: Apple silicon + Intel)](https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-macOS-Universal.zip)
 ### 📱 [Download for Android (phones & tablets, Android 7.0+)](https://github.com/culdsteve/arpventcha/releases/latest/download/Arpventcha-Android.apk)
