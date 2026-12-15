@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2850"/><stop offset="1" stop-color="#0b1020"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#b8861b"/></linearGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e8f4ff"/><stop offset="1" stop-color="#7fa6d6"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bg)"/>
+  <circle cx="256" cy="250" r="168" fill="none" stroke="#c9a227" stroke-width="10" opacity="0.55"/>
+  <!-- crystal sword -->
+  <polygon points="256,62 284,110 284,330 256,356 228,330 228,110" fill="url(#blade)" stroke="#2a3a6a" stroke-width="6"/>
+  <line x1="256" y1="80" x2="256" y2="340" stroke="#ffffff" stroke-width="5" opacity="0.7"/>
+  <path d="M168 336 Q256 300 344 336 L344 360 Q256 330 168 360 Z" fill="url(#gold)" stroke="#5b4210" stroke-width="5"/>
+  <rect x="240" y="358" width="32" height="74" rx="8" fill="#6b3d1e" stroke="#3a1f0c" stroke-width="5"/>
+  <circle cx="256" cy="446" r="22" fill="url(#gold)" stroke="#5b4210" stroke-width="5"/>
+  <circle cx="256" cy="347" r="11" fill="#6cc4ff" stroke="#1d2850" stroke-width="3"/>
+  <!-- notes -->
+  <g fill="#c9a227">
+    <circle cx="118" cy="214" r="19"/><rect x="132" y="128" width="8" height="88"/><path d="M136 128 q30 10 30 40 q-10 -20 -30 -18z"/>
+    <circle cx="378" cy="230" r="19"/><circle cx="430" cy="214" r="19"/>
+    <rect x="392" y="146" width="8" height="86"/><rect x="444" y="130" width="8" height="86"/>
+    <polygon points="392,146 452,130 452,146 392,162"/>
+  </g>
+</svg>
