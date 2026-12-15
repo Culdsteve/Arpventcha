@@ -74,6 +74,16 @@ function fill(sel, items, value) {
   items.forEach((t, i) => sel.add(new Option(t, i)));
   if (value !== undefined) sel.value = value;
 }
+/** Fills a select from [name, group] pairs, one optgroup per group. */
+function fillGroups(sel, pairs, value) {
+  sel.innerHTML = '';
+  const groups = {};
+  pairs.forEach(([name, group], i) => {
+    if (!groups[group]) { groups[group] = document.createElement('optgroup'); groups[group].label = group; sel.appendChild(groups[group]); }
+    groups[group].appendChild(new Option(name, i));
+  });
+  if (value !== undefined) sel.value = value;
+}
 function presetSelect() {
   const sel = document.createElement('select');
   const groups = {};
@@ -529,7 +539,7 @@ async function shareIdea() {
   try {
     L = (await call('lists')).result;
     fill($('form'), L.forms);
-    fill($('magic'), L.magic);
+    fillGroups($('magic'), L.magic);
     fill($('mode'), L.modes);
     fill($('key'), L.keys);
     fill($('scale'), L.scales);

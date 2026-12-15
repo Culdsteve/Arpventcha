@@ -54,7 +54,18 @@ struct FormDef
 };
 const std::vector<FormDef>& forms();
 
-struct MagicDef { const char* name; const char* description; };
+enum MagicFigure { FRipple, FAscend, FDescend, FCascade, FSpiral, FAlberti, FSweep, FTremolo, FPendulum, FEcho, FLeap, FZigzag, FSparkle, FChime, FRoll, FPedal };
+enum MagicColour { ColTriad, ColNinth, ColSixth, ColSeventh };
+enum MagicGate { GateDensity, GateAlways, GateEveryOther, GateHalfBar, GateChord, GateBar };
+enum MagicVelocity { VelSwell, VelAccent, VelDecay, VelSoft };
+
+/** A style of magic arpeggio: a figure, its rhythm (step in beats), span, chord colour, when it plays,
+    register shift (semitones; for echoes, the echo's interval), velocity shape and note length (0: automatic). */
+struct MagicDef
+{
+    juce::String name, group, description;
+    int fig = 0; double step = 0.25; int span = 2, colour = 0, gate = 0, reg = 0, vel = 0; double len = 0;
+};
 const std::vector<MagicDef>& magicStyles();
 
 /** The scales offered (seven-note scales of the Arpventcha list), as indices into arp::Theory::scales(). */

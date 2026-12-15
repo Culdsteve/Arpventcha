@@ -46,6 +46,11 @@ A new synthesizer made for baroque instruments and magical sounds. Each voice mi
 Plus an amplitude envelope, a filter with its envelope, vibrato and level. Presets in six families:
 Harpsichords & Lutes, Organs & Pipes, Strings, Winds & Brass, Bells & Glass, Magical.
 
+**Update: ten times the variety.** 770 instruments (77 instruments, each with nine variants: Enchanted,
+Starlit, Moonlit, Fae, Arcane, Crystal, plus three suited to the instrument) and 81 magic arpeggio styles
+(16 figure families, each in several rhythms, spans, chord colours, timings and registers), with the menus
+grouped by instrument and by family.
+
 ## Output and hosting
 
 Playback in the browser (rendered in segments on several workers), MIDI (each track and all tracks), MP3,

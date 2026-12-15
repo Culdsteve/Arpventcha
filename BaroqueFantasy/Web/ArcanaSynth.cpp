@@ -1,6 +1,7 @@
 #include "ArcanaSynth.h"
 #include <cmath>
 #include <array>
+#include <functional>
 
 namespace arcana
 {
@@ -432,7 +433,7 @@ std::vector<Preset> makePresets()
         Params p;
         p.gm = gm;
         set (p);
-        v.push_back ({ name, cat, p });
+        v.push_back ({ name, cat, p, {} });
     };
     auto harpsichord = [] (Params& p)
     {
@@ -537,13 +538,98 @@ std::vector<Preset> makePresets()
     add (M, "Aurora Pad", 89, [] (Params& p) { p.pipe = 1; p.r8 = 1; p.r4 = 0.5f; p.r2 = 0.25f; p.bow = 0.3f; p.bwF1 = 800; p.bwF2 = 2200; p.attack = 0.8f; p.release = 1.5f; p.cutoff = 5000; p.ensemble = 0.7f; p.shimmer = 0.5f; p.shimmerTime = 2.5f; p.velSens = 0.3f; });
     add (M, "Enchanted Harp", 46, [&] (Params& p) { harp (p); p.plBright = 0.65f; p.shimmer = 0.3f; p.sparkle = 0.3f; p.ensemble = 0.35f; p.plDamp = 1.2f; p.release = 1.0f; });
     add (M, "Sylph Bells", 98, [&] (Params& p) { bell (p); p.blRatio = 6.0f; p.blIndex = 0.8f; p.blDecay = 2.2f; p.sparkle = 0.5f; p.shimmer = 0.35f; p.ensemble = 0.35f; p.spread = 0.8f; });
+    // more instruments of the period
+    add (H, "Archlute", 24, [] (Params& p) { p.pluck = 1; p.plBright = 0.45f; p.plPos = 0.22f; p.plDecay = 4.0f; p.plOct = 0.15f; p.plClick = 0.1f; p.plBody = 0.55f; p.plDamp = 0.25f; p.attack = 0.001f; p.release = 0.25f; p.cutoff = 6000; });
+    add (H, "Cittern", 25, [] (Params& p) { p.pluck = 1; p.plBright = 0.85f; p.plPos = 0.1f; p.plDecay = 1.6f; p.plOct = 0.4f; p.plClick = 0.15f; p.plBody = 0.25f; p.plDamp = 0.1f; p.attack = 0.001f; p.release = 0.1f; p.cutoff = 10000; });
+    add (H, "Hammered Dulcimer", 15, [] (Params& p) { p.pluck = 0.9f; p.plBright = 0.9f; p.plPos = 0.08f; p.plDecay = 5.0f; p.plOct = 0.2f; p.plClick = 0.2f; p.plDamp = 2.0f;
+                                                      p.bell = 0.15f; p.blRatio = 2.0f; p.blIndex = 0.6f; p.blDecay = 1.0f; p.attack = 0.001f; p.release = 1.5f; p.cutoff = 12000; });
+    add (H, "Virginal", 6, [] (Params& p) { p.pluck = 1; p.plDecay = 3.0f; p.plBright = 0.75f; p.plPos = 0.18f; p.plClick = 0.25f; p.plDamp = 0.06f; p.attack = 0.001f; p.release = 0.08f; p.cutoff = 9000; p.keyTrack = 0.3f; p.velSens = 0.25f; });
+    add (O, "Positive Organ", 19, [] (Params& p) { p.pipe = 1; p.r8 = 0.8f; p.r4 = 0.8f; p.r2 = 0.35f; p.r1 = 0.15f; p.chiff = 0.35f; p.wind = 0.03f; p.attack = 0.02f; p.release = 0.06f; p.cutoff = 10000; p.velSens = 0.1f; });
+    add (O, "Tenor Recorder", 74, [] (Params& p) { p.pipe = 1; p.r8 = 1; p.r4 = 0.1f; p.chiff = 0.45f; p.wind = 0.09f; p.vibDepth = 6; p.attack = 0.03f; p.release = 0.08f; p.cutoff = 4000; p.velSens = 0.4f; });
+    add (O, "Bass Recorder", 74, [] (Params& p) { p.pipe = 1; p.r8 = 1; p.r4 = 0.15f; p.r223 = 0.05f; p.chiff = 0.4f; p.wind = 0.12f; p.vibDepth = 4; p.attack = 0.04f; p.release = 0.1f; p.cutoff = 2500; p.velSens = 0.4f; });
+    add (O, "Gemshorn", 79, [] (Params& p) { p.pipe = 1; p.r8 = 1; p.r4 = 0.25f; p.r2 = 0.05f; p.chiff = 0.2f; p.wind = 0.06f; p.vibDepth = 5; p.attack = 0.05f; p.release = 0.12f; p.cutoff = 3500; p.velSens = 0.4f; });
+    add (S, "Baroque Viola", 41, [] (Params& p) { p.bow = 1; p.bwF1 = 450; p.bwF2 = 2100; p.bwFormant = 0.6f; p.bwQ = 3; p.bwNoise = 0.045f; p.attack = 0.06f; p.decay = 0.35f; p.sustain = 0.85f; p.release = 0.16f;
+                                                  p.cutoff = 5500; p.fEnv = 0.5f; p.fDecay = 0.25f; p.vibDepth = 10; p.vibDelay = 0.25f; p.velSens = 0.55f; });
+    add (S, "Viola d'Amore", 41, [] (Params& p) { p.bow = 1; p.bwF1 = 500; p.bwF2 = 2400; p.bwFormant = 0.55f; p.bwQ = 3; p.bwNoise = 0.03f; p.attack = 0.08f; p.sustain = 0.9f; p.release = 0.3f;
+                                                  p.cutoff = 6000; p.vibDepth = 9; p.shimmer = 0.15f; p.shimmerTime = 1.5f; p.ensemble = 0.2f; p.velSens = 0.5f; });
+    add (S, "Lirone", 42, [] (Params& p) { p.bow = 1; p.bwF1 = 320; p.bwF2 = 1500; p.bwFormant = 0.65f; p.bwQ = 2.5f; p.bwNoise = 0.05f; p.attack = 0.15f; p.sustain = 0.9f; p.release = 0.4f; p.cutoff = 3500; p.ensemble = 0.35f; p.vibDepth = 3; });
+    add (W, "Shawm", 69, [] (Params& p) { p.bow = 1; p.bwPulse = 0.85f; p.bwWidth = 0.25f; p.bwF1 = 1300; p.bwF2 = 3200; p.bwFormant = 0.7f; p.bwQ = 4; p.bwNoise = 0.04f; p.attack = 0.02f; p.sustain = 0.9f; p.release = 0.06f; p.cutoff = 7000; p.vibDepth = 3; p.level = 1.0f; });
+    add (W, "Crumhorn", 71, [] (Params& p) { p.bow = 1; p.bwPulse = 1.0f; p.bwWidth = 0.5f; p.bwF1 = 700; p.bwF2 = 1900; p.bwFormant = 0.5f; p.bwQ = 3; p.bwNoise = 0.02f; p.attack = 0.015f; p.sustain = 0.9f; p.release = 0.05f; p.cutoff = 3500; p.level = 1.0f; });
+    add (W, "Chalumeau", 71, [] (Params& p) { p.bow = 1; p.bwPulse = 0.9f; p.bwWidth = 0.5f; p.bwF1 = 600; p.bwF2 = 1600; p.bwFormant = 0.45f; p.bwQ = 3; p.bwNoise = 0.04f; p.attack = 0.04f; p.sustain = 0.9f; p.release = 0.1f; p.cutoff = 2500; p.vibDepth = 5; p.level = 2.0f; });
+    add (B, "Tubular Bells", 14, [&] (Params& p) { bell (p); p.blRatio = 2.4f; p.blIndex = 2.5f; p.blInharm = 0.3f; p.blDecay = 4.0f; p.blIdxDecay = 0.5f; p.release = 1.5f; });
+    add (B, "Vibraphone", 11, [&] (Params& p) { bell (p); p.blRatio = 4.0f; p.blIndex = 0.6f; p.blDecay = 3.0f; p.tremolo = 0.3f; p.tremRate = 5.0f; p.release = 0.8f; });
+    add (M, "Phoenix Feather", 98, [&] (Params& p) { harp (p); p.plBright = 0.9f; p.bell = 0.4f; p.blRatio = 3.0f; p.blIndex = 1.2f; p.blDecay = 1.5f; p.shimmer = 0.5f; p.sparkle = 0.35f; p.ensemble = 0.3f; });
+    add (M, "Mermaid Song", 52, [] (Params& p) { p.bow = 1; p.bwF1 = 400; p.bwF2 = 2200; p.bwFormant = 0.85f; p.bwQ = 6; p.bwNoise = 0.03f; p.attack = 0.3f; p.release = 0.9f; p.cutoff = 3800; p.ensemble = 0.6f; p.shimmer = 0.4f; p.vibDepth = 10; p.vibDelay = 0.4f; p.velSens = 0.3f; });
+    add (M, "Dragon Glass", 98, [&] (Params& p) { bell (p); p.blRatio = 1.41f; p.blIndex = 2.0f; p.blInharm = 0.35f; p.blDecay = 3.0f; p.shimmer = 0.4f; p.tremolo = 0.15f; p.ensemble = 0.35f; });
+    add (M, "Will-o'-Wisp Flute", 73, [&] (Params& p) { recorder (p); p.r4 = 0.25f; p.shimmer = 0.5f; p.sparkle = 0.4f; p.ensemble = 0.4f; p.tremolo = 0.1f; p.release = 0.4f; });
     return v;
 }
 } // namespace
 
+/** Nine variants of every instrument: six magical ones, and three that suit the way it sounds. */
+std::vector<Preset> withVariants (const std::vector<Preset>& bases)
+{
+    struct Mod { const char* word; std::function<void (Params&)> apply; };
+    const std::vector<Mod> magical {
+        { "Enchanted", [] (Params& p) { p.shimmer = juce::jmax (p.shimmer, 0.4f); p.shimmerTime = 0.9f; p.sparkle = juce::jmax (p.sparkle, 0.25f); } },
+        { "Starlit",   [] (Params& p) { p.sparkle = juce::jmax (p.sparkle, 0.55f); p.shimmer = juce::jmax (p.shimmer, 0.2f); p.cutoff *= 1.2f; } },
+        { "Moonlit",   [] (Params& p) { p.cutoff *= 0.6f; p.shimmer = juce::jmax (p.shimmer, 0.35f); p.shimmerTime = 1.6f; p.ensemble = juce::jmax (p.ensemble, 0.4f); p.release *= 1.5f; } },
+        { "Fae",       [] (Params& p) { p.ensemble = juce::jmax (p.ensemble, 0.55f); p.tremolo = juce::jmax (p.tremolo, 0.12f); p.tremRate = 4.0f; p.shimmer = juce::jmax (p.shimmer, 0.3f); } },
+        { "Arcane",    [] (Params& p) { p.tremolo = juce::jmax (p.tremolo, 0.25f); p.tremRate = 6.5f; p.shimmer = juce::jmax (p.shimmer, 0.5f); p.shimmerTime = 0.5f; p.reso = juce::jmax (p.reso, 0.3f); } },
+        { "Crystal",   [] (Params& p) { if (p.bell < 0.3f) { p.bell = 0.35f; p.blRatio = 4.0f; p.blIndex = 1.0f; p.blDecay = 1.5f; p.blIdxDecay = 0.15f; } else { p.blInharm = juce::jmax (p.blInharm, 0.3f); } p.cutoff = juce::jmax (p.cutoff, 9000.0f); } },
+    };
+    const std::vector<Mod> pluck {
+        { "Bright", [] (Params& p) { p.plBright = juce::jmin (1.0f, p.plBright + 0.15f); p.cutoff *= 1.5f; p.plPos *= 0.8f; } },
+        { "Muted",  [] (Params& p) { p.plDecay *= 0.35f; p.plBright = juce::jmax (0.2f, p.plBright - 0.2f); p.cutoff *= 0.7f; } },
+        { "Royal",  [] (Params& p) { p.plOct = juce::jmax (p.plOct, 0.5f); p.plDecay *= 1.3f; p.ensemble = juce::jmax (p.ensemble, 0.2f); } },
+    };
+    const std::vector<Mod> pipe {
+        { "Bright",     [] (Params& p) { p.r4 += 0.3f; p.r2 += 0.25f; p.r223 += 0.1f; p.cutoff *= 1.4f; } },
+        { "Soft",       [] (Params& p) { p.cutoff *= 0.5f; p.chiff *= 0.5f; p.r2 *= 0.3f; p.r223 *= 0.3f; p.r135 *= 0.3f; p.r1 *= 0.3f; p.level -= 1.0f; } },
+        { "Tremulant",  [] (Params& p) { p.tremolo = juce::jmax (p.tremolo, 0.22f); p.tremRate = 5.5f; p.vibDepth = juce::jmax (p.vibDepth, 5.0f); p.vibRate = 5.5f; } },
+    };
+    const std::vector<Mod> bow {
+        { "Con Sordino", [] (Params& p) { p.cutoff *= 0.5f; p.bwFormant = juce::jmin (1.0f, p.bwFormant + 0.1f); p.vibDepth *= 0.7f; p.attack *= 1.5f; } },
+        { "Spirited",    [] (Params& p) { p.attack *= 0.5f; p.fEnv += 0.5f; p.fDecay = 0.15f; p.vibDepth += 4; p.velSens = juce::jmin (1.0f, p.velSens + 0.2f); } },
+        { "Consort",     [] (Params& p) { p.ensemble = juce::jmax (p.ensemble, 0.55f); p.attack *= 1.3f; p.vibDepth *= 0.8f; } },
+    };
+    const std::vector<Mod> bell {
+        { "Bright", [] (Params& p) { p.blIndex *= 1.5f; p.cutoff *= 1.3f; } },
+        { "Soft",   [] (Params& p) { p.blIndex *= 0.5f; p.cutoff *= 0.6f; p.level -= 1.0f; } },
+        { "Long",   [] (Params& p) { p.blDecay *= 2.0f; p.release *= 2.0f; p.plDecay *= 1.5f; } },
+    };
+    std::vector<Preset> out;
+    juce::StringArray names;
+    for (auto& b : bases) names.add (b.name);
+    for (auto& b : bases)
+    {
+        const auto& p = b.p;
+        const float m = juce::jmax (p.pluck, p.pipe, juce::jmax (p.bow, p.bell));
+        const auto& own = m == p.pluck ? pluck : m == p.pipe ? pipe : m == p.bow ? bow : bell;
+        Preset base = b;
+        base.group = b.category + " · " + b.name;
+        out.push_back (base);
+        std::vector<const Mod*> mods;
+        for (auto& x : magical) mods.push_back (&x);
+        for (auto& x : own) mods.push_back (&x);
+        for (auto* mod : mods)
+        {
+            Preset v = base;
+            juce::String word (mod->word);
+            v.name = b.name.containsWholeWord (word) || b.name.startsWith ("Enchanted") || b.name.startsWith ("Starlight")
+                       ? b.name + " (" + word + ")" : word + " " + b.name;
+            if (names.contains (v.name)) v.name = b.name + " (" + word + ")";
+            names.add (v.name);
+            mod->apply (v.p);
+            out.push_back (v);
+        }
+    }
+    return out;
+}
+
 const std::vector<Preset>& presets()
 {
-    static const std::vector<Preset> list = makePresets();
+    static const std::vector<Preset> list = withVariants (makePresets());
     return list;
 }
 

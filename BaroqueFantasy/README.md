@@ -32,8 +32,11 @@ return home, pedal points, and often a major chord to end a minor piece (a Picar
 
 1. **Melody**: a motif that follows the harmony in sequence, chord tones on the strong beats, mordents,
    appoggiaturas and a trill before each perfect cadence. In an Invention the bass answers its subject.
-2. **Magic Arpeggios**, in every piece: Starlight Ripples, Fairy Cascade, Crystal Spiral, Moonlit Broken
-   Chords, Wizard Sweeps, Glimmer Tremolo, Harp of the Fae or Celestial Echo.
+2. **Magic Arpeggios**, in every piece, in 81 styles from 16 families: Ripples, Rising, Falling, Cascades,
+   Spirals, Broken Chords, Sweeps, Shimmers, Pendulums, Echoes (of the melody), Octave Leaps, Zigzags,
+   Sparkles, Chimes, Rolled Chords and Pedal Points. Each family comes in several rhythms (8th notes to
+   very fast 32nds, triplets), spans (one to three octaves), chord colours (added ninth, sixth, seventh),
+   timings (every beat, every other beat, each bar, each chord) and registers.
 3. **Continuo**: the chords, voiced smoothly, in the rhythm of the dance.
 4. **Bass**: a basso continuo that holds, walks, dances or keeps the ground.
 
@@ -50,7 +53,10 @@ Each voice mixes four models and a magic layer:
 * **Magic**: a shimmer of octave and fifth partials that blooms over the note, fairy-dust sparkles,
   a stereo ensemble and tremolo.
 
-57 presets in six families: Harpsichords & Lutes, Organs & Pipes, Strings, Winds & Brass, Bells & Glass, Magical.
+770 instruments: 77 instruments in six families (Harpsichords & Lutes, Organs & Pipes, Strings, Winds & Brass,
+Bells & Glass, Magical), each with nine variants: six magical ones (Enchanted, Starlit, Moonlit, Fae, Arcane,
+Crystal) and three that suit how it sounds (plucked: Bright, Muted, Royal; pipes: Bright, Soft, Tremulant;
+bowed and reeds: Con Sordino, Spirited, Consort; bells: Bright, Soft, Long).
 
 ## Building
 

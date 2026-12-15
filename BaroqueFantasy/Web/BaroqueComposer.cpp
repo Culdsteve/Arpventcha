@@ -51,17 +51,165 @@ const std::vector<FormDef>& forms()
 
 const std::vector<MagicDef>& magicStyles()
 {
-    static const std::vector<MagicDef> m {
-        { "Starlight Ripples", "Semiquavers rippling up and down the chord over two octaves, high above the music." },
-        { "Fairy Cascade", "Quick runs tumbling down from the top of the chord, then a breath." },
-        { "Crystal Spiral", "Triplet semiquavers spiralling upward through the chord with an added ninth." },
-        { "Moonlit Broken Chords", "Gentle broken chords (low, high, middle, high) in the high register." },
-        { "Wizard Sweeps", "A fast sweep up three octaves at each chord, a ringing top note and scattered sparks." },
-        { "Glimmer Tremolo", "Two notes of the chord shimmering in a fast tremolo that swells and fades." },
-        { "Harp of the Fae", "Triplet quavers up and down the chord like a harp." },
-        { "Celestial Echo", "The melody's notes echoed two octaves up, with a little arpeggio at each bar." },
+    // figure, step (beats), span (octaves), colour, gate, register shift, velocity shape, note length (0: auto)
+    struct D { const char* name; int fig; double step; int span; int colour; int gate; int reg; int vel; double len; };
+    static const D d[] = {
+        // the first eight keep their places (saved ideas refer to them by number)
+        { "Starlight Ripples",        FRipple,   0.25,   2, ColTriad, GateDensity, 0, VelSwell, 0 },
+        { "Fairy Cascade",            FCascade,  0.125,  2, ColTriad, GateEveryOther, 0, VelDecay, 0 },
+        { "Crystal Spiral",           FSpiral,   1.0/6,  2, ColNinth, GateDensity, 0, VelSwell, 0 },
+        { "Moonlit Broken Chords",    FAlberti,  0.25,   1, ColTriad, GateDensity, 0, VelAccent, 0 },
+        { "Wizard Sweeps",            FSweep,    1.0/12, 3, ColTriad, GateChord, 0, VelSwell, 0 },
+        { "Glimmer Tremolo",          FTremolo,  0.125,  1, ColTriad, GateDensity, 0, VelSwell, 0.2 },
+        { "Harp of the Fae",          FRipple,   1.0/3,  2, ColTriad, GateDensity, 0, VelSwell, 0.6 },
+        { "Celestial Echo",           FEcho,     0.5,    2, ColTriad, GateAlways, 24, VelSwell, 0.45 },
+        // ripples
+        { "Moonwater Ripples",        FRipple,   1.0/3,  1, ColSixth, GateAlways, -5, VelSwell, 0 },
+        { "Comet Ripples",            FRipple,   0.125,  2, ColTriad, GateEveryOther, 0, VelAccent, 0 },
+        { "Aurora Ripples",           FRipple,   1.0/6,  2, ColNinth, GateDensity, 0, VelSwell, 0 },
+        { "Dewdrop Ripples",          FRipple,   0.5,    1, ColNinth, GateAlways, 7, VelSoft, 0.7 },
+        // rising
+        { "Rising Embers",            FAscend,   0.25,   2, ColTriad, GateDensity, 0, VelSwell, 0 },
+        { "Skyward Steps",            FAscend,   0.5,    1, ColNinth, GateAlways, 0, VelSoft, 0.8 },
+        { "Lantern Climb",            FAscend,   1.0/3,  2, ColSixth, GateDensity, 0, VelAccent, 0 },
+        { "Phoenix Ascent",           FAscend,   0.125,  3, ColTriad, GateEveryOther, 0, VelSwell, 0 },
+        { "Dawn Stair",               FAscend,   1.0/6,  1, ColSeventh, GateDensity, 5, VelSwell, 0 },
+        // falling
+        { "Falling Stars",            FDescend,  0.25,   2, ColTriad, GateDensity, 0, VelDecay, 0 },
+        { "Willow Rain",              FDescend,  1.0/3,  2, ColSixth, GateAlways, 0, VelSwell, 0 },
+        { "Snowfall",                 FDescend,  0.5,    1, ColNinth, GateAlways, 12, VelSoft, 0.9 },
+        { "Meteor Shower",            FDescend,  0.125,  3, ColTriad, GateEveryOther, 0, VelDecay, 0 },
+        { "Feather Drift",            FDescend,  1.0/6,  1, ColSeventh, GateDensity, 0, VelSoft, 0 },
+        // cascades
+        { "Waterfall of Light",       FCascade,  1.0/6,  2, ColNinth, GateDensity, 0, VelDecay, 0 },
+        { "Silver Rainfall",          FCascade,  0.25,   2, ColTriad, GateHalfBar, 0, VelDecay, 0 },
+        { "Crystal Torrent",          FCascade,  1.0/12, 3, ColTriad, GateEveryOther, 0, VelAccent, 0 },
+        { "Petal Cascade",            FCascade,  1.0/3,  2, ColSixth, GateHalfBar, 5, VelSoft, 0 },
+        // spirals
+        { "Galaxy Spiral",            FSpiral,   0.25,   2, ColTriad, GateDensity, 0, VelSwell, 0 },
+        { "Whirlwind Spiral",         FSpiral,   0.125,  2, ColTriad, GateEveryOther, 0, VelAccent, 0 },
+        { "Seashell Spiral",          FSpiral,   1.0/3,  2, ColSixth, GateAlways, -5, VelSwell, 0 },
+        { "Rune Spiral",              FSpiral,   1.0/6,  2, ColSeventh, GateDensity, 0, VelSwell, 0 },
+        // broken chords
+        { "Clockwork Alberti",        FAlberti,  0.125,  1, ColTriad, GateEveryOther, 0, VelAccent, 0 },
+        { "Lullaby Alberti",          FAlberti,  0.5,    1, ColSixth, GateAlways, 0, VelSoft, 0.8 },
+        { "Courtly Broken Chords",    FAlberti,  1.0/3,  1, ColTriad, GateAlways, -5, VelAccent, 0 },
+        { "Music-Box Alberti",        FAlberti,  0.25,   1, ColNinth, GateDensity, 12, VelSoft, 0 },
+        // sweeps
+        { "Dragonwing Sweeps",        FSweep,    1.0/16, 2, ColTriad, GateChord, 0, VelAccent, 0 },
+        { "Comet Trails",             FSweep,    1.0/12, 2, ColNinth, GateHalfBar, 0, VelSwell, 0 },
+        { "Portal Sweeps",            FSweep,    1.0/12, 3, ColSeventh, GateChord, 0, VelSwell, 0 },
+        { "Thunderbird Sweeps",       FSweep,    1.0/16, 3, ColTriad, GateBar, -5, VelAccent, 0 },
+        // shimmers
+        { "Firefly Shimmer",          FTremolo,  1.0/12, 1, ColTriad, GateDensity, 7, VelSoft, 0.15 },
+        { "Candle Flicker",           FTremolo,  1.0/6,  1, ColSixth, GateAlways, 0, VelSwell, 0.25 },
+        { "Frost Shimmer",            FTremolo,  0.125,  1, ColNinth, GateHalfBar, 12, VelSwell, 0.2 },
+        { "Heartbeat Trill",          FTremolo,  0.25,   1, ColTriad, GateEveryOther, 0, VelAccent, 0.3 },
+        // pendulums (a held note alternating with a moving line)
+        { "Bariolage Bells",          FPendulum, 0.25,   2, ColTriad, GateDensity, 0, VelAccent, 0 },
+        { "Pendulum of Ages",         FPendulum, 1.0/3,  2, ColSixth, GateAlways, 0, VelSwell, 0 },
+        { "Fountain Pendulum",        FPendulum, 0.125,  2, ColTriad, GateEveryOther, 0, VelSwell, 0 },
+        { "Starlight Bariolage",      FPendulum, 1.0/6,  2, ColNinth, GateDensity, 0, VelSwell, 0 },
+        { "Clocktower Pendulum",      FPendulum, 0.5,    1, ColTriad, GateAlways, -5, VelSoft, 0.8 },
+        // echoes of the melody
+        { "Canyon Echo",              FEcho,     0.75,   2, ColTriad, GateAlways, 12, VelSwell, 0.5 },
+        { "Mirror Echo",              FEcho,     0.25,   2, ColTriad, GateAlways, 12, VelAccent, 0.3 },
+        { "Spirit Echo",              FEcho,     1.0/3,  2, ColNinth, GateAlways, 19, VelSoft, 0.5 },
+        { "Distant Choir Echo",       FEcho,     1.0,    2, ColSixth, GateAlways, 24, VelSoft, 0.9 },
+        // octave leaps
+        { "Leaping Sprites",          FLeap,     0.25,   2, ColTriad, GateDensity, 0, VelAccent, 0 },
+        { "Gemstone Leaps",           FLeap,     1.0/3,  2, ColNinth, GateAlways, 0, VelSwell, 0 },
+        { "Moonbounce",               FLeap,     0.5,    2, ColTriad, GateAlways, -5, VelSoft, 0.7 },
+        { "Pixie Hops",               FLeap,     0.125,  2, ColTriad, GateEveryOther, 5, VelAccent, 0 },
+        { "Starhopper",               FLeap,     1.0/6,  2, ColSeventh, GateDensity, 0, VelSwell, 0 },
+        // zigzags (two up, one back)
+        { "Zigzag Lightning",         FZigzag,   0.125,  2, ColTriad, GateEveryOther, 0, VelAccent, 0 },
+        { "Will-o'-the-Wisp",         FZigzag,   0.25,   2, ColNinth, GateDensity, 0, VelSwell, 0 },
+        { "Fox-Trail Zigzag",         FZigzag,   1.0/3,  2, ColTriad, GateAlways, 0, VelSwell, 0 },
+        { "Bramble Zigzag",           FZigzag,   1.0/6,  2, ColSixth, GateDensity, -5, VelAccent, 0 },
+        { "Kite Zigzag",              FZigzag,   0.5,    2, ColNinth, GateAlways, 7, VelSoft, 0.7 },
+        // sparkles (scattered notes of the chord)
+        { "Fairy Dust",               FSparkle,  0.25,   2, ColNinth, GateAlways, 7, VelSoft, 0.5 },
+        { "Stardust Scatter",         FSparkle,  0.125,  2, ColTriad, GateAlways, 7, VelSoft, 0.35 },
+        { "Glowworm Sparks",          FSparkle,  0.5,    2, ColSixth, GateAlways, 0, VelSwell, 0.8 },
+        { "Ember Sparks",             FSparkle,  1.0/6,  2, ColSeventh, GateDensity, 0, VelAccent, 0.3 },
+        { "Snowglobe Sparkle",        FSparkle,  1.0/3,  3, ColNinth, GateAlways, 12, VelSoft, 0.6 },
+        // chimes (a ringing bell pattern)
+        { "Tower Chimes",             FChime,    0.5,    2, ColTriad, GateAlways, 0, VelAccent, 1.0 },
+        { "Elven Chimes",             FChime,    0.25,   2, ColNinth, GateDensity, 7, VelSwell, 0.6 },
+        { "Temple Chimes",            FChime,    1.0,    2, ColSixth, GateAlways, -5, VelSoft, 1.8 },
+        { "Windchime Drift",          FChime,    1.0/3,  2, ColNinth, GateDensity, 12, VelSoft, 0.8 },
+        { "Silver Bell Peals",        FChime,    0.125,  2, ColTriad, GateHalfBar, 0, VelDecay, 0.4 },
+        // rolled chords
+        { "Rolled Starlight",         FRoll,     1.0/16, 2, ColNinth, GateBar, 0, VelSwell, 0 },
+        { "Harp Strums",              FRoll,     0.05,   2, ColTriad, GateAlways, -5, VelAccent, 0 },
+        { "Lute Strums",              FRoll,     0.04,   1, ColTriad, GateEveryOther, -7, VelAccent, 0 },
+        { "Grand Arpeggiando",        FRoll,     0.08,   3, ColTriad, GateBar, -5, VelSwell, 0 },
+        { "Crystal Rolls",            FRoll,     1.0/12, 2, ColNinth, GateHalfBar, 5, VelSoft, 0 },
+        // pedal points (a ringing top note over a falling line)
+        { "Lighthouse Pedal",         FPedal,    0.25,   2, ColTriad, GateDensity, 0, VelSwell, 0 },
+        { "Bell-Tower Pedal",         FPedal,    1.0/3,  2, ColSixth, GateAlways, 0, VelAccent, 0 },
+        { "Spinning Wheel",           FPedal,    0.125,  2, ColTriad, GateEveryOther, 0, VelSwell, 0 },
+        { "Moonbeam Pedal",           FPedal,    0.5,    2, ColNinth, GateAlways, 7, VelSoft, 0.8 },
+        { "Lark Pedal",               FPedal,    1.0/6,  2, ColSeventh, GateDensity, 5, VelSwell, 0 },
     };
-    return m;
+    static const std::vector<MagicDef> list = []
+    {
+        static const char* groups[] = { "Ripples", "Rising", "Falling", "Cascades", "Spirals", "Broken Chords", "Sweeps", "Shimmers",
+                                        "Pendulums", "Echoes", "Octave Leaps", "Zigzags", "Sparkles", "Chimes", "Rolled Chords", "Pedal Points" };
+        static const char* figure[] = {
+            "Notes rippling up and down the chord",
+            "Notes climbing up the chord, starting again from the bottom",
+            "Notes falling down the chord, starting again from the top",
+            "Quick runs tumbling down from the top of the chord, then a breath",
+            "Notes spiralling upward through the chord (one up, two up, one back)",
+            "Broken chords (low, high, middle, high)",
+            "A fast sweep up to a ringing top note, then scattered sparks",
+            "Two notes of the chord shimmering in a fast tremolo",
+            "A held note alternating with a line moving through the chord",
+            "The melody's notes echoed high above",
+            "Each note of the chord answered an octave up",
+            "A zigzag through the chord: two steps up, one back",
+            "Notes of the chord scattered like sparks",
+            "A ringing bell pattern from the top of the chord",
+            "The chord rolled quickly from bottom to top and left ringing",
+            "A ringing top note over a line falling through the chord",
+        };
+        auto rhythm = [] (double s)
+        {
+            if (s < 0.07) return "very fast";
+            if (s < 0.1) return "fast triplet 32nd-note";
+            if (s < 0.14) return "32nd-note";
+            if (s < 0.18) return "triplet 16th-note";
+            if (s < 0.3) return "16th-note";
+            if (s < 0.4) return "triplet 8th-note";
+            if (s < 0.6) return "8th-note";
+            if (s < 0.8) return "dotted 8th-note";
+            return "quarter-note";
+        };
+        static const char* colours[] = { "", ", with an added ninth", ", with an added sixth", ", with the seventh" };
+        static const char* gates[] = { " (more often with more density)", " on every beat", " on every other beat", " at the start and the middle of each bar",
+                                       " at each new chord", " once a bar" };
+        std::vector<MagicDef> v;
+        for (auto& x : d)
+        {
+            MagicDef m;
+            m.name = x.name;
+            m.group = groups[x.fig];
+            m.fig = x.fig; m.step = x.step; m.span = x.span; m.colour = x.colour; m.gate = x.gate; m.reg = x.reg; m.vel = x.vel; m.len = x.len;
+            juce::String s = figure[x.fig];
+            if (x.fig == FEcho) s << " (" << (x.reg == 24 ? "two octaves" : x.reg == 19 ? "an octave and a fifth" : "an octave") << " up)";
+            else if (x.fig == FRoll) s << ", " << (x.step < 0.06 ? "strummed" : "rolled") << gates[x.gate];
+            else s << ", in " << rhythm (x.step) << "s" << gates[x.gate];
+            if (x.fig != FEcho) s << ", over " << (x.span == 1 ? "one octave" : x.span == 2 ? "two octaves" : "three octaves") << colours[x.colour];
+            if (x.reg > 0 && x.fig != FEcho) s << ", up high";
+            if (x.reg < 0) s << ", lower down";
+            m.description = s + ".";
+            v.push_back (m);
+        }
+        return v;
+    }();
+    return list;
 }
 
 const std::vector<int>& scaleChoices()
@@ -722,123 +870,196 @@ void writeBass (const Ctx& c, std::vector<Note>& out, juce::Random& r, const std
 void writeMagic (const Ctx& c, std::vector<Note>& out, const std::vector<Note>& melody, juce::Random& r)
 {
     const auto& p = c.p;
-    const int style = juce::jlimit (0, (int) magicStyles().size() - 1, p.magic);
-    const int lo = 72 - (int) (p.range * 4.0f), hi = 93 + (int) (p.range * 6.0f);
+    const auto& md = magicStyles()[(size_t) juce::jlimit (0, (int) magicStyles().size() - 1, p.magic)];
+    const int reg = md.fig == FEcho ? 0 : md.reg;
+    const int lo = 72 - (int) (p.range * 4.0f) + reg, hi = juce::jmin (108, 93 + (int) (p.range * 6.0f) + reg);
+    const int top = juce::jmin (hi, lo + 12 * md.span + 2);
     const float solo = (c.plan.texture & TexSolo) ? 1.0f : 0.0f;
     const float dens = juce::jlimit (0.2f, 1.0f, 0.45f * p.density + 0.55f * c.plan.intensity + 0.3f * solo);
-    const double beat = c.beat;
+    const double beat = c.beat, step = md.step;
+    const double len = md.len > 0 ? md.len : juce::jmax (0.15, step * 1.6);
     const double sectionEnd = c.bars.back().start + c.bars.back().beats;
     auto velAt = [&] (double t)
     {
         const double inBar = std::fmod (t - c.bars.front().start, c.barBeats) / c.barBeats;
-        return (0.34f + 0.16f * c.plan.intensity + 0.1f * solo) * (0.8f + 0.3f * (float) std::sin (juce::MathConstants<double>::pi * inBar)) + (r.nextFloat() - 0.5f) * 0.05f;
+        float v = (0.34f + 0.16f * c.plan.intensity + 0.1f * solo) * (0.8f + 0.3f * (float) std::sin (juce::MathConstants<double>::pi * inBar));
+        if (md.vel == VelSoft) v *= 0.82f;
+        return v + (r.nextFloat() - 0.5f) * 0.05f;
     };
-    auto pool = [&] (const Harmony& h, bool colour)
+    auto shape = [&] (int k, int n) -> float
+    {
+        switch (md.vel)
+        {
+            case VelAccent: return k == 0 ? 1.12f : 0.85f;
+            case VelDecay: return 1.1f - 0.5f * (float) k / (float) juce::jmax (1, n);
+            default: return 1.0f;
+        }
+    };
+    auto poolOf = [&] (const Harmony& h)
     {
         std::vector<int> pcs = h.tones;
-        if (colour)
-        {
-            const int d = scaleDegreeOf (h, h.root);
-            pcs.push_back (h.scale[(size_t) (d + 1) % 7]);   // the added ninth
-        }
-        return Pitches::inRange (pcs, lo, hi);
+        const int d = scaleDegreeOf (h, h.root);
+        if (md.colour == ColNinth) pcs.push_back (h.scale[(size_t) (d + 1) % 7]);
+        if (md.colour == ColSixth) pcs.push_back (h.scale[(size_t) (d + 5) % 7]);
+        if (md.colour == ColSeventh && pcs.size() < 4) pcs.push_back (h.scale[(size_t) (d + 6) % 7]);
+        auto v = Pitches::inRange (pcs, lo, top);
+        if (v.size() < 3) v = Pitches::inRange (pcs, lo, hi);
+        return v;
     };
-    int idx = 0, dir = 1;
+    int idx = 0, dir = 1, k2 = 0;
     for (const auto& h : c.chords)
     {
         const double end = juce::jmin (h.start + h.length, sectionEnd);
-        auto pl = pool (h, style == 2 || r.nextFloat() < 0.25f);
-        if (pl.size() < 3) continue;
-        idx = juce::jlimit (0, (int) pl.size() - 1, idx);
+        const auto pl = poolOf (h);
+        const int n = (int) pl.size();
+        if (n < 3) continue;
+        idx = juce::jlimit (0, n - 1, idx);
+        auto at = [&] (int i) { return pl[(size_t) juce::jlimit (0, n - 1, i)]; };
         for (double b = h.start; b < end - 1.0e-6; b += beat)
         {
             const double inBar = std::fmod (b - c.bars.front().start, c.barBeats);
-            const bool barStart = inBar < 1.0e-6;
-            if (! barStart && r.nextFloat() > dens) continue;
-            const double bEnd = juce::jmin (end, b + beat);
-            switch (style)
+            const int beatNo = (int) std::round (inBar / beat);
+            const bool barStart = inBar < 1.0e-6, chordStart = std::abs (b - h.start) < 1.0e-6;
+            const bool halfBar = std::abs (inBar - std::floor (c.barBeats / beat / 2.0) * beat) < 1.0e-6;
+            bool on = true;
+            switch (md.gate)
             {
-                case 0:   // Starlight Ripples
-                    for (double t = b; t < bEnd - 1.0e-6; t += 0.25)
+                case GateDensity:    on = barStart || r.nextFloat() <= dens; break;
+                case GateAlways:     on = true; break;
+                case GateEveryOther: on = beatNo % 2 == 0 && (barStart || r.nextFloat() <= dens + 0.2f); break;
+                case GateHalfBar:    on = barStart || halfBar; break;
+                case GateChord:      on = barStart || chordStart; break;
+                case GateBar:        on = barStart; break;
+            }
+            const double bEnd = juce::jmin (end, b + beat);
+            if (! on)
+            {
+                if (md.fig == FSweep && r.nextFloat() < 0.6f)   // sparks between the sweeps
+                    addNote (out, at (n / 2 + r.nextInt (juce::jmax (1, n / 2))), b + (r.nextBool() ? 0.0 : beat / 2), 0.5, velAt (b) * 0.75f);
+                continue;
+            }
+            // the unit a figure fills: a beat, or up to the next gate for the sparse gates
+            double uEnd = bEnd;
+            if (md.gate == GateBar || md.gate == GateHalfBar || md.gate == GateChord)
+            {
+                const double barEnd = b - inBar + c.barBeats;
+                uEnd = juce::jmin (end, md.gate == GateHalfBar && ! halfBar ? b - inBar + std::floor (c.barBeats / beat / 2.0) * beat : barEnd);
+                if (uEnd <= b + 1.0e-6) uEnd = juce::jmin (end, barEnd);
+            }
+            const int count = juce::jmax (1, (int) std::floor ((bEnd - b) / step + 1.0e-6));
+            int k = 0;
+            switch (md.fig)
+            {
+                case FRipple:
+                    for (double t = b; t < bEnd - 1.0e-6; t += step, ++k)
                     {
-                        addNote (out, pl[(size_t) idx], t, 0.4, velAt (t));
+                        addNote (out, at (idx), t, len, velAt (t) * shape (k, count));
                         idx += dir;
-                        if (idx >= (int) pl.size() - 1 || idx <= 0) { dir = -dir; idx = juce::jlimit (0, (int) pl.size() - 1, idx); }
+                        if (idx >= n - 1 || idx <= 0) { dir = -dir; idx = juce::jlimit (0, n - 1, idx); }
                     }
                     break;
-                case 1:   // Fairy Cascade
-                    if (std::fmod (inBar, 2.0 * beat) < 1.0e-6 || barStart)
-                    {
-                        int k = (int) pl.size() - 1 - r.nextInt (3);
-                        for (double t = b; t < bEnd - 1.0e-6 && k >= 0; t += 0.125, --k) addNote (out, pl[(size_t) k], t, 0.3, velAt (t) * (0.7f + 0.3f * (float) k / (float) pl.size()));
-                    }
+                case FAscend:
+                    for (double t = b; t < bEnd - 1.0e-6; t += step, ++k) { addNote (out, at (idx), t, len, velAt (t) * shape (k, count)); if (++idx >= n) idx = 0; }
                     break;
-                case 2:   // Crystal Spiral
+                case FDescend:
+                    for (double t = b; t < bEnd - 1.0e-6; t += step, ++k) { if (--idx < 0) idx = n - 1; addNote (out, at (idx), t, len, velAt (t) * shape (k, count)); }
+                    break;
+                case FCascade:
                 {
-                    if (barStart || std::abs (b - h.start) < 1.0e-6) idx = r.nextInt (juce::jmax (1, (int) pl.size() / 3));
-                    int k = 0;
-                    for (double t = b; t < bEnd - 1.0e-6; t += 1.0 / 6.0, ++k)
-                    {
-                        const int i = juce::jlimit (0, (int) pl.size() - 1, idx + (k % 2 == 0 ? k / 2 : k / 2 + 2));
-                        addNote (out, pl[(size_t) i], t, 0.35, velAt (t));
-                    }
-                    idx = juce::jlimit (0, (int) pl.size() - 4, idx + 2);
-                    if (idx >= (int) pl.size() - 4) idx = 0;
+                    int i = n - 1 - r.nextInt (3);
+                    const int runs = (int) std::floor ((uEnd - b) / step);
+                    for (double t = b; t < uEnd - 1.0e-6 && i >= 0 && k < runs; t += step, --i, ++k)
+                        addNote (out, at (i), t, len, velAt (t) * shape (k, runs) * (0.7f + 0.3f * (float) i / (float) n));
                     break;
                 }
-                case 3:   // Moonlit Broken Chords
+                case FSpiral:
+                    if (barStart || chordStart) idx = r.nextInt (juce::jmax (1, n / 3));
+                    for (double t = b; t < bEnd - 1.0e-6; t += step, ++k)
+                        addNote (out, at (idx + (k % 2 == 0 ? k / 2 : k / 2 + 2)), t, len, velAt (t) * shape (k, count));
+                    idx += 2;
+                    if (idx >= n - 4) idx = 0;
+                    break;
+                case FAlberti:
                 {
-                    const int mid = (int) pl.size() / 2;
+                    const int mid = n / 2;
                     const int pat[4] = { mid - 1, mid + 1, mid, mid + 1 };
-                    int k = 0;
-                    for (double t = b; t < bEnd - 1.0e-6; t += 0.25, ++k)
-                        addNote (out, pl[(size_t) juce::jlimit (0, (int) pl.size() - 1, pat[k % 4])], t, 0.45, velAt (t) * (k % 4 == 0 ? 1.0f : 0.85f));
+                    for (double t = b; t < bEnd - 1.0e-6; t += step, ++k) addNote (out, at (pat[k % 4]), t, len, velAt (t) * (k % 4 == 0 ? 1.0f : 0.85f) * shape (k, count));
                     break;
                 }
-                case 4:   // Wizard Sweeps
-                    if (barStart || std::abs (b - h.start) < 1.0e-6)
-                    {
-                        int k = juce::jmax (0, (int) pl.size() - 11);
-                        double t = b;
-                        for (; k < (int) pl.size() - 1 && t < bEnd - 0.2; ++k, t += 0.0833) addNote (out, pl[(size_t) k], t, 0.25, velAt (t) * 0.85f);
-                        addNote (out, pl[(size_t) k], t, juce::jmax (0.3, end - t), velAt (t) + 0.08f);
-                    }
-                    else if (r.nextFloat() < 0.6f)
-                        addNote (out, pl[(size_t) ((int) pl.size() / 2 + r.nextInt (juce::jmax (1, (int) pl.size() / 2)))], b + (r.nextBool() ? 0.0 : 0.5), 0.5, velAt (b) * 0.8f);
-                    break;
-                case 5:   // Glimmer Tremolo
+                case FSweep:
                 {
-                    const int top = (int) pl.size() - 1 - r.nextInt (2);
-                    const int a = pl[(size_t) juce::jmax (0, top - 2)], z = pl[(size_t) juce::jmax (0, top - 1)];
-                    int k = 0;
-                    for (double t = b; t < bEnd - 1.0e-6; t += 0.125, ++k) addNote (out, k % 2 == 0 ? a : z, t, 0.2, velAt (t) * 0.85f);
+                    int i = juce::jmax (0, n - 11);
+                    double t = b;
+                    for (; i < n - 1 && t < uEnd - 0.2; ++i, t += step) addNote (out, at (i), t, 0.25, velAt (t) * 0.85f * shape (k++, 10));
+                    addNote (out, at (i), t, juce::jmax (0.3, uEnd - t), velAt (t) + 0.08f);
                     break;
                 }
-                case 6:   // Harp of the Fae
-                    for (double t = b; t < bEnd - 1.0e-6; t += 1.0 / 3.0)
-                    {
-                        addNote (out, pl[(size_t) idx], t, 0.6, velAt (t));
-                        idx += dir;
-                        if (idx >= (int) pl.size() - 1 || idx <= 0) { dir = -dir; idx = juce::jlimit (0, (int) pl.size() - 1, idx); }
-                    }
+                case FTremolo:
+                {
+                    const int t0 = n - 1 - r.nextInt (2);
+                    const int a = at (t0 - 2), z = at (t0 - 1);
+                    for (double t = b; t < uEnd - 1.0e-6; t += step, ++k) addNote (out, k % 2 == 0 ? a : z, t, len, velAt (t) * 0.85f * shape (k, count));
                     break;
-                case 7:   // Celestial Echo
+                }
+                case FPendulum:
+                    for (double t = b; t < bEnd - 1.0e-6; t += step, ++k, ++k2)
+                        addNote (out, k2 % 2 == 0 ? at (0) : at (1 + (k2 / 2) % juce::jmax (1, n - 1)), t, len, velAt (t) * (k2 % 2 == 0 ? 0.8f : 1.0f) * shape (k, count));
+                    break;
+                case FEcho:
                     if (barStart)
+                        for (int i = n / 3; i < n && k < 4; ++i, ++k) addNote (out, at (i), b + 0.125 * k, 0.4, velAt (b));
+                    for (auto& m : melody)
                     {
-                        int k = (int) pl.size() / 3;
-                        for (double t = b; t < b + 0.5 - 1.0e-6 && k < (int) pl.size(); t += 0.125, ++k) addNote (out, pl[(size_t) k], t, 0.4, velAt (t));
-                    }
-                    for (auto& n : melody)
-                    {
-                        if (n.start < b - 1.0e-6 || n.start >= bEnd - 1.0e-6 || n.length < 0.24) continue;
-                        if (r.nextFloat() > 0.7f) continue;
-                        int e = n.pitch + 24;
-                        while (e > hi) e -= 12;
+                        if (m.start < b - 1.0e-6 || m.start >= bEnd - 1.0e-6 || m.length < 0.24 || r.nextFloat() > 0.7f) continue;
+                        int e = m.pitch + md.reg;
+                        while (e > hi + 3) e -= 12;
                         while (e < lo) e += 12;
-                        addNote (out, e, n.start + 0.5, 0.45, velAt (n.start) * 0.95f);
-                        if (n.start + 1.0 < sectionEnd) addNote (out, e, n.start + 1.0, 0.4, velAt (n.start) * 0.6f);
+                        addNote (out, e, m.start + step, len, velAt (m.start) * 0.95f);
+                        if (m.start + 2.0 * step < sectionEnd) addNote (out, e, m.start + 2.0 * step, len * 0.9, velAt (m.start) * 0.6f);
                     }
                     break;
+                case FLeap:
+                    for (double t = b; t < bEnd - 1.0e-6; t += step, ++k, ++k2)
+                    {
+                        int pch = at (idx);
+                        if (k2 % 2 == 1) { pch += 12; if (pch > hi + 3) pch -= 24; }
+                        addNote (out, pch, t, len, velAt (t) * shape (k, count));
+                        if (k2 % 2 == 1) { idx += dir; if (idx >= n - 1 || idx <= 0) { dir = -dir; idx = juce::jlimit (0, n - 1, idx); } }
+                    }
+                    break;
+                case FZigzag:
+                    for (double t = b; t < bEnd - 1.0e-6; t += step, ++k, ++k2)
+                    {
+                        addNote (out, at (idx), t, len, velAt (t) * shape (k, count));
+                        idx += (k2 % 3 == 2) ? -1 : 1;
+                        if (idx >= n) idx = 0;
+                    }
+                    break;
+                case FSparkle:
+                    for (double t = b; t < bEnd - 1.0e-6; t += step, ++k)
+                        if (r.nextFloat() < 0.6f) addNote (out, at (n / 3 + r.nextInt (juce::jmax (1, n - n / 3))), t, len, velAt (t) * (0.75f + 0.3f * r.nextFloat()));
+                    break;
+                case FChime:
+                {
+                    const int topI = n - 1 - (k2 % 2);
+                    const int pat[4] = { topI, topI - 2, topI - 4, topI - 2 };
+                    for (double t = b; t < bEnd - 1.0e-6; t += step, ++k, ++k2) addNote (out, at (pat[k2 % 4]), t, len, velAt (t) * shape (k, count));
+                    break;
+                }
+                case FRoll:
+                {
+                    double t = b;
+                    for (int i = 0; i < n && t < uEnd - 0.1; ++i, t += step, ++k) addNote (out, at (i), t, juce::jmax (0.2, uEnd - t), velAt (t) * shape (k, n));
+                    break;
+                }
+                case FPedal:
+                    for (double t = b; t < bEnd - 1.0e-6; t += step, ++k, ++k2)
+                    {
+                        if (k2 % 2 == 0) addNote (out, at (n - 1), t, len, velAt (t) * 0.85f);
+                        else { if (--idx < 0 || idx >= n - 1) idx = n - 2; addNote (out, at (idx), t, len, velAt (t) * shape (k, count)); }
+                    }
+                    break;
+                default: break;
             }
         }
     }

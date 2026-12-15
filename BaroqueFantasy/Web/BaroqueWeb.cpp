@@ -248,7 +248,7 @@ std::string ideaJson()
     o->setProperty ("sectionNames", sectionNames (i));
     o->setProperty ("formText", formText (i));
     o->setProperty ("formDescription", juce::String (f.description) + " " + sigText (f) + ", around " + juce::String ((int) f.bpm) + " bpm.");
-    o->setProperty ("magicDescription", juce::String (magicStyles()[(size_t) juce::jlimit (0, (int) magicStyles().size() - 1, i.magic)].description));
+    o->setProperty ("magicDescription", magicStyles()[(size_t) juce::jlimit (0, (int) magicStyles().size() - 1, i.magic)].description);
     o->setProperty ("canUndo", s.historyIndex > 0);
     o->setProperty ("canRedo", s.historyIndex + 1 < (int) s.history.size());
     o->setProperty ("density", i.density);
@@ -341,12 +341,17 @@ std::string fresh (Idea i, bool rename = true)
     return ideaJson();
 }
 
+/** The presets of these families, plus these instruments with all their variants. */
 juce::StringArray soundsIn (std::initializer_list<const char*> categories, std::initializer_list<const char*> extra = {})
 {
     juce::StringArray a;
     for (auto& p : arcana::presets())
-        for (auto* c : categories) if (p.category == c) a.add (p.name);
-    for (auto* e : extra) a.addIfNotAlreadyThere (e);
+    {
+        bool in = false;
+        for (auto* c : categories) if (p.category == c) in = true;
+        for (auto* e : extra) if (p.group.endsWith (juce::String (" · ") + e)) in = true;
+        if (in) a.add (p.name);
+    }
     return a;
 }
 } // namespace
@@ -357,16 +362,17 @@ std::string lists()
     auto* o = new juce::DynamicObject();
     juce::StringArray f, m;
     for (auto& x : forms()) f.add (juce::String::fromUTF8 (x.name));
-    for (auto& x : magicStyles()) m.add (x.name);
     o->setProperty ("forms", f);
     o->setProperty ("modes", juce::StringArray { "Whole movement", "One section" });
-    o->setProperty ("magic", m);
+    juce::Array<juce::var> mg;
+    for (auto& x : magicStyles()) mg.add (juce::Array<juce::var> { x.name, x.group });
+    o->setProperty ("magic", mg);
     o->setProperty ("keys", arp::Theory::keyNames());
     juce::StringArray scales;
     for (auto s : scaleChoices()) scales.add (arp::Theory::scales()[(size_t) s].name);
     o->setProperty ("scales", scales);
     juce::Array<juce::var> ins;
-    for (auto& p : arcana::presets()) ins.add (juce::Array<juce::var> { p.name, p.category });
+    for (auto& p : arcana::presets()) ins.add (juce::Array<juce::var> { p.name, p.group });
     o->setProperty ("presets", ins);
     return juce::JSON::toString (juce::var (o), true).toStdString();
 }
@@ -448,7 +454,7 @@ std::string dice()
     Idea i = st().idea;
     applyForm (i, r.nextInt ((int) forms().size()));
     i.mode = r.nextFloat() < 0.8f ? modeMovement : modeSection;
-    if (r.nextFloat() < 0.5f) i.magic = r.nextInt ((int) magicStyles().size());
+    if (r.nextFloat() < 0.75f) i.magic = r.nextInt ((int) magicStyles().size());
     i.key = r.nextInt (12);
     const float x = r.nextFloat();
     const auto& choices = scaleChoices();
@@ -462,10 +468,10 @@ std::string dice()
     i.section = r.nextInt (juce::jmax (1, (int) sectionsOf (paramsOf (i)).size()));
     // new sounds for some of the tracks, each from the families that suit it
     auto pickFrom = [&] (int t, const juce::StringArray& list) { if (r.nextFloat() < 0.6f && list.size() > 0) i.sound[(size_t) t] = list[r.nextInt (list.size())]; };
-    pickFrom (Melody, soundsIn ({ "Strings", "Winds & Brass" }, { "Sylvan Recorder", "Alto Recorder", "Traverso Flute", "Glass Flute", "Grand Harpsichord", "Dreaming Recorder", "Celesta" }));
-    pickFrom (Magic, soundsIn ({ "Bells & Glass", "Magical" }, { "Triple Harp", "Psaltery", "Enchanted Harpsichord" }));
-    pickFrom (Continuo, soundsIn ({ "Harpsichords & Lutes" }, { "Chamber Organ", "Gedackt Flute Stop", "Celestial Organ" }));
-    pickFrom (Bass, juce::StringArray { "Continuo Cello", "Violone", "Viola da Gamba", "Bassoon", "Organ Pedal 16'", "Theorbo", "Single Manual Harpsichord", "Sackbut" });
+    pickFrom (Melody, soundsIn ({ "Strings", "Winds & Brass" }, { "Sylvan Recorder", "Alto Recorder", "Traverso Flute", "Glass Flute", "Grand Harpsichord", "Dreaming Recorder", "Celesta", "Tenor Recorder", "Gemshorn", "Will-o'-Wisp Flute" }));
+    pickFrom (Magic, soundsIn ({ "Bells & Glass", "Magical" }, { "Triple Harp", "Psaltery", "Enchanted Harpsichord", "Hammered Dulcimer", "Cittern", "Pixie Plucks" }));
+    pickFrom (Continuo, soundsIn ({ "Harpsichords & Lutes" }, { "Chamber Organ", "Gedackt Flute Stop", "Celestial Organ", "Positive Organ" }));
+    pickFrom (Bass, soundsIn ({}, { "Continuo Cello", "Violone", "Viola da Gamba", "Bassoon", "Organ Pedal 16'", "Theorbo", "Single Manual Harpsichord", "Sackbut", "Lirone", "Bass Recorder", "Archlute" }));
     if (i.sound[Magic] == i.sound[Melody]) i.sound[Magic] = formOf (i).magicSound;
     return fresh (i);
 }

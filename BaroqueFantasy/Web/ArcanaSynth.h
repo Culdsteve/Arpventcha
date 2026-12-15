@@ -51,7 +51,8 @@ struct Params
 
 struct Event { int sample; bool on; int pitch; float velocity; };
 
-struct Preset { juce::String name, category; Params p; };
+/** A preset: its family (category), the instrument it is a variant of (group), and its settings. */
+struct Preset { juce::String name, category; Params p; juce::String group; };
 
 const std::vector<Preset>& presets();
 const Preset& find (const juce::String& name);
