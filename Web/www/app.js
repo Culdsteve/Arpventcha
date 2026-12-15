@@ -130,6 +130,7 @@ function wire() {
   };
   $('playBtn').onclick = togglePlay;
   $('keepBtn').onclick = keepIdea;
+  $('shareBtn').onclick = shareIdea;
   window.addEventListener('resize', draw);
 }
 
@@ -384,6 +385,56 @@ async function keepIdea() {
   showKept();
 }
 
+// ------------------------------------------------------------------ share
+// The whole idea (notes, chords, sounds, settings) travels in the link: #s= holds the saved state,
+// deflated and base64url-encoded (#x= when the browser cannot compress). Nothing is uploaded anywhere.
+const b64url = (bytes) => {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+const unb64url = (text) => {
+  const bin = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; ++i) out[i] = bin.charCodeAt(i);
+  return out;
+};
+async function pipe(bytes, stream) {
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+}
+async function shareLink() {
+  const xml = new TextEncoder().encode((await call('saveState')).result);
+  const base = location.origin + location.pathname;
+  if (window.CompressionStream) {
+    try { return base + '#s=' + b64url(await pipe(xml, new CompressionStream('deflate-raw'))); } catch (e) {}
+  }
+  return base + '#x=' + b64url(xml);
+}
+async function sharedState() {
+  const m = /^#([sx])=(.+)$/.exec(location.hash);
+  if (!m) return null;
+  const bytes = unb64url(m[2]);
+  return new TextDecoder().decode(m[1] === 's' ? await pipe(bytes, new DecompressionStream('deflate-raw')) : bytes);
+}
+async function shareIdea() {
+  try {
+    const url = await shareLink();
+    const text = `🎵 Listen to "${C.name}", an idea I made in Arpventcha (${$('info').textContent}): `;
+    const phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (phone) {
+      // Opens Messages with the text and link filled in: pick who to send it to.
+      location.href = 'sms:?&body=' + encodeURIComponent(text + url);
+    } else if (navigator.share) {
+      await navigator.share({ title: C.name, text, url });
+    } else {
+      await navigator.clipboard.writeText(text + url);
+      status('Link copied: paste it into a message', 5000);
+    }
+  } catch (err) {
+    if (err && err.name !== 'AbortError') status('Could not share: ' + err.message, 5000);
+  }
+}
+
 // ------------------------------------------------------------------ start
 (async () => {
   try {
@@ -402,6 +453,15 @@ async function keepIdea() {
     let clip = (await call('init', 44100, Math.floor(Math.random() * 2147483647))).result;
     const saved = localStorage.getItem('arpv.state');
     if (saved) { try { clip = (await call('loadState', saved)).result; } catch (e) {} }
+    let shared = null;
+    try { shared = await sharedState(); } catch (e) { status('That shared link is damaged', 6000); }
+    if (shared) {
+      try {
+        clip = (await call('loadState', shared)).result;
+        status(`Opened "${clip.name}", shared with you`, 6000);
+      } catch (e) {}
+      history.replaceState(null, '', location.pathname);   // the idea is now this page's own
+    }
     wire();
     document.querySelectorAll('button:disabled').forEach(b => b.disabled = false);
     show(clip);

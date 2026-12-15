@@ -8,6 +8,9 @@ Web Worker; nothing is uploaded. Ideas you keep are stored on the device (localS
 
 On a phone: open the link, then Share → Add to Home Screen (iPhone) or ⋮ → Install app (Android).
 
+*Share by text message* opens Messages with a link that holds the whole idea (notes, chords, sounds,
+settings); whoever opens it gets exactly the same idea. Nothing is uploaded: the idea is inside the link.
+
 Not in the web version: hosting VST3 / AUv3 plugins (e.g. Spire), use inside StudioPort or a DAW,
 and live MIDI in/out (iPhone Safari has no Web MIDI).
 
