@@ -1,4 +1,4 @@
-// Arpventcha Web: the Arpventcha engine (generator, Song, bass, counter melody, hybrid synth, FX, MIDI and
+// Arpventcha Web: the Arpventcha engine (generator, Song, bass, counter melody, hybrid and granular synths, FX, MIDI and
 // MP3 export) compiled to WebAssembly. It runs in a Web Worker (web/worker.js); the page talks to it with
 // small JSON messages. The logic mirrors ArpventchaProcessor (generate -> rests / loop end -> bass + counter).
 #include <emscripten/bind.h>
@@ -10,6 +10,7 @@
 #include "Engine/SynthPresets.h"
 #include "Engine/OfflineRenderer.h"
 #include "Engine/NameGenerator.h"
+#include "GrainSynth.h"
 
 using namespace arp;
 
@@ -24,6 +25,7 @@ struct State
     int lengthBars = 4;
     juce::int64 seed = 1;
     bool melodyOn = true, bassOn = true, counterOn = true, fxOn = true, loop = true;
+    int synth = 0;              // 0 the hybrid synth, 1 the granular synth
     juce::String preset { "Elven Aurora" }, bassPreset { "Same as melody" }, counterPreset { "Solo Cello" };
     std::vector<Clip> history;
     int historyIndex = -1;
@@ -93,6 +95,7 @@ std::string clipJson()
     o->setProperty ("rest", s.rest);
     o->setProperty ("lengthBars", s.lengthBars);
     o->setProperty ("fxOn", s.fxOn);
+    o->setProperty ("synth", s.synth);
     o->setProperty ("loop", s.loop);
     return juce::JSON::toString (juce::var (o), true).toStdString();
 }
@@ -160,6 +163,12 @@ SynthParams presetParams (const juce::String& name)
     return sp;
 }
 
+/** One part through the chosen synth. */
+juce::AudioBuffer<float> renderPart (const Clip& part, const SynthParams& sp, double sr, double tail)
+{
+    return st().synth == 1 ? GrainSynth::renderDry (part, sp, sr, tail) : OfflineRenderer::renderDry (part, sp, sr, tail);
+}
+
 /** Auto-level: half of the way to -1 dB peak from a typical pad (-13 dB), so each sound keeps some of its
     own level: soft plucks stay softer and bells gentler, while nothing gets lost. Same rule as app.js. */
 float levelGain (float peak)
@@ -180,18 +189,18 @@ juce::AudioBuffer<float> mixBaked (const Clip& baked, double tail, bool normalis
     const auto melodySp = presetParams (s.preset);
     if (s.melodyOn || (baked.bass.empty() && baked.counter.empty()))   // the melody can be muted (not when it is alone)
     {
-        parts.push_back (OfflineRenderer::renderDry (ClipIO::melodyClip (baked), melodySp, sr, tail));
+        parts.push_back (renderPart (ClipIO::melodyClip (baked), melodySp, sr, tail));
         gains.push_back (0.0f);
     }
     if (! baked.bass.empty())
     {
-        parts.push_back (OfflineRenderer::renderDry (ClipIO::bassClip (baked),
+        parts.push_back (renderPart (ClipIO::bassClip (baked),
                                                      s.bassPreset == "Same as melody" ? melodySp : presetParams (s.bassPreset), sr, tail));
         gains.push_back (-2.0f);
     }
     if (! baked.counter.empty())
     {
-        parts.push_back (OfflineRenderer::renderDry (ClipIO::counterClip (baked), presetParams (s.counterPreset), sr, tail));
+        parts.push_back (renderPart (ClipIO::counterClip (baked), presetParams (s.counterPreset), sr, tail));
         gains.push_back (-4.0f);
     }
     int len = 0;
@@ -272,6 +281,7 @@ std::string lists()
     for (auto& p : SynthPresets::factory())
         presets.add (juce::Array<juce::var> { p.name, p.category });
     o->setProperty ("presets", presets);
+    o->setProperty ("synths", juce::StringArray { "Hybrid synth", "Granular synth" });
     return juce::JSON::toString (juce::var (o), true).toStdString();
 }
 
@@ -438,6 +448,12 @@ std::string setSound (std::string preset, std::string bassPreset, std::string co
     return clipJson();
 }
 
+std::string setSynth (int synth)
+{
+    st().synth = juce::jlimit (0, 1, synth);
+    return clipJson();
+}
+
 std::string transform (std::string what)
 {
     auto& s = st();
@@ -592,6 +608,7 @@ std::string saveState()
     v.setProperty ("web_counterPreset", s.counterPreset, nullptr);
     v.setProperty ("web_fx", s.fxOn, nullptr);
     v.setProperty ("web_loop", s.loop, nullptr);
+    if (s.synth != 0) v.setProperty ("web_synth", s.synth, nullptr);
     return v.toXmlString().toStdString();
 }
 
@@ -616,6 +633,7 @@ std::string loadState (std::string xml)
     s.counterPreset = v.getProperty ("web_counterPreset", s.counterPreset).toString();
     s.fxOn = v.getProperty ("web_fx", s.fxOn);
     s.loop = v.getProperty ("web_loop", s.loop);
+    s.synth = juce::jlimit (0, 1, (int) v.getProperty ("web_synth", 0));
     commit (Clip::fromValueTree (v));
     return clipJson();
 }
@@ -635,6 +653,7 @@ EMSCRIPTEN_BINDINGS (arpventcha)
     emscripten::function ("setParts", &setParts);
     emscripten::function ("setMelody", &setMelody);
     emscripten::function ("setSound", &setSound);
+    emscripten::function ("setSynth", &setSynth);
     emscripten::function ("transform", &transform);
     emscripten::function ("undo", &undo);
     emscripten::function ("redo", &redo);

@@ -78,6 +78,8 @@ function show(clip) {
   $('preset').value = C.preset;
   $('bassPreset').value = C.bassPreset;
   $('counterPreset').value = C.counterPreset;
+  $('synth').value = C.synth || 0;
+  $('synthDesc').textContent = SYNTH_DESC[C.synth || 0] || '';
   for (const [id, on] of [['melodyBtn', C.melodyOn], ['bassBtn', C.bassOn], ['counterBtn', C.counterOn], ['loopBtn', C.loop], ['fxBtn', C.fxOn]])
     $(id).classList.toggle('on', !!on);
   $('lgBass').style.display = C.bass.length ? '' : 'none';
@@ -88,6 +90,11 @@ function show(clip) {
   saveSoon();
   if (playing) restartPlayback();
 }
+
+const SYNTH_DESC = [
+  'The hybrid synth: detuned oscillators, FM bells, plucked strings and a formant choir.',
+  'The granular synth: every note is a cloud of tiny overlapping grains, slightly detuned and spread across the stereo field, some an octave or a twelfth up. Same presets, softer and more dreamlike.',
+];
 
 async function act(fn, ...args) {
   try { show((await call(fn, ...args)).result); }
@@ -122,6 +129,7 @@ function wire() {
   $('counterBtn').onclick = () => act('setParts', C.bassOn, !C.counterOn);
   $('loopBtn').onclick = () => { $('loopBtn').classList.toggle('on'); sound(); };
   $('fxBtn').onclick = () => { $('fxBtn').classList.toggle('on'); sound(); };
+  $('synth').onchange = () => act('setSynth', +$('synth').value);
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => act('transform', b.dataset.t));
   document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => exportFile(b.dataset.x, b.textContent.replace('⬇', '').trim()));
   $('nameBtn').onclick = () => {
@@ -440,6 +448,7 @@ async function shareIdea() {
   try {
     L = (await call('lists')).result;
     fill($('mode'), L.modes);
+    fill($('synth'), L.synths);
     fill($('section'), L.sections);
     $('length').innerHTML = '';
     for (const b of lengths) $('length').add(new Option(b + (b === 1 ? ' bar' : ' bars'), b));
