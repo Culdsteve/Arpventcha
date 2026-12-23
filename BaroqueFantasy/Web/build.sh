@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds Baroque Fantasy Web into BaroqueFantasy/Web/site/. Needs Emscripten (emcc on the PATH).
 #   BaroqueFantasy/Web/build.sh [path-to-JUCE-8.0.4]
-# It shares Arpventcha Web's JUCE patches and objects (build-web/) and adds the baroque composer and the Arcana synth.
+# It shares Arpventcha Web's JUCE patches and objects (build-web/) and adds the baroque composer, the Arcana synth and the Aether granular synth.
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
 APP="$(dirname "$HERE")"
@@ -24,7 +24,7 @@ fi
 FLAGS="-std=c++17 -O2 -DNDEBUG -include $AWEB/web-prefix.h -I$AWEB -I$JUCE/modules -I$ROOT/Source -I$ROOT/ThirdParty/shine -fexceptions"
 OBJS=()
 compile() {   # source object
-    if [ ! -f "$2" ] || [ "$1" -nt "$2" ] || [ "$AWEB/WebAppConfig.h" -nt "$2" ] || [ "$AWEB/web-prefix.h" -nt "$2" ] || [ "$HERE/BaroqueComposer.h" -nt "$2" ] || [ "$HERE/ArcanaSynth.h" -nt "$2" ]; then
+    if [ ! -f "$2" ] || [ "$1" -nt "$2" ] || [ "$AWEB/WebAppConfig.h" -nt "$2" ] || [ "$AWEB/web-prefix.h" -nt "$2" ] || [ "$HERE/BaroqueComposer.h" -nt "$2" ] || [ "$HERE/ArcanaSynth.h" -nt "$2" ] || [ "$HERE/GrainSynth.h" -nt "$2" ]; then
         echo "  $(basename "$1")"; em++ $FLAGS -c "$1" -o "$2"
     fi
     OBJS+=("$2")
@@ -42,6 +42,7 @@ for c in "$ROOT"/ThirdParty/shine/*.c; do
 done
 compile "$AWEB/JuceWasmGlue.cpp" "$OBJ/JuceWasmGlue.o"
 compile "$HERE/ArcanaSynth.cpp" "$OBJ/bq/ArcanaSynth.o"
+compile "$HERE/GrainSynth.cpp" "$OBJ/bq/GrainSynth.o"
 compile "$HERE/BaroqueComposer.cpp" "$OBJ/bq/BaroqueComposer.o"
 compile "$HERE/BaroqueWeb.cpp" "$OBJ/bq/BaroqueWeb.o"
 mkdir -p "$HERE/site"

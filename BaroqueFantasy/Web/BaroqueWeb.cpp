@@ -1,10 +1,12 @@
-// Baroque Fantasy Web: the baroque composer (BaroqueComposer.cpp), the Arcana synth (ArcanaSynth.cpp),
+// Baroque Fantasy Web: the baroque composer (BaroqueComposer.cpp), the Arcana synth (ArcanaSynth.cpp) and
+// the Aether granular synth (GrainSynth.cpp),
 // Arpventcha's FX, mixer and MP3 encoder, compiled to WebAssembly. The page (www/) talks to it with JSON,
 // like Arpventcha Web.
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
 #include "BaroqueComposer.h"
 #include "ArcanaSynth.h"
+#include "GrainSynth.h"
 #include "Engine/Theory.h"
 #include "Engine/Transforms.h"
 #include "Engine/OfflineRenderer.h"
@@ -27,6 +29,7 @@ struct Idea
     std::array<bool, NumTracks> on { true, true, true, true };
     std::array<juce::String, NumTracks> sound;
     bool fxOn = true, loop = true;
+    int synth = 0;                     // 0 Arcana (modelled), 1 Aether (granular)
     juce::String name;
     bool edited = false;
     Piece piece;
@@ -153,7 +156,9 @@ juce::AudioBuffer<float> mixParts (const Idea& i, const std::array<std::vector<N
     for (int t = 0; t < NumTracks; ++t)
     {
         if (! i.on[(size_t) t] || notes[(size_t) t].empty()) continue;
-        parts.push_back (arcana::render (eventsOf (notes[(size_t) t], i.bpm, sr, total), arcana::find (i.sound[(size_t) t]).p, sr, total));
+        const auto ev = eventsOf (notes[(size_t) t], i.bpm, sr, total);
+        const auto& sp = arcana::find (i.sound[(size_t) t]).p;
+        parts.push_back (i.synth == 1 ? aether::render (ev, sp, sr, total) : arcana::render (ev, sp, sr, total));
         gains.push_back (trackGain (t));
     }
     if (parts.empty()) { parts.push_back (juce::AudioBuffer<float> (2, juce::jmax (1, total))); parts.back().clear(); gains.push_back (0.0f); }
@@ -255,6 +260,7 @@ std::string ideaJson()
     o->setProperty ("range", i.range);
     o->setProperty ("rest", i.rest);
     o->setProperty ("fxOn", i.fxOn);
+    o->setProperty ("synth", i.synth);
     o->setProperty ("loop", i.loop);
     return juce::JSON::toString (juce::var (o), true).toStdString();
 }
@@ -374,6 +380,7 @@ std::string lists()
     juce::Array<juce::var> ins;
     for (auto& p : arcana::presets()) ins.add (juce::Array<juce::var> { p.name, p.group });
     o->setProperty ("presets", ins);
+    o->setProperty ("synths", juce::StringArray { "Arcana (modelled)", "Aether (granular)" });
     return juce::JSON::toString (juce::var (o), true).toStdString();
 }
 
@@ -504,6 +511,15 @@ std::string setFx (bool fxOn, bool loop)
 {
     Idea i = st().idea;
     i.fxOn = fxOn; i.loop = loop;
+    st().idea = i;
+    if (st().historyIndex >= 0) st().history[(size_t) st().historyIndex] = i;
+    return ideaJson();
+}
+
+std::string setSynth (int synth)
+{
+    Idea i = st().idea;
+    i.synth = juce::jlimit (0, 1, synth);
     st().idea = i;
     if (st().historyIndex >= 0) st().history[(size_t) st().historyIndex] = i;
     return ideaJson();
@@ -679,6 +695,7 @@ std::string saveState()
     v.setProperty ("sounds", sounds.joinIntoString ("|"), nullptr);
     v.setProperty ("fx", i.fxOn, nullptr);
     v.setProperty ("loop", i.loop, nullptr);
+    if (i.synth != 0) v.setProperty ("synth", i.synth, nullptr);
     v.setProperty ("name", i.name, nullptr);
     if (i.edited) v.setProperty ("melody", notesToText (i.piece.parts[Melody]), nullptr);
     return v.toXmlString().toStdString();
@@ -707,6 +724,7 @@ std::string loadState (std::string xml)
     for (int t = 0; t < NumTracks && t < sounds.size(); ++t) if (sounds[t].isNotEmpty()) i.sound[(size_t) t] = sounds[t];
     i.fxOn = v.getProperty ("fx", true);
     i.loop = v.getProperty ("loop", true);
+    i.synth = juce::jlimit (0, 1, (int) v.getProperty ("synth", 0));
     composeIdea (i);
     i.name = v.getProperty ("name", freshName (i)).toString();
     if (v.hasProperty ("melody")) { i.piece.parts[Melody] = notesFromText (v.getProperty ("melody").toString()); i.edited = true; }
@@ -730,6 +748,7 @@ EMSCRIPTEN_BINDINGS (baroquefantasy)
     emscripten::function ("setPart", &setPart);
     emscripten::function ("setPartSound", &setPartSound);
     emscripten::function ("setFx", &setFx);
+    emscripten::function ("setSynth", &setSynth);
     emscripten::function ("transform", &transform);
     emscripten::function ("undo", &undo);
     emscripten::function ("redo", &redo);

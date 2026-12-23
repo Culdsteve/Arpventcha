@@ -3,7 +3,7 @@
 **Open it: https://culdsteve.github.io/Arpventcha/baroque-fantasy/** (iPhone: *Share → Add to Home Screen*)
 
 Baroque music with a touch of fantasy. It works like Arpventcha Web (generate, dice, vary, undo, edit, play,
-export, share, keep) with its own composer and its own synth. `PROMPT.md` is the specification.
+export, share, keep) with its own composer and two synths of its own (Arcana, modelled, and Aether, granular). `PROMPT.md` is the specification.
 
 ## Forms
 
@@ -57,6 +57,22 @@ Each voice mixes four models and a magic layer:
 Bells & Glass, Magical), each with nine variants: six magical ones (Enchanted, Starlit, Moonlit, Fae, Arcane,
 Crystal) and three that suit how it sounds (plucked: Bright, Muted, Royal; pipes: Bright, Soft, Tremulant;
 bowed and reeds: Con Sordino, Spirited, Consort; bells: Bright, Soft, Long).
+
+## Aether, the granular synth
+
+The **Synth** menu (in Parts & sounds) switches every track between Arcana and Aether, so you can hear the
+same piece on both. Aether is a granular synth, like Chordpeggio's: every note is a cloud of short,
+overlapping grains (about 20 to 90 a second), each slightly detuned, delayed and panned, some an octave or a
+twelfth up (shimmer). Each grain plays a single-cycle wave whose harmonics copy the instrument: a plucked
+string's comb of partials, the organ's ranks, a bowed saw or pulse (through the same two formants), and a
+bell's inharmonic FM partials as grains of their own. A quill's click, a pipe's chiff and bow noise give the
+onsets, and strings and bells still ring away while pipes and bows hold.
+
+All 770 instruments have an Aether version with the same name, made from the Arcana preset: plucks get short
+grains, pipes and bows long ones, bells longer still; Arcana's magic layer becomes the cloud's character
+(ensemble scatters the grains and widens them, shimmer lifts more of them up an octave or a twelfth, sparkle
+adds bright partial grains). Both synths are level-matched, and the choice is kept in favourites and share
+links.
 
 ## Building
 

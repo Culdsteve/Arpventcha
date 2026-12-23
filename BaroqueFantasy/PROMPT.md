@@ -51,6 +51,16 @@ Starlit, Moonlit, Fae, Arcane, Crystal, plus three suited to the instrument) and
 (16 figure families, each in several rhythms, spans, chord colours, timings and registers), with the menus
 grouped by instrument and by family.
 
+## The second synth: Aether (granular)
+
+A granular synth like Chordpeggio's, with a Synth menu to switch every track between Arcana and Aether.
+Each note is a cloud of short overlapping grains with grain size, density, spray (pitch and timing scatter),
+shimmer (grains an octave or a twelfth up) and stereo width. The grains read a single-cycle wave built from
+the instrument's harmonics (on a half-harmonic grid, so an organ's sub rank fits; mip levels avoid
+aliasing); bells add grains on their inharmonic FM partials. Every Arcana preset has an Aether twin with the
+same name, so switching keeps the instrument and shows the difference; the twin's grain settings come from
+the preset (model mix, envelope, magic layer). Level-matched with Arcana per model.
+
 ## Output and hosting
 
 Playback in the browser (rendered in segments on several workers), MIDI (each track and all tracks), MP3,

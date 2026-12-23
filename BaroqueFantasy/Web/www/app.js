@@ -161,6 +161,8 @@ function show(idea) {
   $('formText').textContent = 'Sections: ' + C.formText;
   $('loopBtn').classList.toggle('on', !!C.loop);
   $('fxBtn').classList.toggle('on', !!C.fxOn);
+  $('synth').value = C.synth || 0;
+  $('synthDesc').textContent = SYNTH_DESC[C.synth || 0] || '';
   showParts();
   $('undoBtn').disabled = !C.canUndo;
   $('redoBtn').disabled = !C.canRedo;
@@ -168,6 +170,11 @@ function show(idea) {
   saveSoon();
   if (playing) restartPlayback();
 }
+
+const SYNTH_DESC = [
+  'Arcana models the real thing: plucked strings, organ pipes, bows and reeds, struck bells, with a magic layer of shimmer and sparkle.',
+  'Aether is granular: every note is a cloud of tiny overlapping grains, slightly detuned and spread across the stereo field, some an octave or a twelfth up. The same instruments, softer and more dreamlike.',
+];
 
 async function act(fn, ...args) {
   try { show((await call(fn, ...args)).result); }
@@ -195,6 +202,7 @@ function wire() {
   for (const id of ['key', 'scale', 'bpm']) $(id).onchange = context;
   $('loopBtn').onclick = () => act('setFx', C.fxOn, !C.loop);
   $('fxBtn').onclick = () => act('setFx', !C.fxOn, C.loop);
+  $('synth').onchange = () => act('setSynth', +$('synth').value);
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => act('transform', b.dataset.t));
   document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => exportFile(b.dataset.x, b.textContent.replace('⬇', '').trim()));
   $('nameBtn').onclick = () => {
@@ -539,6 +547,7 @@ async function shareIdea() {
   try {
     L = (await call('lists')).result;
     fill($('form'), L.forms);
+    fill($('synth'), L.synths);
     fillGroups($('magic'), L.magic);
     fill($('mode'), L.modes);
     fill($('key'), L.keys);
