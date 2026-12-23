@@ -11,6 +11,7 @@
 #include "Engine/OfflineRenderer.h"
 #include "Engine/NameGenerator.h"
 #include "GrainSynth.h"
+#include "AnalogSynth.h"
 
 using namespace arp;
 
@@ -25,7 +26,7 @@ struct State
     int lengthBars = 4;
     juce::int64 seed = 1;
     bool melodyOn = true, bassOn = true, counterOn = true, fxOn = true, loop = true;
-    int synth = 0;              // 0 the hybrid synth, 1 the granular synth
+    int synth = 0;              // 0 the hybrid synth, 1 the granular synth, 2 the analog synth
     juce::String preset { "Elven Aurora" }, bassPreset { "Same as melody" }, counterPreset { "Solo Cello" };
     std::vector<Clip> history;
     int historyIndex = -1;
@@ -155,10 +156,51 @@ void applyMoodContext (Clip& c, int mood)
 
 bool usesMoods (GenMode m) { return m == GenMode::Theme || m == GenMode::Song; }
 
+/** The factory presets and, on the web, classic analog sounds made for the analog synth (they play on every synth). */
+const std::vector<SynthPreset>& allPresets()
+{
+    static const std::vector<SynthPreset> all = []
+    {
+        auto v = SynthPresets::factory();
+        using KV = std::initializer_list<std::pair<const char*, float>>;
+        auto add = [&v] (const char* cat, const char* name, KV kv)
+        {
+            SynthPreset p;
+            p.category = cat;
+            p.name = name;
+            p.values = collectValues (defaultsOf (SynthParams::descriptors()), SynthParams::descriptors());
+            for (auto& e : kv) p.values[e.first] = e.second;
+            v.push_back (p);
+        };
+        const char* A = "Analog Classics";
+        const char* B = "Analog Bass";
+        add (A, "Warm Poly Chords", { { "s_osc2Detune", 9 }, { "s_uniVoices", 2 }, { "s_uniDetune", 8 }, { "s_cutoff", 1800 }, { "s_reso", 0.25f }, { "s_fEnv", 0.35f }, { "s_fA", 0.01f }, { "s_fD", 0.8f }, { "s_fS", 0.3f }, { "s_aA", 0.01f }, { "s_aD", 0.6f }, { "s_aS", 0.8f }, { "s_aR", 0.8f }, { "s_lfoPitch", 2 } });
+        add (A, "String Machine", { { "s_osc2Semi", 12 }, { "s_osc2Level", 0.3f }, { "s_uniVoices", 5 }, { "s_uniDetune", 16 }, { "s_uniSpread", 0.9f }, { "s_cutoff", 3500 }, { "s_reso", 0.1f }, { "s_fEnv", 0 }, { "s_aA", 0.45f }, { "s_aR", 1.8f }, { "s_lfoPitch", 6 }, { "s_lfoRate", 5.5f }, { "s_choirLevel", 0.15f }, { "s_choirVowel", 0.3f } });
+        add (A, "Brass Stab", { { "s_osc2Detune", 6 }, { "s_uniVoices", 2 }, { "s_cutoff", 700 }, { "s_reso", 0.2f }, { "s_fEnv", 0.8f }, { "s_fA", 0.06f }, { "s_fD", 0.35f }, { "s_fS", 0.35f }, { "s_aA", 0.02f }, { "s_aD", 0.4f }, { "s_aS", 0.7f }, { "s_aR", 0.3f }, { "s_lfoPitch", 2 } });
+        add (A, "Mono Lead", { { "s_osc2Wave", 3 }, { "s_osc2Semi", 12 }, { "s_osc2Level", 0.3f }, { "s_uniVoices", 1 }, { "s_cutoff", 1600 }, { "s_reso", 0.45f }, { "s_fEnv", 0.5f }, { "s_fA", 0.005f }, { "s_fD", 0.5f }, { "s_fS", 0.4f }, { "s_aA", 0.005f }, { "s_aD", 0.5f }, { "s_aS", 0.9f }, { "s_aR", 0.25f }, { "s_lfoPitch", 8 }, { "s_lfoRate", 5 } });
+        add (A, "Hollow Square Lead", { { "s_osc1Wave", 3 }, { "s_osc2Level", 0 }, { "s_uniVoices", 1 }, { "s_cutoff", 2500 }, { "s_reso", 0.3f }, { "s_fEnv", 0.2f }, { "s_fA", 0.01f }, { "s_fD", 0.6f }, { "s_aA", 0.01f }, { "s_aS", 0.9f }, { "s_aR", 0.3f }, { "s_lfoPitch", 5 }, { "s_lfoRate", 5.2f } });
+        add (A, "PWM Pad", { { "s_osc1Wave", 3 }, { "s_osc2Wave", 4 }, { "s_osc2Detune", 5 }, { "s_uniVoices", 3 }, { "s_cutoff", 1400 }, { "s_fEnv", 0.2f }, { "s_aA", 1.2f }, { "s_aR", 3 }, { "s_lfoFilter", 0.2f } });
+        add (A, "Sweeping Pad", { { "s_osc2Detune", 10 }, { "s_uniVoices", 4 }, { "s_cutoff", 400 }, { "s_reso", 0.55f }, { "s_fEnv", 0.8f }, { "s_fA", 3 }, { "s_fD", 3 }, { "s_fS", 0.5f }, { "s_aA", 1.5f }, { "s_aR", 4 } });
+        add (A, "Soft Analog Keys", { { "s_osc1Wave", 1 }, { "s_osc2Wave", 3 }, { "s_osc2Semi", 12 }, { "s_osc2Level", 0.2f }, { "s_uniVoices", 1 }, { "s_cutoff", 1200 }, { "s_fEnv", 0.5f }, { "s_fA", 0.002f }, { "s_fD", 0.7f }, { "s_fS", 0.2f }, { "s_aA", 0.003f }, { "s_aD", 1.5f }, { "s_aS", 0.4f }, { "s_aR", 0.6f } });
+        add (A, "Analog Bell Keys", { { "s_osc1Wave", 0 }, { "s_osc1Level", 0.3f }, { "s_osc2Level", 0 }, { "s_uniVoices", 1 }, { "s_fmLevel", 0.6f }, { "s_fmRatio", 3.5f }, { "s_fmIndex", 0.5f }, { "s_fmDecay", 1.5f }, { "s_aA", 0.002f }, { "s_aD", 2.5f }, { "s_aS", 0.2f }, { "s_aR", 1.5f }, { "s_cutoff", 6000 }, { "s_fEnv", 0 } });
+        add (A, "Resonant Pluck", { { "s_osc2Level", 0 }, { "s_uniVoices", 1 }, { "s_cutoff", 300 }, { "s_reso", 0.6f }, { "s_fEnv", 0.9f }, { "s_fA", 0.001f }, { "s_fD", 0.25f }, { "s_fS", 0 }, { "s_aA", 0.002f }, { "s_aD", 0.6f }, { "s_aS", 0 }, { "s_aR", 0.3f } });
+        add (A, "Arp Blip", { { "s_osc1Wave", 3 }, { "s_osc2Level", 0 }, { "s_uniVoices", 1 }, { "s_cutoff", 600 }, { "s_reso", 0.4f }, { "s_fEnv", 0.8f }, { "s_fA", 0.001f }, { "s_fD", 0.15f }, { "s_fS", 0.05f }, { "s_aA", 0.002f }, { "s_aD", 0.25f }, { "s_aS", 0 }, { "s_aR", 0.15f } });
+        add (A, "Dreamy Detune Pad", { { "s_osc2Semi", 7 }, { "s_osc2Level", 0.3f }, { "s_uniVoices", 6 }, { "s_uniDetune", 20 }, { "s_cutoff", 1000 }, { "s_aA", 2 }, { "s_aR", 5 }, { "s_lfoFilter", 0.25f }, { "s_lfoRate", 0.1f } });
+        add (A, "Analog Choir Vox", { { "s_osc1Level", 0.2f }, { "s_osc2Level", 0 }, { "s_choirLevel", 0.7f }, { "s_choirVowel", 0.2f }, { "s_choirBreath", 0.1f }, { "s_aA", 0.6f }, { "s_aR", 2.5f }, { "s_cutoff", 3000 } });
+        add (A, "Space Sweep", { { "s_noise", 0.1f }, { "s_uniVoices", 3 }, { "s_cutoff", 500 }, { "s_reso", 0.7f }, { "s_lfoFilter", 0.6f }, { "s_lfoRate", 0.07f }, { "s_aA", 2 }, { "s_aR", 5 } });
+        add (B, "Fat Analog Bass", { { "s_osc2Wave", 3 }, { "s_osc2Semi", -12 }, { "s_osc2Level", 0.5f }, { "s_subLevel", 0.5f }, { "s_uniVoices", 1 }, { "s_cutoff", 300 }, { "s_reso", 0.3f }, { "s_fEnv", 0.6f }, { "s_fA", 0.002f }, { "s_fD", 0.3f }, { "s_fS", 0.2f }, { "s_aA", 0.003f }, { "s_aD", 0.5f }, { "s_aS", 0.8f }, { "s_aR", 0.15f }, { "s_lfoPitch", 0 }, { "s_level", -5 } });
+        add (B, "Squelch Bass", { { "s_osc2Level", 0 }, { "s_uniVoices", 1 }, { "s_cutoff", 180 }, { "s_reso", 0.8f }, { "s_fEnv", 0.9f }, { "s_fA", 0.001f }, { "s_fD", 0.2f }, { "s_fS", 0.05f }, { "s_aA", 0.002f }, { "s_aS", 0.9f }, { "s_aR", 0.1f }, { "s_lfoPitch", 0 } });
+        add (B, "Round Sub Bass", { { "s_osc1Wave", 1 }, { "s_osc2Level", 0 }, { "s_subLevel", 0.6f }, { "s_uniVoices", 1 }, { "s_cutoff", 500 }, { "s_fEnv", 0 }, { "s_aA", 0.005f }, { "s_aS", 1 }, { "s_aR", 0.2f }, { "s_lfoPitch", 0 } });
+        add (B, "Pluck Bass", { { "s_osc1Wave", 3 }, { "s_osc2Level", 0 }, { "s_uniVoices", 1 }, { "s_cutoff", 250 }, { "s_reso", 0.35f }, { "s_fEnv", 0.8f }, { "s_fA", 0.001f }, { "s_fD", 0.18f }, { "s_fS", 0 }, { "s_aA", 0.002f }, { "s_aD", 0.5f }, { "s_aS", 0.2f }, { "s_aR", 0.15f }, { "s_lfoPitch", 0 } });
+        return v;
+    }();
+    return all;
+}
+
 SynthParams presetParams (const juce::String& name)
 {
     SynthParams sp = defaultsOf (SynthParams::descriptors());
-    for (auto& p : SynthPresets::factory())
+    for (auto& p : allPresets())
         if (p.name == name) { applyValues (sp, SynthParams::descriptors(), p.values); break; }
     return sp;
 }
@@ -166,7 +208,12 @@ SynthParams presetParams (const juce::String& name)
 /** One part through the chosen synth. */
 juce::AudioBuffer<float> renderPart (const Clip& part, const SynthParams& sp, double sr, double tail)
 {
-    return st().synth == 1 ? GrainSynth::renderDry (part, sp, sr, tail) : OfflineRenderer::renderDry (part, sp, sr, tail);
+    switch (st().synth)
+    {
+        case 1:  return GrainSynth::renderDry (part, sp, sr, tail);
+        case 2:  return AnalogSynth::renderDry (part, sp, sr, tail);
+        default: return OfflineRenderer::renderDry (part, sp, sr, tail);
+    }
 }
 
 /** Auto-level: half of the way to -1 dB peak from a typical pad (-13 dB), so each sound keeps some of its
@@ -278,10 +325,10 @@ std::string lists()
     o->setProperty ("sigs", sigs);
     o->setProperty ("progressions", Theory::progressionPresets());
     juce::Array<juce::var> presets;
-    for (auto& p : SynthPresets::factory())
+    for (auto& p : allPresets())
         presets.add (juce::Array<juce::var> { p.name, p.category });
     o->setProperty ("presets", presets);
-    o->setProperty ("synths", juce::StringArray { "Hybrid synth", "Granular synth" });
+    o->setProperty ("synths", juce::StringArray { "Hybrid synth", "Granular synth", "Analog synth" });
     return juce::JSON::toString (juce::var (o), true).toStdString();
 }
 
@@ -398,7 +445,7 @@ std::string dice()
     s.seed = r.nextInt64() & 0x7fffffff;
     // new sounds for the melody and the counter melody (not bass or drone sounds, not the same one twice)
     juce::StringArray melodic;
-    for (auto& p : SynthPresets::factory())
+    for (auto& p : allPresets())
         if (! p.category.containsIgnoreCase ("Bass") && p.category != "Ambience") melodic.add (p.name);
     if (melodic.size() > 1)
     {
@@ -450,7 +497,7 @@ std::string setSound (std::string preset, std::string bassPreset, std::string co
 
 std::string setSynth (int synth)
 {
-    st().synth = juce::jlimit (0, 1, synth);
+    st().synth = juce::jlimit (0, 2, synth);
     return clipJson();
 }
 
@@ -633,7 +680,7 @@ std::string loadState (std::string xml)
     s.counterPreset = v.getProperty ("web_counterPreset", s.counterPreset).toString();
     s.fxOn = v.getProperty ("web_fx", s.fxOn);
     s.loop = v.getProperty ("web_loop", s.loop);
-    s.synth = juce::jlimit (0, 1, (int) v.getProperty ("web_synth", 0));
+    s.synth = juce::jlimit (0, 2, (int) v.getProperty ("web_synth", 0));
     commit (Clip::fromValueTree (v));
     return clipJson();
 }

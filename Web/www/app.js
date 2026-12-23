@@ -94,6 +94,7 @@ function show(clip) {
 const SYNTH_DESC = [
   'The hybrid synth: detuned oscillators, FM bells, plucked strings and a formant choir.',
   'The granular synth: every note is a cloud of tiny overlapping grains, slightly detuned and spread across the stereo field, some an octave or a twelfth up. Same presets, softer and more dreamlike.',
+  'The analog synth: a vintage-style synth with oscillators that drift slightly out of tune, slow pulse-width movement, gentle saturation and a warm, resonant four-pole ladder filter. Same presets, warmer and fatter. Try the Analog Classics and Analog Bass presets.',
 ];
 
 async function act(fn, ...args) {
