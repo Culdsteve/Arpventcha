@@ -12,6 +12,8 @@
 #include "Engine/NameGenerator.h"
 #include "GrainSynth.h"
 #include "AnalogSynth.h"
+#include "AdditiveSynth.h"
+#include "FmSynth.h"
 
 using namespace arp;
 
@@ -26,7 +28,7 @@ struct State
     int lengthBars = 4;
     juce::int64 seed = 1;
     bool melodyOn = true, bassOn = true, counterOn = true, fxOn = true, loop = true;
-    int synth = 0;              // 0 the hybrid synth, 1 the granular synth, 2 the analog synth
+    int synth = 0;              // 0 hybrid, 1 granular, 2 analog, 3 additive-subtractive, 4 FM
     juce::String preset { "Elven Aurora" }, bassPreset { "Same as melody" }, counterPreset { "Solo Cello" };
     std::vector<Clip> history;
     int historyIndex = -1;
@@ -192,6 +194,32 @@ const std::vector<SynthPreset>& allPresets()
         add (B, "Squelch Bass", { { "s_osc2Level", 0 }, { "s_uniVoices", 1 }, { "s_cutoff", 180 }, { "s_reso", 0.8f }, { "s_fEnv", 0.9f }, { "s_fA", 0.001f }, { "s_fD", 0.2f }, { "s_fS", 0.05f }, { "s_aA", 0.002f }, { "s_aS", 0.9f }, { "s_aR", 0.1f }, { "s_lfoPitch", 0 } });
         add (B, "Round Sub Bass", { { "s_osc1Wave", 1 }, { "s_osc2Level", 0 }, { "s_subLevel", 0.6f }, { "s_uniVoices", 1 }, { "s_cutoff", 500 }, { "s_fEnv", 0 }, { "s_aA", 0.005f }, { "s_aS", 1 }, { "s_aR", 0.2f }, { "s_lfoPitch", 0 } });
         add (B, "Pluck Bass", { { "s_osc1Wave", 3 }, { "s_osc2Level", 0 }, { "s_uniVoices", 1 }, { "s_cutoff", 250 }, { "s_reso", 0.35f }, { "s_fEnv", 0.8f }, { "s_fA", 0.001f }, { "s_fD", 0.18f }, { "s_fS", 0 }, { "s_aA", 0.002f }, { "s_aD", 0.5f }, { "s_aS", 0.2f }, { "s_aR", 0.15f }, { "s_lfoPitch", 0 } });
+        // made for the additive-subtractive synth: rich spectra that the per-partial filter, comb and decay shape
+        const char* D = "Additive Spectra";
+        add (D, "Glass Organ", { { "s_osc1Wave", 3 }, { "s_osc2Wave", 0 }, { "s_osc2Semi", 12 }, { "s_osc2Level", 0.5f }, { "s_uniVoices", 1 }, { "s_cutoff", 5000 }, { "s_fEnv", 0 }, { "s_aA", 0.02f }, { "s_aS", 1 }, { "s_aR", 0.8f }, { "s_lfoPitch", 0 } });
+        add (D, "Spectral Choir", { { "s_osc1Level", 0.15f }, { "s_osc2Level", 0 }, { "s_choirLevel", 0.8f }, { "s_choirVowel", 0.1f }, { "s_choirBreath", 0.05f }, { "s_uniVoices", 3 }, { "s_uniSpread", 0.9f }, { "s_aA", 1.2f }, { "s_aR", 3 }, { "s_cutoff", 4500 }, { "s_fEnv", 0 } });
+        add (D, "Phaser Silk Pad", { { "s_osc2Detune", 8 }, { "s_uniVoices", 3 }, { "s_uniDetune", 14 }, { "s_cutoff", 2500 }, { "s_reso", 0.3f }, { "s_fEnv", 0.2f }, { "s_aA", 1.8f }, { "s_aR", 5 }, { "s_lfoRate", 0.4f } });
+        add (D, "Harmonic Bell Pad", { { "s_osc1Wave", 0 }, { "s_osc1Level", 0.4f }, { "s_osc2Wave", 0 }, { "s_osc2Semi", 19 }, { "s_osc2Level", 0.25f }, { "s_fmLevel", 0.5f }, { "s_fmRatio", 3.01f }, { "s_fmIndex", 0.35f }, { "s_fmDecay", 4 }, { "s_aA", 0.6f }, { "s_aR", 5 }, { "s_cutoff", 7000 }, { "s_fEnv", 0 } });
+        add (D, "Resonant Sweep Pad", { { "s_uniVoices", 3 }, { "s_cutoff", 500 }, { "s_reso", 0.75f }, { "s_fEnv", 0.7f }, { "s_fA", 4 }, { "s_fD", 4 }, { "s_fS", 0.4f }, { "s_aA", 2 }, { "s_aR", 5 } });
+        add (D, "Crystal Harp", { { "s_osc1Level", 0 }, { "s_osc2Level", 0 }, { "s_pluckLevel", 0.9f }, { "s_pluckBright", 0.85f }, { "s_pluckDecay", 0.5f }, { "s_pluckBody", 0.3f }, { "s_uniVoices", 2 }, { "s_aA", 0.001f }, { "s_aD", 4 }, { "s_aS", 0 }, { "s_aR", 2 }, { "s_cutoff", 9000 }, { "s_fEnv", 0 } });
+        add (D, "Airy Vowel Lead", { { "s_osc1Level", 0.3f }, { "s_osc2Level", 0 }, { "s_choirLevel", 0.6f }, { "s_choirVowel", 0.6f }, { "s_uniVoices", 1 }, { "s_aA", 0.05f }, { "s_aS", 0.9f }, { "s_aR", 0.6f }, { "s_cutoff", 5000 }, { "s_fEnv", 0 }, { "s_lfoPitch", 7 }, { "s_lfoRate", 5 } });
+        add (D, "Bright Saw Stack", { { "s_osc2Semi", 12 }, { "s_osc2Level", 0.35f }, { "s_uniVoices", 2 }, { "s_uniDetune", 18 }, { "s_uniSpread", 1 }, { "s_cutoff", 6000 }, { "s_fEnv", 0 }, { "s_aA", 0.01f }, { "s_aS", 0.9f }, { "s_aR", 0.5f } });
+        add (D, "Evolving Drone", { { "s_osc1Wave", 2 }, { "s_osc2Wave", 3 }, { "s_osc2Semi", 7 }, { "s_osc2Level", 0.4f }, { "s_subLevel", 0.3f }, { "s_cutoff", 1200 }, { "s_reso", 0.5f }, { "s_lfoFilter", 0.5f }, { "s_lfoRate", 0.05f }, { "s_aA", 3 }, { "s_aR", 6 } });
+        add (D, "Hollow Additive Bass", { { "s_osc1Wave", 3 }, { "s_osc2Level", 0 }, { "s_subLevel", 0.5f }, { "s_uniVoices", 1 }, { "s_cutoff", 600 }, { "s_reso", 0.3f }, { "s_fEnv", 0.5f }, { "s_fD", 0.4f }, { "s_fS", 0.3f }, { "s_aA", 0.004f }, { "s_aS", 0.9f }, { "s_aR", 0.2f }, { "s_lfoPitch", 0 } });
+        // made for the FM synth: classic digital sounds
+        const char* F = "FM Classics";
+        add (F, "Tine Electric Piano", { { "s_osc1Level", 0 }, { "s_osc2Level", 0 }, { "s_pluckLevel", 0.9f }, { "s_pluckBright", 0.6f }, { "s_pluckDecay", 0.35f }, { "s_uniVoices", 1 }, { "s_aA", 0.002f }, { "s_aD", 2.5f }, { "s_aS", 0.25f }, { "s_aR", 0.6f }, { "s_cutoff", 8000 }, { "s_fEnv", 0 }, { "s_lfoPitch", 0 }, { "s_lfoAmp", 0.15f }, { "s_lfoRate", 4.5f } });
+        add (F, "Glassy DX Bells", { { "s_osc1Level", 0 }, { "s_osc2Level", 0 }, { "s_fmLevel", 0.9f }, { "s_fmRatio", 3.5f }, { "s_fmIndex", 0.55f }, { "s_fmDecay", 1.2f }, { "s_aA", 0.001f }, { "s_aD", 4 }, { "s_aS", 0 }, { "s_aR", 3 }, { "s_cutoff", 12000 }, { "s_fEnv", 0 }, { "s_uniVoices", 1 }, { "s_level", -14 } });
+        add (F, "FM Brass", { { "s_osc1Wave", 2 }, { "s_osc2Level", 0 }, { "s_uniVoices", 2 }, { "s_uniDetune", 6 }, { "s_cutoff", 900 }, { "s_fEnv", 0.7f }, { "s_fA", 0.08f }, { "s_fD", 0.6f }, { "s_fS", 0.5f }, { "s_aA", 0.04f }, { "s_aS", 0.85f }, { "s_aR", 0.3f }, { "s_lfoPitch", 4 }, { "s_lfoRate", 5 } });
+        add (F, "Slap Bass", { { "s_osc1Wave", 3 }, { "s_osc2Level", 0 }, { "s_fmLevel", 0.5f }, { "s_fmRatio", 1 }, { "s_fmIndex", 0.6f }, { "s_fmDecay", 0.15f }, { "s_uniVoices", 1 }, { "s_cutoff", 1500 }, { "s_fEnv", 0.6f }, { "s_fA", 0.001f }, { "s_fD", 0.2f }, { "s_fS", 0.2f }, { "s_aA", 0.002f }, { "s_aD", 0.6f }, { "s_aS", 0.4f }, { "s_aR", 0.15f }, { "s_lfoPitch", 0 } });
+        add (F, "Marimba Digital", { { "s_osc1Level", 0 }, { "s_osc2Level", 0 }, { "s_fmLevel", 0.8f }, { "s_fmRatio", 4 }, { "s_fmIndex", 0.4f }, { "s_fmDecay", 0.08f }, { "s_aA", 0.001f }, { "s_aD", 0.9f }, { "s_aS", 0 }, { "s_aR", 0.5f }, { "s_cutoff", 9000 }, { "s_fEnv", 0 }, { "s_uniVoices", 1 }, { "s_level", -12 } });
+        add (F, "Crystal Pluck", { { "s_osc1Level", 0 }, { "s_osc2Level", 0 }, { "s_fmLevel", 0.6f }, { "s_fmRatio", 7 }, { "s_fmIndex", 0.35f }, { "s_fmDecay", 0.3f }, { "s_pluckLevel", 0.4f }, { "s_pluckBright", 0.8f }, { "s_pluckDecay", 0.25f }, { "s_aA", 0.001f }, { "s_aD", 1.5f }, { "s_aS", 0 }, { "s_aR", 1 }, { "s_cutoff", 10000 }, { "s_fEnv", 0 }, { "s_uniVoices", 1 }, { "s_level", -12 } });
+        add (F, "Metallic Pad", { { "s_osc1Wave", 0 }, { "s_osc1Level", 0.4f }, { "s_osc2Level", 0 }, { "s_fmLevel", 0.6f }, { "s_fmRatio", 1.41f }, { "s_fmIndex", 0.4f }, { "s_fmDecay", 6 }, { "s_fmFeedback", 0.3f }, { "s_uniVoices", 3 }, { "s_aA", 1.5f }, { "s_aR", 4 }, { "s_cutoff", 5000 }, { "s_fEnv", 0 } });
+        add (F, "Digital Harp", { { "s_osc1Level", 0 }, { "s_osc2Level", 0 }, { "s_pluckLevel", 0.8f }, { "s_pluckBright", 0.45f }, { "s_pluckDecay", 0.55f }, { "s_pluckBody", 0.2f }, { "s_uniVoices", 1 }, { "s_aA", 0.001f }, { "s_aD", 3 }, { "s_aS", 0 }, { "s_aR", 1.5f }, { "s_cutoff", 7000 }, { "s_fEnv", 0 } });
+        add (F, "FM Flute", { { "s_osc1Wave", 1 }, { "s_osc2Level", 0 }, { "s_noise", 0.04f }, { "s_uniVoices", 1 }, { "s_cutoff", 2500 }, { "s_fEnv", 0.2f }, { "s_aA", 0.06f }, { "s_aS", 0.9f }, { "s_aR", 0.3f }, { "s_lfoPitch", 6 }, { "s_lfoRate", 5 } });
+        add (F, "Feedback Lead", { { "s_osc1Level", 0.2f }, { "s_osc2Level", 0 }, { "s_fmLevel", 0.7f }, { "s_fmRatio", 1 }, { "s_fmIndex", 0.35f }, { "s_fmDecay", 8 }, { "s_fmFeedback", 0.8f }, { "s_uniVoices", 1 }, { "s_aA", 0.01f }, { "s_aS", 0.9f }, { "s_aR", 0.3f }, { "s_cutoff", 6000 }, { "s_fEnv", 0 }, { "s_lfoPitch", 6 }, { "s_lfoRate", 5.5f } });
+        add (F, "Deep FM Bass", { { "s_osc1Wave", 0 }, { "s_osc1Level", 0.6f }, { "s_osc2Level", 0 }, { "s_fmLevel", 0.5f }, { "s_fmRatio", 0.5f }, { "s_fmIndex", 0.4f }, { "s_fmDecay", 0.4f }, { "s_subLevel", 0.3f }, { "s_uniVoices", 1 }, { "s_cutoff", 1200 }, { "s_fEnv", 0 }, { "s_aA", 0.003f }, { "s_aS", 0.9f }, { "s_aR", 0.15f }, { "s_lfoPitch", 0 } });
+        add (F, "Vowel Choir FM", { { "s_osc1Level", 0.1f }, { "s_osc2Level", 0 }, { "s_choirLevel", 0.8f }, { "s_choirVowel", 0.35f }, { "s_uniVoices", 2 }, { "s_aA", 0.8f }, { "s_aR", 2.5f }, { "s_cutoff", 5000 }, { "s_fEnv", 0 }, { "s_lfoPitch", 5 }, { "s_lfoRate", 4.5f } });
         return v;
     }();
     return all;
@@ -212,6 +240,8 @@ juce::AudioBuffer<float> renderPart (const Clip& part, const SynthParams& sp, do
     {
         case 1:  return GrainSynth::renderDry (part, sp, sr, tail);
         case 2:  return AnalogSynth::renderDry (part, sp, sr, tail);
+        case 3:  return AdditiveSynth::renderDry (part, sp, sr, tail);
+        case 4:  return FmSynth::renderDry (part, sp, sr, tail);
         default: return OfflineRenderer::renderDry (part, sp, sr, tail);
     }
 }
@@ -328,7 +358,7 @@ std::string lists()
     for (auto& p : allPresets())
         presets.add (juce::Array<juce::var> { p.name, p.category });
     o->setProperty ("presets", presets);
-    o->setProperty ("synths", juce::StringArray { "Hybrid synth", "Granular synth", "Analog synth" });
+    o->setProperty ("synths", juce::StringArray { "Hybrid synth", "Granular synth", "Analog synth", "Additive synth", "FM synth" });
     return juce::JSON::toString (juce::var (o), true).toStdString();
 }
 
@@ -497,7 +527,7 @@ std::string setSound (std::string preset, std::string bassPreset, std::string co
 
 std::string setSynth (int synth)
 {
-    st().synth = juce::jlimit (0, 2, synth);
+    st().synth = juce::jlimit (0, 4, synth);
     return clipJson();
 }
 
@@ -680,7 +710,7 @@ std::string loadState (std::string xml)
     s.counterPreset = v.getProperty ("web_counterPreset", s.counterPreset).toString();
     s.fxOn = v.getProperty ("web_fx", s.fxOn);
     s.loop = v.getProperty ("web_loop", s.loop);
-    s.synth = juce::jlimit (0, 2, (int) v.getProperty ("web_synth", 0));
+    s.synth = juce::jlimit (0, 4, (int) v.getProperty ("web_synth", 0));
     commit (Clip::fromValueTree (v));
     return clipJson();
 }

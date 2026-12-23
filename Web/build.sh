@@ -21,7 +21,7 @@ fi
 FLAGS="-std=c++17 -O2 -DNDEBUG -include $HERE/web-prefix.h -I$HERE -I$JUCE/modules -I$ROOT/Source -I$ROOT/ThirdParty/shine -fexceptions"
 OBJS=()
 compile() {   # source object [flags]
-    if [ ! -f "$2" ] || [ "$1" -nt "$2" ] || [ "$HERE/WebAppConfig.h" -nt "$2" ] || [ "$HERE/web-prefix.h" -nt "$2" ] || { [ "$(basename "$2")" = ArpWeb.o ] && { [ "$HERE/GrainSynth.h" -nt "$2" ] || [ "$HERE/AnalogSynth.h" -nt "$2" ]; }; }; then echo "  $(basename "$1")"; em++ $FLAGS -c "$1" -o "$2"; fi
+    if [ ! -f "$2" ] || [ "$1" -nt "$2" ] || [ "$HERE/WebAppConfig.h" -nt "$2" ] || [ "$HERE/web-prefix.h" -nt "$2" ] || { [ "$(basename "$2")" = ArpWeb.o ] && { [ "$HERE/GrainSynth.h" -nt "$2" ] || [ "$HERE/AnalogSynth.h" -nt "$2" ] || [ "$HERE/AdditiveSynth.h" -nt "$2" ] || [ "$HERE/FmSynth.h" -nt "$2" ]; }; }; then echo "  $(basename "$1")"; em++ $FLAGS -c "$1" -o "$2"; fi
     OBJS+=("$2")
 }
 for m in juce_core juce_events juce_data_structures juce_audio_basics juce_audio_formats juce_dsp; do
@@ -38,6 +38,8 @@ done
 compile "$HERE/JuceWasmGlue.cpp" "$OBJ/JuceWasmGlue.o"
 compile "$HERE/GrainSynth.cpp" "$OBJ/GrainSynth.o"
 compile "$HERE/AnalogSynth.cpp" "$OBJ/AnalogSynth.o"
+compile "$HERE/AdditiveSynth.cpp" "$OBJ/AdditiveSynth.o"
+compile "$HERE/FmSynth.cpp" "$OBJ/FmSynth.o"
 compile "$HERE/ArpWeb.cpp" "$OBJ/ArpWeb.o"
 mkdir -p "$HERE/site"
 echo "  linking"

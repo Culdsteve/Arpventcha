@@ -6,7 +6,7 @@ The real Arpventcha engine (generator, Song mode, bass, counter melody, the hybr
 FX and mixer, MIDI / MP3 / WAV export) compiled to WebAssembly. It runs entirely in the browser, in a
 Web Worker; nothing is uploaded. Ideas you keep are stored on the device (localStorage).
 
-**Three synths.** The *Synth* menu (Parts & sounds) switches every part between the hybrid synth, a
+**Five synths.** The *Synth* menu (Parts & sounds) switches every part between the hybrid synth, a
 granular synth (`GrainSynth.cpp`, like Chordpeggio's). The granular synth plays the same presets: every note
 is a cloud of short overlapping grains (detuned, scattered in time and across the stereo field, some an
 octave or a twelfth up), and each grain reads the preset's own sources (the two oscillators' waves with
@@ -18,7 +18,16 @@ for bells, a decaying "pluck" saw, a string-machine vox through formants, gentle
 four-pole transistor-ladder filter, with exponential (RC-style) envelopes. It also brings 18 presets of its
 own (*Analog Classics* and *Analog Bass*: Warm Poly Chords, String Machine, Brass Stab, Mono Lead, PWM Pad,
 Sweeping Pad, Resonant Pluck, Fat Analog Bass, Squelch Bass and more), which play on every synth.
-All three are level-matched; the choice is kept in favourites and share links.
+The additive-subtractive synth (`AdditiveSynth.cpp`) builds each note from up to 100 sine partials (the
+oscillators' harmonics, the sub, the FM pair's sidebands with Bessel levels that follow the decaying index,
+plucked-string harmonics whose highs die first, choir harmonics shaped by the vowel's formants), each with its
+own detune, pan and decay; the resonant filter, a slowly moving phaser comb and the envelopes set every
+partial's level, so sweeps are perfectly clean (noise goes through a matching resonant filter). The FM synth
+(`FmSynth.cpp`) plays operator pairs with feedback: each oscillator becomes a pair whose ratio, index and
+feedback give its wave, the FM layer a full pair, plucks electric-piano tines (a 1:1 pair and a 14:1 ping),
+the choir FM formants (carriers on the harmonics nearest the vowel's formants), and the filter's envelope
+drives the modulation index. They bring *Additive Spectra* (10) and *FM Classics* (12) presets.
+All five are level-matched; the choice is kept in favourites and share links.
 
 On a phone: open the link, then Share → Add to Home Screen (iPhone) or ⋮ → Install app (Android).
 

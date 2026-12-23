@@ -95,6 +95,8 @@ const SYNTH_DESC = [
   'The hybrid synth: detuned oscillators, FM bells, plucked strings and a formant choir.',
   'The granular synth: every note is a cloud of tiny overlapping grains, slightly detuned and spread across the stereo field, some an octave or a twelfth up. Same presets, softer and more dreamlike.',
   'The analog synth: a vintage-style synth with oscillators that drift slightly out of tune, slow pulse-width movement, gentle saturation and a warm, resonant four-pole ladder filter. Same presets, warmer and fatter. Try the Analog Classics and Analog Bass presets.',
+  'The additive-subtractive synth: every note is built from up to a hundred pure sine partials, each with its own pan, detune and decay, and the filter and a slowly moving phaser comb shape each partial on its own. Glossy and clean. Try the Additive Spectra presets.',
+  'The FM synth: operators modulating each other, the classic 1980s digital sound. Oscillators become FM pairs (feedback saws, 2:1 squares), plucks become electric-piano tines, choirs become FM formants, and the filter sets how bright the modulation is. Try the FM Classics presets.',
 ];
 
 async function act(fn, ...args) {
