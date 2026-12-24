@@ -394,7 +394,7 @@ function makeBus(ctx){
   const B = { ctx };
   B.master = ctx.createGain(); B.master.gain.value = 0.5;
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3;
-  B.master.connect(comp); comp.connect(ctx.destination);
+  B.master.connect(comp); comp.connect(ctx.destination); B.comp = comp;
   B.echo = ctx.createGain(); B.echo.gain.value = S.fx ? 0.32 : 0;
   B.dl = ctx.createDelay(2); const fb = ctx.createGain(), tone = ctx.createBiquadFilter();
   tone.type = "lowpass"; tone.frequency.value = 2400; fb.gain.value = 0.5;
@@ -406,7 +406,16 @@ function makeBus(ctx){
   B.rev.connect(rl); rl.connect(rg); rg.connect(B.master);
   return B;
 }
-function initAudio(){ if (ac) return; ac = new (window.AudioContext || window.webkitAudioContext)(); bus = makeBus(ac); }
+// iPhone: one audio context for the whole visit (a new one made later, outside a tap, would stay silent),
+// the "playback" audio session so the ring/silent switch doesn't mute it, and a silent tick to wake it up.
+function initAudio(){
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+  if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+  if (ac.state !== "running") { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); }
+  try { const b = ac.createBuffer(1, 1, ac.sampleRate), s0 = ac.createBufferSource(); s0.buffer = b; s0.connect(ac.destination); s0.start(0); } catch (e) {}
+  if (!bus) bus = makeBus(ac);
+}
+let soundErr = null;
 function setDelayTime(){ if (ac) bus.dl.delayTime.setTargetAtTime(Math.min(1.9, 60 / S.bpm * 0.75), ac.currentTime, 0.05); }
 /* ---------- the four synth types ---------- */
 // Harmonic amplitudes of the classic waves (partial k = 1, 2, 3, ...).
@@ -550,6 +559,45 @@ function voice(B, n, t, dur){
   }
   for (const o of oscs){ o.start(t); o.stop(end); }
 }
+function schedule(){
+  const spb = 60 / S.bpm, loopLen = clip.total * spb, ahead = ac.currentTime + 0.25;
+  while (true){
+    const n = clip.notes[nextIdx], t = startTime + loopN * loopLen + n.t * spb;
+    if (t > ahead) break;
+    if (t >= ac.currentTime - 0.02){
+      try { voice(bus, n, t, n.d * spb); }
+      catch (e) { if (!soundErr){ soundErr = e; $("msg").textContent = "Sound problem: " + (e && e.message ? e.message : e) + " (" + ENGINES[S.engine] + ")"; } }
+    }
+    if (++nextIdx >= clip.notes.length){ nextIdx = 0; loopN++; }
+  }
+}
+function frame(){
+  if (!playing) return;
+  const spb = 60 / S.bpm, loopLen = clip.total * spb;
+  playPos = (((ac.currentTime - startTime) % loopLen) + loopLen) % loopLen / spb;
+  draw(); raf = requestAnimationFrame(frame);
+}
+function play(){
+  try { initAudio(); } catch (e) { $("msg").textContent = "Sound couldn't start: " + (e && e.message ? e.message : e); return; }
+  setDelayTime(); bus.echo.gain.value = S.fx ? 0.32 : 0; bus.master.gain.value = 0.5;
+  if (playing) return;
+  playing = true; startTime = ac.currentTime + 0.12; nextIdx = 0; loopN = 0; soundErr = null;
+  $("play").classList.add("on"); $("play").setAttribute("aria-pressed", "true");
+  const tick = () => { try { schedule(); } catch (e) { $("msg").textContent = "Sound problem: " + (e && e.message ? e.message : e); } };
+  timer = setInterval(tick, 50); tick(); frame();
+}
+function stop(){
+  const was = playing;
+  playing = false; clearInterval(timer); cancelAnimationFrame(raf); playPos = -1; draw();
+  if (ac && was && bus){                 // silences every ringing voice at once; the context stays for the next Play
+    const old = bus; bus = null;
+    old.master.gain.setTargetAtTime(0, ac.currentTime, 0.015);
+    setTimeout(() => { try { old.comp.disconnect(); } catch (e) {} }, 150);
+  }
+  $("play").classList.remove("on"); $("play").setAttribute("aria-pressed", "false");
+}
+function restartIfPlaying(){ if (playing){ stop(); setTimeout(play, 60); } }
+
 /* ---------- MP3: render one loop (plus its echo tail) offline, then encode ---------- */
 function loadLame(){
   if (window.lamejs) return Promise.resolve();
@@ -702,6 +750,8 @@ function start(data){
   syncUI(); rebuild(true);
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+// iPhone can pause the sound (a call, the lock screen): the next tap anywhere wakes it again.
+document.addEventListener("touchend", () => { if (ac && ac.state !== "running" && playing){ const p = ac.resume(); if (p && p.catch) p.catch(() => {}); } }, { passive: true });
 if ("serviceWorker" in navigator && location.protocol === "https:" && !window.claude) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 </script>
