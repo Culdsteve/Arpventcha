@@ -28,7 +28,10 @@ h1{font:700 clamp(32px,7vw,48px)/1.05 Cinzel,serif;margin:0;color:var(--ember2);
 #meta{color:var(--dim);font-size:15px;text-align:right}
 .roll{position:relative;background:#120b08;border:2px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:inset 0 0 40px rgba(0,0,0,.7),0 8px 30px rgba(0,0,0,.5)}
 canvas{display:block;width:100%;height:clamp(240px,42vh,430px)}
-.transport{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.transport{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+#dice,#both{grid-column:span 2}
+#endless[aria-pressed=true]{background:linear-gradient(#ff9a4d,#e8621f);color:#1b0d05;border-color:#ffb347}
+#count{color:var(--dim);font-size:14px;text-align:right}
 button,select,input{font:inherit;color:var(--ink)}
 button{min-height:56px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(#3a2519,#271810);font-weight:700;font-size:19px;cursor:pointer;touch-action:manipulation}
 button:active{transform:translateY(1px)}
@@ -58,7 +61,7 @@ p.note{color:var(--dim);margin:6px 0 0;font-size:15px}
 #msg{min-height:1.4em;color:var(--ember2);font-weight:700;margin:4px 0 10px}
 h2{font:700 22px/1.1 Cinzel,serif;color:var(--ember2);margin:22px 0 10px}
 a{color:var(--ember2)}
-@media(max-width:560px){.transport{grid-template-columns:1fr 1fr}#dice,#both{grid-column:1/-1}#name,#meta{text-align:left}header{align-items:flex-start}}
+@media(max-width:560px){.transport{grid-template-columns:1fr 1fr}#dice,#both{grid-column:1/-1}#name,#meta,#count{text-align:left}header{align-items:flex-start}}
 @media(prefers-reduced-motion:reduce){button:active{transform:none}}
 </style>
 </head>
@@ -66,7 +69,7 @@ a{color:var(--ember2)}
 <main>
 <header>
   <div><h1>Rogue Echo</h1><p class="sub">Dungeon echo motifs, in your browser</p></div>
-  <div><p id="name">Rolling…</p><div id="meta"></div></div>
+  <div><p id="name">Rolling…</p><div id="meta"></div><div id="count"></div></div>
 </header>
 
 <div class="roll"><canvas id="cv" aria-label="Piano roll of the current loop"></canvas></div>
@@ -74,7 +77,11 @@ a{color:var(--ember2)}
 <div class="transport">
   <button id="play" aria-pressed="false"><svg class="ico" width="20" height="20" viewBox="0 0 20 20"><path d="M5 3l12 7-12 7z" fill="currentColor"/></svg> Play</button>
   <button id="stop"><svg class="ico" width="18" height="18" viewBox="0 0 18 18"><rect x="2" y="2" width="14" height="14" rx="2" fill="currentColor"/></svg> Stop</button>
+  <button id="prev" aria-label="Previous creation">◀ Previous</button>
+  <button id="next" aria-label="Next creation">Next ▶</button>
   <button id="dice">Roll the dice</button>
+  <button id="fade">Fade out</button>
+  <button id="endless" aria-pressed="false">∞ Endless</button>
   <button id="save">Save MIDI</button>
   <button id="mp3">Save MP3</button>
   <button id="both">Save MIDI + MP3</button>
@@ -89,6 +96,8 @@ a{color:var(--ember2)}
     <div><label for="prog">Chords</label><select id="prog"></select></div>
     <div><label>New chords, same everything else</label><button id="newChords" style="width:100%;min-height:50px">New chords</button></div>
     <div><div class="row"><label for="vary">Variation</label><span class="val" id="varyV"></span></div><input id="vary" type="range" min="0" max="1" step="0.05" value="0.6"></div>
+    <div><label for="bars">Loop length</label><select id="bars"><option value="0">About 30 seconds</option><option value="2">2 bars</option><option value="4">4 bars</option><option value="6">6 bars</option><option value="8">8 bars</option><option value="12">12 bars</option><option value="16">16 bars</option></select></div>
+    <div><label for="reps">Endless: each creation plays</label><select id="reps"><option value="1">Once</option><option value="2">2 times</option><option value="3">3 times</option><option value="4">4 times</option></select></div>
     <div><label for="sig">Time signature</label><select id="sig"><option value="4">4/4</option><option value="3">3/4</option><option value="6">6/8</option></select></div>
     <div><label for="bpm">Tempo (bpm)</label><div class="bpm"><button id="bpmDn" aria-label="Slower">−</button><input id="bpm" type="number" min="40" max="200" value="80" inputmode="numeric"><button id="bpmUp" aria-label="Faster">+</button></div></div>
     <div><label for="engine">Synth type</label><select id="engine"></select></div>
@@ -108,7 +117,7 @@ a{color:var(--ember2)}
 <p class="note">The low note of the chord repeats quickly, then holds. The 5th of the key takes over, echoing quickly at first and then more slowly. Soft upper notes (the octave and the 9th) ring above. The phrase then fades into a short pause before the next chord. "Evolving" changes the phrase shape every time, "Neutral Ambient" follows the file's own order, "Steady" repeats its clearest phrase, and "Sparse" leaves out the soft sprinkles. Variation adds inversions, other chord tones for the echoing note, faster or slower echoes, and little melodies in the upper notes. Every roll can invent new chords too. Loops are about 30 seconds.</p>
 
 <h2>Full apps</h2>
-<p class="note">Add this page to your Home Screen (Share, then Add to Home Screen) to use it like an app, even offline. The Windows VST3, Android app and Mac Mobile plugin (for StudioPort) are on the <a href="https://github.com/Culdsteve/Dungeon-Rogue/releases">Rogue Echo releases page</a>.</p>
+<p class="note">Add this page to your Home Screen (Share, then Add to Home Screen) to use it like an app, even offline. It keeps playing with the screen off, with play, pause, previous and next on the lock screen. Endless keeps making new creations; Previous and Next step back and forth through everything you have made. The Windows VST3, Android app and Mac Mobile plugin (for StudioPort) are on the <a href="https://github.com/Culdsteve/Dungeon-Rogue/releases">Rogue Echo releases page</a>.</p>
 </main>
 
 <script>
@@ -213,7 +222,7 @@ fill("key", KEYS); fill("scale", SCALES.map(s => s[0])); fill("style", STYLES); 
 $("inst").innerHTML = [...new Set(SOUNDS.map(x => x.cat))].map(cat => `<optgroup label="${cat}">` +
   SOUNDS.map((x, i) => x.cat === cat ? `<option value="${i}">${x.n}</option>` : "").join("") + "</optgroup>").join("");
 
-let S = { key:0, scale:7, progText:"iii IV I ii iii I", style:0, sig:4, bpm:92, inst:21, engine:0, dens:0.6, range:1, vary:0.6, fx:true, seed:12345, name:"" };
+let S = { key:0, scale:7, progText:"iii IV I ii iii I", style:0, sig:4, bpm:92, inst:21, engine:0, bars:0, endless:false, reps:2, dens:0.6, range:1, vary:0.6, fx:true, seed:12345, name:"" };
 let clip = null;
 
 function rng(seed){ let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -253,18 +262,20 @@ function generate(){
   const r = rng(S.seed), sc = SCALES[S.scale][1], n = sc.length;
   const base = 60 + S.key - (S.key > 6 ? 12 : 0);
   const midi = deg => base + Math.floor(deg / n) * 12 + sc[((deg % n) + n) % n];
-  const degs = degrees(S.progText).map(d => d % n), bpb = beatsPerBar(S.sig), phrases = phrasesFor(S.bpm, S.sig), bars = phrases * 2;
-  const slot = 2 * bpb / 24, total = bars * bpb, style = STYLES[S.style], V = S.vary;
+  const degs = degrees(S.progText).map(d => d % n), bpb = beatsPerBar(S.sig), phrases = S.bars ? Math.max(1, Math.round(S.bars / 2)) : phrasesFor(S.bpm, S.sig), bars = phrases * 2;
+  const slot = 2 * bpb / 24, total = bars * bpb, style = STYLES[S.style];
   const hold = 0.7 + S.dens * 0.6, notes = [], chords = [];
   const keys = Object.keys(TPL);
   const fold = (p, lo, hi) => { while (p > hi) p -= 12; while (p < lo) p += 12; return p; };
   const pickW = opts => { let tot = 0; for (const [, w] of opts) tot += w; let x = r() * tot; for (const [v, w] of opts){ x -= w; if (x <= 0) return v; } return opts[0][0]; };
   let prev = "";
+  const melodies = new Set();                                                 // no two phrases of a loop play the same melody
   for (let ph = 0; ph < phrases; ph++){
     const d = degs[ph % degs.length]; chords.push(d, d);
-    let tk = style === "Steady" ? "A" : style === "Neutral Ambient" ? FILE_ORDER[ph % FILE_ORDER.length] : "";
+    for (let attempt = 0; ; attempt++){
+    const V = Math.min(1, S.vary + 0.2 * attempt), pn = [];                   // a retry varies a little more
+    let tk = attempt >= 2 ? "" : style === "Steady" ? "A" : style === "Neutral Ambient" ? FILE_ORDER[ph % FILE_ORDER.length] : "";
     if (!tk){ do tk = keys[ri(r, keys.length)]; while (tk === prev); }
-    prev = tk;
     // ---- which notes play this phrase (more variation = more inversions, chord-tone pivots and upper melodies)
     const fifthDeg = n >= 5 ? (n === 7 ? 4 : 3) : n - 1;
     let L = midi(pickW([[d, 1], [d + 2, 0.45 * V], [d + 4, 0.35 * V]]));
@@ -307,7 +318,10 @@ function generate(){
         if (uIdx < 0 || uIdx >= upPool.length){ uDir = -uDir; uIdx = Math.max(0, Math.min(upPool.length - 1, uIdx + 2 * uDir)); } }
       else p = fixedUp[x.role];
       const jit = Math.round(3 + 6 * V), v = Math.max(30, Math.min(110, x.vel + ri(r, 2 * jit + 1) - jit));
-      notes.push({ t, d: short ? x.len * slot * 0.85 * Math.min(1, rate) : x.len * slot * hold, p, v, e: !upper && short, u: upper });
+      pn.push({ t, d: short ? x.len * slot * 0.85 * Math.min(1, rate) : x.len * slot * hold, p, v, e: !upper && short, u: upper });
+    }
+    const tune = pn.slice().sort((a, b) => a.t - b.t || a.p - b.p).map(m => m.p).join(",");
+    if (!melodies.has(tune) || attempt >= 8){ melodies.add(tune); notes.push(...pn); prev = tk; break; }
     }
   }
   notes.sort((a, b) => a.t - b.t || a.p - b.p);
@@ -348,6 +362,7 @@ function syncUI(){
   fillProgs(); $("vary").value = S.vary; $("varyV").textContent = Math.round(S.vary * 100) + "%";
   $("sig").value = S.sig; $("bpm").value = S.bpm; $("dens").value = S.dens; $("range").value = S.range;
   $("fxOn").setAttribute("aria-pressed", S.fx); $("fxOff").setAttribute("aria-pressed", !S.fx);
+  $("bars").value = S.bars; $("reps").value = S.reps; $("endless").setAttribute("aria-pressed", !!S.endless);
 }
 
 /* ---------- piano roll ---------- */
@@ -571,22 +586,22 @@ function schedule(){
     if (++nextIdx >= clip.notes.length){ nextIdx = 0; loopN++; }
   }
 }
-function frame(){
+function liveFrame(){
   if (!playing) return;
   const spb = 60 / S.bpm, loopLen = clip.total * spb;
   playPos = (((ac.currentTime - startTime) % loopLen) + loopLen) % loopLen / spb;
-  draw(); raf = requestAnimationFrame(frame);
+  draw(); raf = requestAnimationFrame(liveFrame);
 }
-function play(){
+function livePlay(){
   try { initAudio(); } catch (e) { $("msg").textContent = "Sound couldn't start: " + (e && e.message ? e.message : e); return; }
   setDelayTime(); bus.echo.gain.value = S.fx ? 0.32 : 0; bus.master.gain.value = 0.5;
   if (playing) return;
   playing = true; startTime = ac.currentTime + 0.12; nextIdx = 0; loopN = 0; soundErr = null;
   $("play").classList.add("on"); $("play").setAttribute("aria-pressed", "true");
   const tick = () => { try { schedule(); } catch (e) { $("msg").textContent = "Sound problem: " + (e && e.message ? e.message : e); } };
-  timer = setInterval(tick, 50); tick(); frame();
+  timer = setInterval(tick, 50); tick(); liveFrame();
 }
-function stop(){
+function liveStop(){
   const was = playing;
   playing = false; clearInterval(timer); cancelAnimationFrame(raf); playPos = -1; draw();
   if (ac && was && bus){                 // silences every ringing voice at once; the context stays for the next Play
@@ -596,7 +611,229 @@ function stop(){
   }
   $("play").classList.remove("on"); $("play").setAttribute("aria-pressed", "false");
 }
-function restartIfPlaying(){ if (playing){ stop(); setTimeout(play, 60); } }
+
+/* ---------- playback: every creation is rendered and played by an <audio> element, which keeps going with the
+   screen off and shows on the lock screen. Endless mode chains creations, carrying each one's echo tail into the next. ---------- */
+const TAIL = 5, SR = 44100;
+const AE = new Audio(); AE.preload = "auto"; AE.setAttribute("playsinline", ""); AE.setAttribute("webkit-playsinline", "");
+let paused = false, fading = false, useLive = false, token = 0, switching = false, rt = 0;
+let curItem = null, curSeg = null, nextSeg = null;
+const cache = new Map();
+const CREATION = ["key","scale","progText","style","sig","bpm","inst","engine","dens","range","vary","fx","seed","name","bars"];
+const snap = () => { const o = {}; for (const k of CREATION) o[k] = S[k]; return o; };
+const keyOf = st => JSON.stringify(CREATION.filter(k => k !== "name").map(k => st[k]));
+const rand32 = () => (Math.random() * 2 ** 32) >>> 0;
+function withState(st, fn){ const keep = S; S = Object.assign({}, keep, st); try { return fn(); } finally { S = keep; } }
+function wavBlob(ch){
+  const n = ch[0].length, b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+  v.setUint32(24, SR, true); v.setUint32(28, SR * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true);
+  const pcm = new Int16Array(b, 44), L = ch[0], R = ch[1];
+  for (let i = 0; i < n; i++){ pcm[2 * i] = Math.max(-1, Math.min(1, L[i])) * 32767; pcm[2 * i + 1] = Math.max(-1, Math.min(1, R[i])) * 32767; }
+  return new Blob([b], { type: "audio/wav" });
+}
+const SILENT = URL.createObjectURL(wavBlob([new Float32Array(2205), new Float32Array(2205)]));
+// One creation, rendered: raw0 = the loop as heard from silence, loop = the same with its own echo tail wrapped
+// onto the start (a seamless loop), tail = what rings on after the loop's end.
+function renderItem(st){
+  const k = keyOf(st);
+  if (cache.has(k)) return cache.get(k);
+  const pr = (async () => {
+    let off, Ls;
+    withState(st, () => {
+      const cl = generate(), spb = 60 / S.bpm; Ls = Math.max(1, Math.round(cl.total * spb * SR));
+      off = new OfflineAudioContext(2, Ls + TAIL * SR, SR); const B = makeBus(off);
+      for (const n of cl.notes) voice(B, n, n.t * spb, n.d * spb);
+    });
+    const buf = await off.startRendering(), T = TAIL * SR;
+    const raw = [buf.getChannelData(0), buf.getChannelData(1)];
+    const raw0 = raw.map(c => c.slice(0, Ls)), tail = raw.map(c => c.slice(Ls, Ls + T));
+    const loop = raw.map(c => { const o = c.slice(0, Ls); for (let i = 0; i < T; i++) o[i % Ls] += c[Ls + i]; return o; });
+    return { key: k, L: Ls, sec: Ls / SR, raw0, loop, tail, url: URL.createObjectURL(wavBlob(loop)) };
+  })();
+  cache.set(k, pr); pr.catch(() => cache.delete(k));
+  if (cache.size > 8) for (const [ok, op] of cache){ if (cache.size <= 8) break;
+    if (ok === curItem?.key || ok === k || ok === nextSeg?.key) continue;
+    cache.delete(ok); op.then(it => URL.revokeObjectURL(it.url)).catch(() => {}); }
+  return pr;
+}
+// Endless: a creation played `reps` times; its first pass starts with the previous creation's echo tail.
+function makeSegment(it, prev, reps){
+  const n = it.L * reps;
+  const chans = [0, 1].map(c => { const o = new Float32Array(n); o.set(it.raw0[c], 0);
+    if (prev) for (let i = 0; i < prev.tail[c].length && i < n; i++) o[i] += prev.tail[c][i];
+    for (let r = 1; r < reps; r++) o.set(it.loop[c], r * it.L);
+    return o; });
+  return { chans, sec: n / SR, url: URL.createObjectURL(wavBlob(chans)) };
+}
+function setPlayUI(on){ $("play").classList.toggle("on", on); $("play").setAttribute("aria-pressed", on ? "true" : "false"); }
+function unlockAE(){ if (AE.__unlocked) return; AE.__unlocked = true; AE.loop = false; AE.src = SILENT; const p = AE.play(); if (p && p.catch) p.catch(() => {}); }
+function setSrc(url, loop, pos){
+  return new Promise(res => {
+    switching = true; AE.loop = loop; AE.src = url;
+    const go = () => {
+      try { if (pos > 0) AE.currentTime = pos; } catch (e) {}
+      const p = AE.play();
+      (p || Promise.resolve()).then(() => { switching = false; res(true); }, err => { switching = false;
+        if (err && err.name === "NotAllowedError"){ $("msg").textContent = "Tap Play to start the sound."; paused = true; setPlayUI(false); res(false); }
+        else { goLive(); res(false); } });
+    };
+    if (pos > 0 && AE.readyState < 1) AE.addEventListener("loadedmetadata", go, { once: true }); else go();
+  });
+}
+function goLive(){                         // this browser can't play the rendered audio: play live instead
+  if (useLive) return;
+  useLive = true; token++; AE.pause(); playing = false; paused = false;
+  livePlay();
+}
+// While a creation is being prepared, it plays live straight away; the prepared audio then takes over seamlessly.
+let bridging = false;
+function bridgeStart(){
+  bridgeStop();
+  try { initAudio(); } catch (e) { return false; }
+  bridging = true; switching = true; AE.pause(); switching = false;
+  setDelayTime(); bus.echo.gain.value = S.fx ? 0.32 : 0; bus.master.gain.value = 0.5;
+  startTime = ac.currentTime + 0.06; nextIdx = 0; loopN = 0; soundErr = null;
+  clearInterval(timer); timer = setInterval(() => { try { schedule(); } catch (e) {} }, 50); schedule();
+  return true;
+}
+const bridgePos = () => { const L = clip.total * 60 / S.bpm; return (((ac.currentTime - startTime) % L) + L) % L; };
+function bridgeStop(){
+  if (!bridging) return;
+  bridging = false; clearInterval(timer);
+  if (ac && bus){ const old = bus; bus = null; old.master.gain.setTargetAtTime(0, ac.currentTime, 0.04); setTimeout(() => { try { old.comp.disconnect(); } catch (e) {} }, 300); }
+}
+async function startHere(pos, prevItem, bridge){
+  const tk = ++token, st = snap(), cached = cache.has(keyOf(st));
+  let bridged = false;
+  if (!cached && bridge) bridged = bridgeStart(); else if (!cached) $("msg").textContent = "Preparing " + S.name + "…";
+  else bridgeStop();
+  let it;
+  try { it = await renderItem(st); } catch (e) { if (tk === token){ $("msg").textContent = "Sound problem: " + (e && e.message ? e.message : e); stop(); } return; }
+  if (tk !== token || !playing) return;
+  if ($("msg").textContent.startsWith("Preparing")) $("msg").textContent = "";
+  if (bridged && bridging) pos = bridgePos() + 0.08;
+  const oldSeg = curSeg;
+  curItem = it;
+  if (S.endless){
+    const ok = nextSeg && nextSeg.hi === hi && nextSeg.key === it.key && prevItem && nextSeg.from === prevItem.key && nextSeg.reps === S.reps;
+    curSeg = ok ? nextSeg.seg : makeSegment(it, prevItem, S.reps); nextSeg = null;
+    await setSrc(curSeg.url, false, pos % curSeg.sec);
+  } else { curSeg = null; await setSrc(it.url, true, pos % it.sec); }
+  if (tk === token) bridgeStop();
+  if (oldSeg && oldSeg !== curSeg) setTimeout(() => URL.revokeObjectURL(oldSeg.url), 3000);
+  updateMedia(); cancelAnimationFrame(raf); frame();
+  if (S.endless) prefetch();
+}
+async function prefetch(){                 // the next creation is made and rendered while this one plays
+  const h = hi, tk = token, cur = curItem, reps = S.reps;
+  if (h + 1 >= hist.length){ hist.push(rolledState(hist[h], true)); saveHist(); showCount(); }
+  const it = await renderItem(hist[h + 1]).catch(() => null);
+  if (!it || tk !== token || hi !== h || !playing || !S.endless) return;
+  nextSeg = { hi: h + 1, key: it.key, from: cur.key, reps, seg: makeSegment(it, cur, reps) };
+}
+function frame(){
+  if (useLive) return liveFrame();
+  if (!playing) return;
+  playPos = bridging && ac ? bridgePos() / (60 / S.bpm)
+          : curItem && !fading && !paused && AE.currentTime > 0 ? (AE.currentTime % curItem.sec) / (60 / S.bpm) : -1;
+  draw(); raf = requestAnimationFrame(frame);
+}
+function play(){
+  if (useLive) return livePlay();
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+  if (paused && playing){ paused = false; setPlayUI(true); AE.play().catch(() => {}); updateMedia(); frame(); return; }
+  if (playing) return;
+  unlockAE();
+  playing = true; paused = false; fading = false; setPlayUI(true);
+  startHere(0, null, true);
+}
+function pause(){
+  if (useLive) return liveStop();
+  if (!playing) return;
+  if (bridging){ stop(); return; }
+  paused = true; AE.pause(); setPlayUI(false); updateMedia();
+}
+function stop(){
+  if (useLive) return liveStop();
+  token++; playing = false; paused = false; fading = false; clearTimeout(rt); nextSeg = null; bridgeStop();
+  AE.pause(); cancelAnimationFrame(raf); playPos = -1; draw(); setPlayUI(false);
+  $("fade").textContent = "Fade out"; updateMedia();
+}
+function restartIfPlaying(){
+  if (useLive){ if (playing){ liveStop(); setTimeout(livePlay, 60); } return; }
+  if (!playing || paused || fading) return;
+  clearTimeout(rt); rt = setTimeout(() => startHere(AE.currentTime || 0, null), 350);
+}
+function fadeOut(){
+  if (useLive){ if (playing && bus){ bus.master.gain.setTargetAtTime(0, ac.currentTime, 2); setTimeout(liveStop, 8000); } return; }
+  if (bridging && bus){ token++; fading = true; $("fade").textContent = "Fading…"; bus.master.gain.setTargetAtTime(0, ac.currentTime, 2); setTimeout(() => { if (fading) stop(); }, 8000); return; }
+  if (!playing || paused || fading || !curItem) return;
+  token++; nextSeg = null;
+  const src = curSeg ? curSeg.chans : curItem.loop, len = src[0].length, p = Math.floor(AE.currentTime * SR), n = 8 * SR;
+  const out = src.map(c => { const o = new Float32Array(n); for (let i = 0; i < n; i++){ const g = 1 - i / n; o[i] = c[(p + i) % len] * g * g; } return o; });
+  fading = true; $("fade").textContent = "Fading…";
+  const url = URL.createObjectURL(wavBlob(out));
+  setSrc(url, false, 0).then(() => setTimeout(() => URL.revokeObjectURL(url), 12000));
+}
+AE.addEventListener("ended", () => {
+  if (switching || useLive) return;
+  if (fading){ stop(); return; }
+  if (!playing || !S.endless) return;
+  const prev = curItem;
+  hi = Math.min(hi + 1, hist.length - 1); applyCreation(false);
+  startHere(0, prev);
+});
+AE.addEventListener("pause", () => {        // paused from outside (lock screen, a call, headphones out)
+  if (switching || bridging || !playing || paused || AE.ended || useLive) return;
+  paused = true; setPlayUI(false); updateMedia();
+});
+AE.addEventListener("play", () => { if (playing && paused && !switching){ paused = false; setPlayUI(true); updateMedia(); frame(); } });
+function updateMedia(){
+  if (!("mediaSession" in navigator)) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: S.name, artist: "Rogue Echo",
+      album: `${KEYS[S.key]} ${SCALES[S.scale][0]} · ${SOUNDS[S.inst].n}`, artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }] });
+    navigator.mediaSession.playbackState = playing ? (paused ? "paused" : "playing") : "none";
+  } catch (e) {}
+}
+if ("mediaSession" in navigator){
+  const on = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} };
+  on("play", () => play()); on("pause", () => pause()); on("stop", () => stop());
+  on("nexttrack", () => next()); on("previoustrack", () => prev());
+}
+
+/* ---------- your creations: back and forth ---------- */
+let hist = [], hi = 0;
+function saveHist(){ try { localStorage.setItem("rogueEchoHist", JSON.stringify({ hist: hist.slice(-150), hi: Math.min(hi, 149) })); } catch (e) {} }
+function showCount(){ $("count").textContent = `Creation ${hi + 1} of ${hist.length}`; $("prev").disabled = hi <= 0; }
+function rolledState(base, keepSound){
+  const st = Object.assign({}, base), r = rng(rand32());
+  const minor = r() < 0.3;
+  st.key = ri(r, 12); st.scale = minor ? [0,2,0,11][ri(r, 4)] : [7,8,9,7,10][ri(r, 5)];
+  const sc = SCALES[st.scale][1];
+  const fits = (minor ? PROGS.slice(MAJOR_PROGS) : PROGS.slice(0, MAJOR_PROGS)).filter(p => progOk(p, sc));
+  st.progText = r() < 0.55 || !fits.length ? walkProgression(r, minor, sc) : fits[ri(r, fits.length)];
+  st.style = [0,0,0,1,2,3][ri(r, 6)];
+  st.bpm = 84 + ri(r, 17); st.sig = 4;
+  if (!keepSound) st.inst = ri(r, SOUNDS.length - 4);
+  st.dens = Math.round((0.45 + r() * 0.4) * 20) / 20; st.range = Math.round((0.6 + r() * 0.4) * 10) / 10; st.seed = rand32();
+  st.name = withState(st, newName);
+  return st;
+}
+function applyCreation(restart){
+  Object.assign(S, hist[hi]);
+  syncUI(); rebuild(true); showCount(); updateMedia();
+  if (restart && playing && !useLive){ fading = false; $("fade").textContent = "Fade out"; paused = false; setPlayUI(true); startHere(0, null, true); }
+  else if (restart) restartIfPlaying();
+}
+function newCreation(st){
+  hist.push(st); if (hist.length > 150) hist.shift();
+  hi = hist.length - 1; applyCreation(true);
+}
+function next(){ if (hi < hist.length - 1){ hi++; applyCreation(true); } else newCreation(rolledState(snap(), true)); }
+function prev(){ if (hi > 0){ hi--; applyCreation(true); } }
+
 
 /* ---------- MP3: render one loop (plus its echo tail) offline, then encode ---------- */
 function loadLame(){
@@ -701,40 +938,35 @@ const saveMp3 = () => withRender("mp3", "Save MP3", mp3 => deliver([{ name: file
 const saveBoth = () => withRender("both", "Save MIDI + MP3", mp3 => deliver([{ name: fileName("mid"), blob: midiBlob() }, { name: fileName("mp3"), blob: mp3 }], fileName("zip")));
 
 /* ---------- state ---------- */
-function save(){ try { localStorage.setItem("rogueEcho", JSON.stringify(S)); } catch (e) {} }
+function save(){ try { localStorage.setItem("rogueEcho", JSON.stringify(S)); } catch (e) {} if (hist.length){ hist[hi] = snap(); saveHist(); } }
 window.claude?.hot?.snapshot?.(() => S);
 
-function roll(){
-  const r = rng((Math.random() * 2 ** 32) >>> 0);
-  const minor = r() < 0.3;
-  S.key = ri(r, 12); S.scale = minor ? [0,2,0,11][ri(r, 4)] : [7,8,9,7,10][ri(r, 5)];
-  const sc = SCALES[S.scale][1];
-  const fits = (minor ? PROGS.slice(MAJOR_PROGS) : PROGS.slice(0, MAJOR_PROGS)).filter(p => progOk(p, sc));
-  S.progText = r() < 0.55 || !fits.length ? walkProgression(r, minor, sc) : fits[ri(r, fits.length)];
-  S.style = [0,0,0,1,2,3][ri(r, 6)];
-  S.bpm = 84 + ri(r, 17); S.sig = 4; S.inst = ri(r, SOUNDS.length - 4);
-  S.dens = Math.round((0.45 + r() * 0.4) * 20) / 20; S.range = Math.round((0.6 + r() * 0.4) * 10) / 10; S.seed = (Math.random() * 2 ** 32) >>> 0;
-  syncUI(); rebuild(false); restartIfPlaying(); $("msg").textContent = "";
-}
+function roll(){ $("msg").textContent = ""; newCreation(rolledState(snap(), false)); }
 
-$("play").onclick = play; $("stop").onclick = stop; $("dice").onclick = roll; $("save").onclick = saveMidi; $("mp3").onclick = saveMp3; $("both").onclick = saveBoth;
-const pickCat = cat => { const ids = SOUNDS.map((x, i) => x.cat === cat ? i : -1).filter(i => i >= 0 && i !== S.inst); S.inst = ids[Math.floor(Math.random() * ids.length)]; syncUI(); save(); };
+$("play").onclick = () => playing && !paused && !useLive ? pause() : play(); $("stop").onclick = stop; $("dice").onclick = roll;
+$("prev").onclick = prev; $("next").onclick = next; $("fade").onclick = fadeOut;
+$("endless").onclick = () => { S.endless = !S.endless; $("endless").setAttribute("aria-pressed", S.endless); save(); nextSeg = null;
+  $("msg").textContent = S.endless ? "Endless: a new creation follows each one, with the same sound. Previous and Next step through them." : "";
+  if (playing && !paused && !fading && !useLive) startHere(AE.currentTime || 0, null); };
+$("bars").onchange = () => { S.bars = +$("bars").value; rebuild(true); restartIfPlaying(); };
+$("reps").onchange = () => { S.reps = +$("reps").value; nextSeg = null; save(); if (playing && S.endless) prefetch(); }; $("save").onclick = saveMidi; $("mp3").onclick = saveMp3; $("both").onclick = saveBoth;
+const pickCat = cat => { const ids = SOUNDS.map((x, i) => x.cat === cat ? i : -1).filter(i => i >= 0 && i !== S.inst); S.inst = ids[Math.floor(Math.random() * ids.length)]; syncUI(); save(); restartIfPlaying(); };
 $("rndPad").onclick = () => pickCat("Soft relaxing pads"); $("rndKey").onclick = () => pickCat("Distant mysterious piano & keys");
-$("again").onclick = () => { S.seed = (Math.random() * 2 ** 32) >>> 0; rebuild(false); restartIfPlaying(); };
+$("again").onclick = () => newCreation(Object.assign(snap(), { seed: rand32(), name: "" }));
 for (const k of ["key","scale","style"]) $(k).onchange = () => { S[k] = +$(k).value; rebuild(true); restartIfPlaying(); };
 $("prog").onchange = () => { S.progText = $("prog").value; rebuild(true); restartIfPlaying(); };
 $("newChords").onclick = () => { const sc = SCALES[S.scale][1], minor = (sc[2 % sc.length] - sc[0]) === 3;
   S.progText = walkProgression(rng((Math.random() * 2 ** 32) >>> 0), minor, sc); fillProgs(); rebuild(true); restartIfPlaying(); };
-$("vary").oninput = () => { S.vary = +$("vary").value; $("varyV").textContent = Math.round(S.vary * 100) + "%"; rebuild(true); };
-$("inst").onchange = () => { S.inst = +$("inst").value; save(); };
-$("engine").onchange = () => { S.engine = +$("engine").value; save(); };
+$("vary").oninput = () => { S.vary = +$("vary").value; $("varyV").textContent = Math.round(S.vary * 100) + "%"; rebuild(true); restartIfPlaying(); };
+$("inst").onchange = () => { S.inst = +$("inst").value; save(); restartIfPlaying(); };
+$("engine").onchange = () => { S.engine = +$("engine").value; save(); restartIfPlaying(); };
 $("sig").onchange = () => { S.sig = +$("sig").value; rebuild(true); restartIfPlaying(); };
 const setBpm = v => { S.bpm = Math.max(40, Math.min(200, Math.round(+v || 80))); $("bpm").value = S.bpm; setDelayTime(); rebuild(true); restartIfPlaying(); };
 $("bpm").onchange = () => setBpm($("bpm").value);
 $("bpmDn").onclick = () => setBpm(S.bpm - 2); $("bpmUp").onclick = () => setBpm(S.bpm + 2);
-$("dens").oninput = () => { S.dens = +$("dens").value; rebuild(true); };
-$("range").oninput = () => { S.range = +$("range").value; rebuild(true); };
-const setFx = on => { S.fx = on; syncUI(); if (bus) bus.echo.gain.value = on ? 0.32 : 0; save(); };
+$("dens").oninput = () => { S.dens = +$("dens").value; rebuild(true); restartIfPlaying(); };
+$("range").oninput = () => { S.range = +$("range").value; rebuild(true); restartIfPlaying(); };
+const setFx = on => { S.fx = on; syncUI(); if (bus) bus.echo.gain.value = on ? 0.32 : 0; save(); restartIfPlaying(); };
 $("fxOn").onclick = () => setFx(true); $("fxOff").onclick = () => setFx(false);
 
 function start(data){
@@ -746,8 +978,15 @@ function start(data){
     if (typeof S.progText !== "string" || !S.progText.trim()) S.progText = "iii IV I ii iii I";
     if (!(S.inst >= 0 && S.inst < SOUNDS.length)) S.inst = 20; }
   if (!(S.engine >= 0 && S.engine < ENGINES.length)) S.engine = 0;
+  if (![0,2,4,6,8,12,16].includes(S.bars)) S.bars = 0;
+  if (!(S.reps >= 1 && S.reps <= 4)) S.reps = 2;
+  S.endless = !!S.endless;
   S.v3 = 1; S.v4 = 1; if (!(S.scale >= 0 && S.scale < SCALES.length)) S.scale = 7; if (!(S.style >= 0 && S.style < STYLES.length)) S.style = 0;
   syncUI(); rebuild(true);
+  try { const h = JSON.parse(localStorage.getItem("rogueEchoHist") || "null");
+    if (h && Array.isArray(h.hist) && h.hist.length && h.hist.every(x => x && typeof x.seed === "number")){ hist = h.hist; hi = Math.max(0, Math.min(hist.length - 1, h.hi | 0)); } } catch (e) {}
+  if (!hist.length){ hist = [snap()]; hi = 0; }
+  hist[hi] = snap(); saveHist(); showCount();
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 // iPhone can pause the sound (a call, the lock screen): the next tap anywhere wakes it again.
