@@ -90,6 +90,8 @@ public:
     juce::String baseName() const;
     /** "<base>.mid" (all parts, one track each) and "<base> Wash.mid", "... Arps.mid", "... Pad.mid". */
     juce::Array<juce::File> writeMidi (const juce::File& dir) const;
+    /** The same, with the all-parts file at `allParts` and the part files next to it. */
+    juce::Array<juce::File> writeMidiTo (const juce::File& allParts) const;
     bool writeAudio (const juce::File& file);   // .mp3 or .wav, the seamless loop
     bool writeAtmosphere (const juce::File& wavFile);
     juce::String saveState() const;

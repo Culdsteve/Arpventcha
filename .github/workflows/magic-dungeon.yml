@@ -1,0 +1,58 @@
+name: Magic Dungeon (Windows VST3 + app)
+
+# Builds Magic Dungeon (MagicDungeon/CMakeLists.txt) on Windows and publishes the zip as a release
+# (tag magic-dungeon-v1.0.<run>). It is not marked as the repository's latest release, so Arpventcha's
+# downloads stay where they are.
+on:
+  push:
+    branches: [ main, master, 'claude/**' ]
+    paths: [ 'MagicDungeon/Engine/**', 'MagicDungeon/Plugin/**', 'MagicDungeon/CMakeLists.txt', 'MagicDungeon/packaging/**',
+             'Web/*Synth.cpp', 'Web/*Synth.h', 'Web/SynthCommon.h', 'Source/Engine/**', '.github/workflows/magic-dungeon.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: magic-dungeon-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure (MSVC x64)
+        run: cmake -S MagicDungeon -B build-md -A x64
+
+      - name: Build VST3 + standalone
+        run: cmake --build build-md --config Release --parallel
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $out = "dist/Magic Dungeon"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item "build-md/MagicDungeon_artefacts/Release/Standalone/Magic Dungeon.exe" $out/
+          Copy-Item -Recurse "build-md/MagicDungeon_artefacts/Release/VST3/Magic Dungeon.vst3" $out/
+          Copy-Item MagicDungeon/packaging/README-Windows.txt $out/README.txt
+          Copy-Item MagicDungeon/README.md $out/
+          Compress-Archive -Path "$out/*" -DestinationPath MagicDungeon-Windows-x64.zip -Force
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: magic-dungeon-v1.0.${{ github.run_number }}
+          name: Magic Dungeon 1.0.${{ github.run_number }} (Windows)
+          target_commitish: ${{ github.sha }}
+          make_latest: false
+          body: |
+            **Magic Dungeon**: fantasy RPG dungeon music in the style of 1990s adventure-game soundtracks. Washy
+            ambient pads, magical cascading arpeggios and dungeon atmospheres as seamless ~30 second loops.
+
+            **Download:** `MagicDungeon-Windows-x64.zip` below (VST3 plug-in + standalone app; see README.txt).
+            Copy `Magic Dungeon.vst3` into `C:\Program Files\Common Files\VST3` and rescan in your DAW.
+
+            Web version (phones too): https://culdsteve.github.io/Arpventcha/magic-dungeon/
+          files: MagicDungeon-Windows-x64.zip

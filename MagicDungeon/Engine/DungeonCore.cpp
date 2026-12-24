@@ -406,8 +406,14 @@ juce::String Core::baseName() const { return ClipIO::safeFileName (ClipIO::expor
 
 juce::Array<juce::File> Core::writeMidi (const juce::File& dir) const
 {
+    return writeMidiTo (dir.getChildFile (baseName() + ".mid"));
+}
+
+juce::Array<juce::File> Core::writeMidiTo (const juce::File& allFile) const
+{
     juce::Array<juce::File> files;
-    const auto base = baseName();
+    const auto dir = allFile.getParentDirectory();
+    const auto base = allFile.getFileNameWithoutExtension();
     std::vector<Clip> tracks;
     auto w = washClip(); w.name = clip.name + " Wash";
     for (auto* c : { &w })
@@ -415,8 +421,7 @@ juce::Array<juce::File> Core::writeMidi (const juce::File& dir) const
     if (! clip.counter.empty()) tracks.push_back (arpsClip());
     if (! clip.bass.empty()) tracks.push_back (padClip());
     if (tracks.empty()) return files;
-    auto all = dir.getChildFile (base + ".mid");
-    if (ClipIO::writeMidiTracks (tracks, all)) files.add (all);
+    if (ClipIO::writeMidiTracks (tracks, allFile)) files.add (allFile);
     for (auto& t : tracks)
     {
         const auto part = t.name.fromLastOccurrenceOf (" ", false, false);
