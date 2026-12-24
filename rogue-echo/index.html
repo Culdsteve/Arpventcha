@@ -30,7 +30,7 @@ h1{font:700 clamp(32px,7vw,48px)/1.05 Cinzel,serif;margin:0;color:var(--ember2);
 canvas{display:block;width:100%;height:clamp(240px,42vh,430px)}
 .transport{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
 #dice,#both{grid-column:span 2}
-#endless[aria-pressed=true]{background:linear-gradient(#ff9a4d,#e8621f);color:#1b0d05;border-color:#ffb347}
+#endless[aria-pressed=true],#fade[aria-pressed=true]{background:linear-gradient(#ff9a4d,#e8621f);color:#1b0d05;border-color:#ffb347}
 #count{color:var(--dim);font-size:14px;text-align:right}
 button,select,input{font:inherit;color:var(--ink)}
 button{min-height:56px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(#3a2519,#271810);font-weight:700;font-size:19px;cursor:pointer;touch-action:manipulation}
@@ -80,7 +80,7 @@ a{color:var(--ember2)}
   <button id="prev" aria-label="Previous creation">◀ Previous</button>
   <button id="next" aria-label="Next creation">Next ▶</button>
   <button id="dice">Roll the dice</button>
-  <button id="fade">Fade out</button>
+  <button id="fade" aria-pressed="false">Fade out</button>
   <button id="endless" aria-pressed="false">∞ Endless</button>
   <button id="save">Save MIDI</button>
   <button id="mp3">Save MP3</button>
@@ -222,7 +222,7 @@ fill("key", KEYS); fill("scale", SCALES.map(s => s[0])); fill("style", STYLES); 
 $("inst").innerHTML = [...new Set(SOUNDS.map(x => x.cat))].map(cat => `<optgroup label="${cat}">` +
   SOUNDS.map((x, i) => x.cat === cat ? `<option value="${i}">${x.n}</option>` : "").join("") + "</optgroup>").join("");
 
-let S = { key:0, scale:7, progText:"iii IV I ii iii I", style:0, sig:4, bpm:92, inst:21, engine:0, bars:0, endless:false, reps:2, dens:0.6, range:1, vary:0.6, fx:true, seed:12345, name:"" };
+let S = { key:0, scale:7, progText:"iii IV I ii iii I", style:0, sig:4, bpm:92, inst:21, engine:0, bars:0, endless:false, reps:2, fadeEnd:false, dens:0.6, range:1, vary:0.6, fx:true, seed:12345, name:"" };
 let clip = null;
 
 function rng(seed){ let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -362,7 +362,7 @@ function syncUI(){
   fillProgs(); $("vary").value = S.vary; $("varyV").textContent = Math.round(S.vary * 100) + "%";
   $("sig").value = S.sig; $("bpm").value = S.bpm; $("dens").value = S.dens; $("range").value = S.range;
   $("fxOn").setAttribute("aria-pressed", S.fx); $("fxOff").setAttribute("aria-pressed", !S.fx);
-  $("bars").value = S.bars; $("reps").value = S.reps; $("endless").setAttribute("aria-pressed", !!S.endless);
+  $("bars").value = S.bars; $("reps").value = S.reps; $("endless").setAttribute("aria-pressed", !!S.endless); $("fade").setAttribute("aria-pressed", !!S.fadeEnd);
 }
 
 /* ---------- piano roll ---------- */
@@ -654,17 +654,29 @@ function renderItem(st){
   cache.set(k, pr); pr.catch(() => cache.delete(k));
   if (cache.size > 8) for (const [ok, op] of cache){ if (cache.size <= 8) break;
     if (ok === curItem?.key || ok === k || ok === nextSeg?.key) continue;
-    cache.delete(ok); op.then(it => URL.revokeObjectURL(it.url)).catch(() => {}); }
+    cache.delete(ok); op.then(it => { URL.revokeObjectURL(it.url); if (it.fadeUrl) URL.revokeObjectURL(it.fadeUrl); }).catch(() => {}); }
   return pr;
 }
-// Endless: a creation played `reps` times; its first pass starts with the previous creation's echo tail.
-function makeSegment(it, prev, reps){
+// Fade out: the volume eases down over the last few seconds (up to 8 s, at most a third of the piece).
+function fadeEnd(ch){
+  const n = ch[0].length, F = Math.min(8 * SR, Math.floor(n / 3));
+  for (const c of ch) for (let i = 0; i < F; i++){ const x = (i + 1) / F; c[n - F + i] *= 0.5 + 0.5 * Math.cos(Math.PI * x); }
+  return ch;
+}
+// Endless: a creation played `reps` times; its first pass starts with the previous creation's echo tail
+// (unless that one faded out, then it starts clean).
+function makeSegment(it, prev, reps, fade){
   const n = it.L * reps;
   const chans = [0, 1].map(c => { const o = new Float32Array(n); o.set(it.raw0[c], 0);
-    if (prev) for (let i = 0; i < prev.tail[c].length && i < n; i++) o[i] += prev.tail[c][i];
+    if (prev && !fade) for (let i = 0; i < prev.tail[c].length && i < n; i++) o[i] += prev.tail[c][i];
     for (let r = 1; r < reps; r++) o.set(it.loop[c], r * it.L);
     return o; });
+  if (fade) fadeEnd(chans);
   return { chans, sec: n / SR, url: URL.createObjectURL(wavBlob(chans)) };
+}
+function fadedLoopUrl(it){                 // a loop that fades out at its end, then starts again
+  if (!it.fadeUrl) it.fadeUrl = URL.createObjectURL(wavBlob(fadeEnd(it.raw0.map(c => c.slice()))));
+  return it.fadeUrl;
 }
 function setPlayUI(on){ $("play").classList.toggle("on", on); $("play").setAttribute("aria-pressed", on ? "true" : "false"); }
 function unlockAE(){ if (AE.__unlocked) return; AE.__unlocked = true; AE.loop = false; AE.src = SILENT; const p = AE.play(); if (p && p.catch) p.catch(() => {}); }
@@ -716,21 +728,21 @@ async function startHere(pos, prevItem, bridge){
   const oldSeg = curSeg;
   curItem = it;
   if (S.endless){
-    const ok = nextSeg && nextSeg.hi === hi && nextSeg.key === it.key && prevItem && nextSeg.from === prevItem.key && nextSeg.reps === S.reps;
-    curSeg = ok ? nextSeg.seg : makeSegment(it, prevItem, S.reps); nextSeg = null;
+    const ok = nextSeg && nextSeg.hi === hi && nextSeg.key === it.key && prevItem && nextSeg.from === prevItem.key && nextSeg.reps === S.reps && nextSeg.fade === S.fadeEnd;
+    curSeg = ok ? nextSeg.seg : makeSegment(it, prevItem, S.reps, S.fadeEnd); nextSeg = null;
     await setSrc(curSeg.url, false, pos % curSeg.sec);
-  } else { curSeg = null; await setSrc(it.url, true, pos % it.sec); }
+  } else { curSeg = null; await setSrc(S.fadeEnd ? fadedLoopUrl(it) : it.url, true, pos % it.sec); }
   if (tk === token) bridgeStop();
   if (oldSeg && oldSeg !== curSeg) setTimeout(() => URL.revokeObjectURL(oldSeg.url), 3000);
   updateMedia(); cancelAnimationFrame(raf); frame();
   if (S.endless) prefetch();
 }
 async function prefetch(){                 // the next creation is made and rendered while this one plays
-  const h = hi, tk = token, cur = curItem, reps = S.reps;
+  const h = hi, tk = token, cur = curItem, reps = S.reps, fade = S.fadeEnd;
   if (h + 1 >= hist.length){ hist.push(rolledState(hist[h], true)); saveHist(); showCount(); }
   const it = await renderItem(hist[h + 1]).catch(() => null);
   if (!it || tk !== token || hi !== h || !playing || !S.endless) return;
-  nextSeg = { hi: h + 1, key: it.key, from: cur.key, reps, seg: makeSegment(it, cur, reps) };
+  nextSeg = { hi: h + 1, key: it.key, from: cur.key, reps, fade, seg: makeSegment(it, cur, reps, fade) };
 }
 function frame(){
   if (useLive) return liveFrame();
@@ -765,20 +777,8 @@ function restartIfPlaying(){
   if (!playing || paused || fading) return;
   clearTimeout(rt); rt = setTimeout(() => startHere(AE.currentTime || 0, null), 350);
 }
-function fadeOut(){
-  if (useLive){ if (playing && bus){ bus.master.gain.setTargetAtTime(0, ac.currentTime, 2); setTimeout(liveStop, 8000); } return; }
-  if (bridging && bus){ token++; fading = true; $("fade").textContent = "Fading…"; bus.master.gain.setTargetAtTime(0, ac.currentTime, 2); setTimeout(() => { if (fading) stop(); }, 8000); return; }
-  if (!playing || paused || fading || !curItem) return;
-  token++; nextSeg = null;
-  const src = curSeg ? curSeg.chans : curItem.loop, len = src[0].length, p = Math.floor(AE.currentTime * SR), n = 8 * SR;
-  const out = src.map(c => { const o = new Float32Array(n); for (let i = 0; i < n; i++){ const g = 1 - i / n; o[i] = c[(p + i) % len] * g * g; } return o; });
-  fading = true; $("fade").textContent = "Fading…";
-  const url = URL.createObjectURL(wavBlob(out));
-  setSrc(url, false, 0).then(() => setTimeout(() => URL.revokeObjectURL(url), 12000));
-}
 AE.addEventListener("ended", () => {
   if (switching || useLive) return;
-  if (fading){ stop(); return; }
   if (!playing || !S.endless) return;
   const prev = curItem;
   hi = Math.min(hi + 1, hist.length - 1); applyCreation(false);
@@ -847,7 +847,8 @@ async function renderMp3(){
   const off = new OfflineAudioContext(2, Math.ceil((loopLen + tail) * sr), sr), B = makeBus(off);
   for (const n of clip.notes) voice(B, n, 0.05 + n.t * spb, n.d * spb);
   const buf = await off.startRendering();
-  const L = buf.getChannelData(0), R = buf.getChannelData(1);
+  let L = buf.getChannelData(0), R = buf.getChannelData(1);
+  if (S.fadeEnd){ const n = Math.round((0.05 + loopLen) * sr); L = L.slice(0, n); R = R.slice(0, n); fadeEnd([L, R]); }   // fades out at the loop's end
   let peak = 0; for (let i = 0; i < L.length; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
   const gain = peak > 0 ? 0.79 / peak : 1;   // normalise to -2 dB
   const to16 = (src, i0, i1) => { const o = new Int16Array(i1 - i0); for (let i = i0; i < i1; i++) o[i - i0] = Math.max(-32768, Math.min(32767, src[i] * gain * 32767)); return o; };
@@ -944,7 +945,10 @@ window.claude?.hot?.snapshot?.(() => S);
 function roll(){ $("msg").textContent = ""; newCreation(rolledState(snap(), false)); }
 
 $("play").onclick = () => playing && !paused && !useLive ? pause() : play(); $("stop").onclick = stop; $("dice").onclick = roll;
-$("prev").onclick = prev; $("next").onclick = next; $("fade").onclick = fadeOut;
+$("prev").onclick = prev; $("next").onclick = next;
+$("fade").onclick = () => { S.fadeEnd = !S.fadeEnd; $("fade").setAttribute("aria-pressed", S.fadeEnd); save(); nextSeg = null;
+  $("msg").textContent = S.fadeEnd ? "Fade out: each creation eases down at its end" + (S.endless ? ", so Endless glides into the next one." : ". Saved MP3s fade out too.") : "";
+  if (playing && !paused && !useLive){ startHere(AE.currentTime || 0, null); } };
 $("endless").onclick = () => { S.endless = !S.endless; $("endless").setAttribute("aria-pressed", S.endless); save(); nextSeg = null;
   $("msg").textContent = S.endless ? "Endless: a new creation follows each one, with the same sound. Previous and Next step through them." : "";
   if (playing && !paused && !fading && !useLive) startHere(AE.currentTime || 0, null); };
@@ -980,7 +984,7 @@ function start(data){
   if (!(S.engine >= 0 && S.engine < ENGINES.length)) S.engine = 0;
   if (![0,2,4,6,8,12,16].includes(S.bars)) S.bars = 0;
   if (!(S.reps >= 1 && S.reps <= 4)) S.reps = 2;
-  S.endless = !!S.endless;
+  S.endless = !!S.endless; S.fadeEnd = !!S.fadeEnd;
   S.v3 = 1; S.v4 = 1; if (!(S.scale >= 0 && S.scale < SCALES.length)) S.scale = 7; if (!(S.style >= 0 && S.style < STYLES.length)) S.style = 0;
   syncUI(); rebuild(true);
   try { const h = JSON.parse(localStorage.getItem("rogueEchoHist") || "null");
