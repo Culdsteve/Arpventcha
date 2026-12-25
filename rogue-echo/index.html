@@ -32,6 +32,15 @@ canvas{display:block;width:100%;height:clamp(240px,42vh,430px)}
 #dice,#both{grid-column:span 2}
 #endless[aria-pressed=true],#fade[aria-pressed=true]{background:linear-gradient(#ff9a4d,#e8621f);color:#1b0d05;border-color:#ffb347}
 #count{color:var(--dim);font-size:14px;text-align:right}
+.mixgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+.strip{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.strip h3{font:700 16px/1.2 Cinzel,serif;color:var(--ember2);margin:2px 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.strip h3 button{min-height:36px;font-size:14px;padding:0 12px;font-family:inherit}
+.strip h3 button[aria-pressed=true]{background:linear-gradient(#ff9a4d,#e8621f);color:#1b0d05;border-color:#ffb347}
+.strip .row label{margin:0}
+.strip input[type=range]{height:36px}
+.strip select{min-height:42px;font-size:16px}
+#mixReset{min-height:44px;font-size:16px;margin-top:12px;padding:0 16px}
 button,select,input{font:inherit;color:var(--ink)}
 button{min-height:56px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(#3a2519,#271810);font-weight:700;font-size:19px;cursor:pointer;touch-action:manipulation}
 button:active{transform:translateY(1px)}
@@ -105,10 +114,13 @@ a{color:var(--ember2)}
     <div><label>Try a sound</label><div class="toggle"><button id="rndPad">Random pad</button><button id="rndKey">Random keys</button></div></div>
     <div><div class="row"><label for="dens">Held notes</label><span class="val" id="densV"></span></div><input id="dens" type="range" min="0" max="1" step="0.05" value="0.6"></div>
     <div><div class="row"><label for="range">Soft upper notes</label><span class="val" id="rangeV"></span></div><input id="range" type="range" min="0" max="1" step="0.1" value="1"></div>
-    <div><label>Tape echo FX</label><div class="toggle"><button id="fxOn" aria-pressed="true">On</button><button id="fxOff" aria-pressed="false">Off</button></div></div>
     <div><label>New notes, same settings</label><button id="again" style="width:100%;min-height:50px">New loop</button></div>
   </div>
 </div>
+
+<h2>Mixer</h2>
+<div class="panel" id="mixer"></div>
+<p class="note">Changes are heard straight away. The mixer applies to every creation, Endless and saved MP3s.</p>
 
 <h2>How every phrase is built</h2>
 <p class="note">Modelled on the Neutral Ambient 8 MIDI. Each chord gets a 2-bar phrase, about 5 seconds:</p>
@@ -165,8 +177,11 @@ const FILE_ORDER = ["B","E","A","C","D","A"];   // the order of the phrases in t
    c: filter cutoff Hz, ce: cutoff after the decay; q; fm: [ratio, index, decay s]; vib: [rate Hz, cents]; trem: [rate, depth];
    rv: reverb send (distance); g: level */
 const PAD = (n, o, x) => Object.assign({ n, cat: "Soft relaxing pads", o, u: 3, dt: 9, a: 1.8, d: 1, s: 0.85, r: 3.5, c: 1400, rv: 0.5, g: 0.8 }, x);
-const KEY = (n, x) => Object.assign({ n, cat: "Distant mysterious piano & keys", o: [["sine",1,1],["triangle",2,0.12]], u: 1, dt: 0, a: 0.006, d: 3.5, s: 0, r: 2.5, c: 1800, fm: [1, 1.2, 0.9], rv: 0.55, g: 1 }, x);
-const OTHER = (n, cat, x) => Object.assign({ n, cat, u: 1, dt: 0, a: 0.003, d: 1.5, s: 0, r: 1.5, c: 6000, rv: 0.3, g: 1 }, x);
+const KEY = (n, x) => Object.assign({ n, cat: "Distant mysterious piano & keys", o: [["sine",1,1],["triangle",2,0.12]], u: 1, dt: 0, a: 0.008, d: 3.5, s: 0, r: 2.5, c: 1400, fm: [1, 1.0, 0.8], rv: 0.55, g: 0.8 }, x);
+const OTHER = (n, cat, x) => Object.assign({ n, cat, u: 1, dt: 0, a: 0.005, d: 1.5, s: 0, r: 1.5, c: 3200, rv: 0.35, g: 0.75 }, x);
+const PLUCK = (n, x) => Object.assign({ n, cat: "Soft plucks", o: [["triangle",1,0.9],["sine",2,0.15]], u: 1, dt: 0, a: 0.006, d: 1.3, s: 0, r: 1.6, c: 2000, ce: 650, rv: 0.45, g: 0.75 }, x);
+const STR = (n, x) => Object.assign({ n, cat: "Strings & choirs", o: [["sawtooth",1,0.35],["sawtooth",1.003,0.3]], u: 3, dt: 10, a: 1.2, d: 1, s: 0.85, r: 3, c: 1100, rv: 0.55, g: 0.75, vib: [4.8, 4] }, x);
+const WIND = (n, x) => Object.assign({ n, cat: "Winds & flutes", o: [["sine",1,0.85],["triangle",2,0.12]], u: 1, dt: 0, a: 0.25, d: 1, s: 0.8, r: 1.6, c: 1800, rv: 0.5, g: 0.8, vib: [5, 9] }, x);
 const SOUNDS = [
   PAD("Candlelit Calm", [["sine",1,0.8],["triangle",2,0.25]], { c: 1200, vib: [0.2, 3] }),
   PAD("Sleeping Dragon", [["triangle",1,0.8],["sine",0.5,0.6]], { c: 650, a: 2.5 }),
@@ -197,19 +212,53 @@ const SOUNDS = [
   KEY("Faded Rhodes", { fm: [1, 1.8, 0.7], s: 0.15, c: 1600, trem: [3.5, 0.3] }),
   KEY("Underground Organ", { o: [["sine",1,0.6],["sine",2,0.35],["sine",0.5,0.3]], fm: null, a: 0.12, s: 0.9, r: 2, c: 1500, trem: [5.5, 0.1] }),
   KEY("Crypt Harmonium", { o: [["square",1,0.25],["triangle",2,0.3]], fm: null, a: 0.25, s: 0.85, r: 1.8, c: 1000 }),
-  KEY("Clockwork Toy Piano", { o: [["sine",1,1],["sine",4.1,0.12]], fm: [3.5, 1, 0.3], d: 1.8, c: 4000, rv: 0.4 }),
+  KEY("Clockwork Toy Piano", { o: [["sine",1,1],["sine",4.1,0.05]], fm: [3.5, 0.6, 0.25], d: 1.8, c: 2200, rv: 0.45 }),
   KEY("Sunken Cathedral Piano", { fm: [0.5, 1, 3], d: 6, r: 5, c: 1300, rv: 0.85 }),
   KEY("Ghost Wurly", { fm: [1, 2.2, 0.4], s: 0.2, c: 1400, trem: [5, 0.35] }),
   KEY("Velvet Felt Keys", { fm: [1, 0.5, 0.6], a: 0.012, c: 900 }),
   KEY("Secret Passage Keys", { fm: [1.5, 0.8, 1], vib: [0.25, 7], c: 1700 }),
-  KEY("Phantom Harpsichord", { o: [["sawtooth",1,0.35],["square",2,0.08]], fm: null, d: 2.2, c: 2500, ce: 900, vib: [0.4, 5] }),
+  KEY("Phantom Harpsichord", { o: [["sawtooth",1,0.3],["triangle",2,0.1]], fm: null, d: 2.2, c: 1500, ce: 650, vib: [0.4, 5] }),
   KEY("Lonely Tower Piano", { fm: [1, 1, 2], d: 6, r: 5, c: 1500, rv: 0.75 }),
   KEY("Misty Electric Piano", { o: [["sine",1,1],["sine",1,0.12]], fm: [1, 1.1, 1], s: 0.25, c: 1200, trem: [4, 0.2] }),
   KEY("Abandoned Spinet", { o: [["triangle",1,0.8],["sawtooth",2,0.1]], fm: null, d: 3, c: 1600, vib: [0.3, 12] }),
-  OTHER("Ember Harp", "Harp, bells & more", { o: [["triangle",1,1],["sine",2,0.25]], d: 2, r: 1.6, c: 5000 }),
-  OTHER("Crypt Bells", "Harp, bells & more", { o: [["sine",1,1],["sine",2.76,0.35],["sine",5.4,0.12]], d: 3, r: 2.4, rv: 0.5 }),
-  OTHER("Music Box", "Harp, bells & more", { o: [["sine",2,1],["sine",4,0.18]], d: 1.5, r: 1.2 }),
-  OTHER("Rogue Lute", "Harp, bells & more", { o: [["sawtooth",1,0.5],["square",0.5,0.12]], d: 1, r: 0.7, c: 4200, ce: 700, q: 4 }),
+  OTHER("Ember Harp", "Harp, bells & more", { o: [["triangle",1,1],["sine",2,0.25]], d: 2, r: 1.6, c: 2600 }),
+  OTHER("Crypt Bells", "Harp, bells & more", { o: [["sine",1,1],["sine",2.76,0.22],["sine",5.4,0.05]], d: 3, r: 2.4, rv: 0.5 }),
+  OTHER("Music Box", "Harp, bells & more", { o: [["sine",1,1],["sine",2,0.3],["sine",4,0.04]], d: 1.5, r: 1.2, c: 2600 }),
+  OTHER("Rogue Lute", "Harp, bells & more", { o: [["sawtooth",1,0.5],["square",0.5,0.12]], d: 1, r: 0.7, c: 1700, ce: 500, q: 1 }),
+  // ---- more sounds (added later: the numbers of the sounds above stay the same)
+  PAD("Amber Horizon", [["sawtooth",1,0.25],["triangle",1,0.5],["sine",0.5,0.4]], { c: 700, a: 2.8, r: 5 }),
+  PAD("Glass Cathedral Pad", [["sine",1,0.7],["sine",2,0.25],["sine",3,0.1]], { u: 3, dt: 7, c: 2200, a: 3, r: 6, rv: 0.85 }),
+  PAD("Ocean Breath", [["triangle",1,0.7],["triangle",1.006,0.5]], { u: 3, dt: 18, c: 650, a: 3.5, r: 6, trem: [0.08, 0.25] }),
+  PAD("Starlit Drift", [["sine",1,0.7],["triangle",2,0.2]], { u: 3, dt: 12, c: 1700, a: 3.2, r: 5.5, vib: [0.15, 6] }),
+  PAD("Hearthstone Warmth", [["square",1,0.18],["triangle",1,0.55],["sine",0.5,0.35]], { c: 600, a: 2 }),
+  PAD("Monastery Air", [["triangle",1,0.6],["sine",1.5,0.25],["sine",2,0.15]], { c: 1200, a: 3, r: 5, rv: 0.8 }),
+  PAD("Paper Lanterns", [["sine",1,0.8],["triangle",3,0.06]], { u: 2, dt: 6, c: 1500, a: 2, trem: [0.2, 0.12] }),
+  PAD("Twilight Bloom", [["sawtooth",1,0.22],["sawtooth",1.004,0.22],["sine",1,0.4]], { u: 3, dt: 9, c: 800, ce: 1100, a: 2.6, r: 5 }),
+  KEY("Rainy Window Piano", { fm: [1, 0.9, 0.9], d: 4, c: 1100, rv: 0.7 }),
+  KEY("Dusty Music Hall", { fm: [2, 0.5, 1], c: 1000, rv: 0.75, vib: [0.3, 5] }),
+  KEY("Soft Mallet Keys", { o: [["sine",1,1],["sine",4,0.06]], fm: [1, 0.4, 0.4], d: 2.5, c: 1500 }),
+  KEY("Candle Wax Rhodes", { fm: [1, 1.2, 0.6], s: 0.15, c: 1100, trem: [3.2, 0.25] }),
+  KEY("Old Tape Piano", { fm: [1.002, 0.9, 0.9], c: 950, vib: [0.4, 8], rv: 0.6 }),
+  KEY("Glass Harmonica", { o: [["sine",1,1],["sine",2,0.2]], fm: null, a: 0.35, s: 0.7, r: 2.5, c: 2200, vib: [5, 4], rv: 0.7 }),
+  KEY("Wooden Celesta", { o: [["sine",1,1],["sine",3,0.1]], fm: [3, 0.4, 0.5], d: 2.2, c: 2200 }),
+  KEY("Cellar Organ", { o: [["sine",1,0.6],["sine",2,0.3],["sine",4,0.08]], fm: null, a: 0.1, s: 0.85, r: 1.6, c: 1300, trem: [6, 0.08] }),
+  PLUCK("Velvet Pluck", {}),
+  PLUCK("Moss Harp", { o: [["triangle",1,1],["sine",2,0.2]], d: 2.2, r: 2, c: 1700 }),
+  PLUCK("Kalimba Dreams", { o: [["sine",1,1],["sine",5.4,0.05]], d: 1.6, c: 2400, ce: 1200 }),
+  PLUCK("Nylon Whisper", { o: [["sawtooth",1,0.35],["triangle",1,0.5]], d: 1.4, c: 1500, ce: 500 }),
+  PLUCK("Dew Drop", { o: [["sine",1,1],["sine",2,0.12]], d: 0.9, r: 1.2, c: 2600, rv: 0.6 }),
+  PLUCK("Koto Shadow", { o: [["sawtooth",1,0.3],["sine",2,0.2]], d: 1.8, c: 1800, ce: 550, vib: [0.4, 6] }),
+  PLUCK("Lantern Dulcimer", { o: [["triangle",1,0.8],["triangle",2.005,0.25]], d: 2, c: 2200, ce: 800 }),
+  PLUCK("Muted Lute", { o: [["sawtooth",1,0.3],["triangle",1,0.4]], d: 0.7, r: 0.8, c: 1300, ce: 450 }),
+  STR("Distant Strings", {}),
+  STR("Cello Mist", { o: [["sawtooth",0.5,0.35],["sawtooth",0.502,0.3]], c: 800, a: 1.5 }),
+  STR("Hollow Choir", { o: [["triangle",1,0.6],["square",1,0.12],["sine",2,0.12]], c: 900, a: 1.6, vib: [4.5, 6] }),
+  STR("Monk Drone", { o: [["triangle",0.5,0.6],["triangle",1,0.4]], u: 2, dt: 6, c: 600, a: 2.5, r: 4, vib: null }),
+  STR("Silk Quartet", { u: 2, dt: 7, c: 1500, a: 0.7, vib: [5.2, 5] }),
+  WIND("Mist Flute", {}),
+  WIND("Ocarina Hollow", { o: [["sine",1,1],["sine",3,0.05]], c: 1500, vib: [4.5, 7] }),
+  WIND("Reed Whisper", { o: [["square",1,0.18],["triangle",1,0.5]], c: 1100, a: 0.18 }),
+  WIND("Bamboo Breath", { o: [["sine",1,0.8],["triangle",1.5,0.08]], c: 1300, a: 0.35, vib: [3.8, 12] }),
 ];
 const INSTS = SOUNDS.map(x => x.n);
 const ROMAN = {I:0,II:1,III:2,IV:3,V:4,VI:5,VII:6};
@@ -222,7 +271,7 @@ fill("key", KEYS); fill("scale", SCALES.map(s => s[0])); fill("style", STYLES); 
 $("inst").innerHTML = [...new Set(SOUNDS.map(x => x.cat))].map(cat => `<optgroup label="${cat}">` +
   SOUNDS.map((x, i) => x.cat === cat ? `<option value="${i}">${x.n}</option>` : "").join("") + "</optgroup>").join("");
 
-let S = { key:0, scale:7, progText:"iii IV I ii iii I", style:0, sig:4, bpm:92, inst:21, engine:0, bars:0, endless:false, reps:1, fadeEnd:false, dens:0.6, range:1, vary:0.6, fx:true, seed:12345, name:"" };
+let S = { key:0, scale:7, progText:"iii IV I ii iii I", style:0, sig:4, bpm:92, inst:21, engine:0, bars:0, endless:false, reps:1, fadeEnd:false, mix:null, dens:0.6, range:1, vary:0.6, fx:true, seed:12345, name:"" };
 let clip = null;
 
 function rng(seed){ let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -361,7 +410,7 @@ function syncUI(){
   for (const k of ["key","scale","style","inst","engine"]) $(k).value = S[k];
   fillProgs(); $("vary").value = S.vary; $("varyV").textContent = Math.round(S.vary * 100) + "%";
   $("sig").value = S.sig; $("bpm").value = S.bpm; $("dens").value = S.dens; $("range").value = S.range;
-  $("fxOn").setAttribute("aria-pressed", S.fx); $("fxOff").setAttribute("aria-pressed", !S.fx);
+  syncMixer();
   $("bars").value = S.bars; $("reps").value = S.reps; $("endless").setAttribute("aria-pressed", !!S.endless); $("fade").setAttribute("aria-pressed", !!S.fadeEnd);
 }
 
@@ -405,21 +454,78 @@ function impulse(ctx, secs){
   return buf;
 }
 /* master bus: dry + tape echo + a dark hall reverb (the "distance") */
+/* ---------- mixer: instrument track (level, pan, EQ, chorus) -> delay and reverb sends -> master (Sweeten, compressor, limiter) ---------- */
+const MIX0 = { lvl: 0, pan: 0, lo: 0, mid: 0, midF: 1200, hi: -2, uni: 0, det: 12, chMix: 0, chRate: 0.5, chDepth: 50,
+  dlMix: 32, dlTime: 0.75, dlFb: 45, dlTone: 2400, rvMix: 100, rvSize: 4.2, rvTone: 3200,
+  sw: 0, swMode: 0, cpOn: true, cpTh: -16, cpRatio: 3, lmOn: true, lmCeil: -1, mst: 0 };
+const dbg = x => 10 ** (x / 20);
 function makeBus(ctx){
-  const B = { ctx };
-  B.master = ctx.createGain(); B.master.gain.value = 0.5;
-  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3;
-  B.master.connect(comp); comp.connect(ctx.destination); B.comp = comp;
-  B.echo = ctx.createGain(); B.echo.gain.value = S.fx ? 0.32 : 0;
-  B.dl = ctx.createDelay(2); const fb = ctx.createGain(), tone = ctx.createBiquadFilter();
-  tone.type = "lowpass"; tone.frequency.value = 2400; fb.gain.value = 0.5;
-  B.echo.connect(B.dl); B.dl.connect(tone); tone.connect(fb); fb.connect(B.dl); tone.connect(B.master);
-  B.dl.delayTime.value = Math.min(1.9, 60 / S.bpm * 0.75);
-  B.rev = ctx.createConvolver(); B.rev.buffer = impulse(ctx, 4.2);
-  const rl = ctx.createBiquadFilter(); rl.type = "lowpass"; rl.frequency.value = 3200;
-  const rg = ctx.createGain(); rg.gain.value = 0.9;
-  B.rev.connect(rl); rl.connect(rg); rg.connect(B.master);
+  const M = Object.assign({}, MIX0, S.mix || {}), B = { ctx };
+  const gain = v => { const n = ctx.createGain(); n.gain.value = v; return n; };
+  const filt = (type, f, q, g) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; if (q != null) n.Q.value = q; if (g != null) n.gain.value = g; return n; };
+  const chain = (...ns) => { for (let i = 0; i < ns.length - 1; i++) ns[i].connect(ns[i + 1]); return ns[ns.length - 1]; };
+  // master: input -> Sweeten -> compressor -> limiter -> out
+  B.master = gain(0.5);
+  let node = B.master;
+  if (M.sw > 0) node = sweeten(ctx, node, M.sw / 100, M.swMode | 0, gain, filt);
+  if (M.cpOn){ const c = ctx.createDynamicsCompressor(); c.threshold.value = M.cpTh; c.ratio.value = M.cpRatio; c.knee.value = 6; c.attack.value = 0.012; c.release.value = 0.25; node.connect(c); node = c; }
+  const outG = gain(dbg(M.mst)); node.connect(outG); node = outG;
+  if (M.lmOn){
+    const ceil = dbg(M.lmCeil), l = ctx.createDynamicsCompressor();
+    l.threshold.value = M.lmCeil - 3; l.knee.value = 0; l.ratio.value = 20; l.attack.value = 0.001; l.release.value = 0.08;
+    const clip = ctx.createWaveShaper(), cv = new Float32Array(2049);
+    for (let i = 0; i < cv.length; i++){ const x = (i / 1024 - 1) * 2; cv[i] = ceil * Math.tanh(x / ceil); }
+    clip.curve = cv; node.connect(l); l.connect(clip); node = clip;
+  }
+  node.connect(ctx.destination); B.comp = node;
+  // instrument track: level -> low cut -> 3-band EQ -> soft top -> pan -> chorus -> post
+  B.track = gain(dbg(M.lvl));
+  const eqOut = chain(B.track, filt("highpass", 45, 0.7), filt("lowshelf", 220, null, M.lo), filt("peaking", M.midF, 0.9, M.mid),
+                      filt("highshelf", 5500, null, M.hi), filt("lowpass", 13000, 0.6));
+  let panned = eqOut;
+  if (ctx.createStereoPanner && M.pan){ const p = ctx.createStereoPanner(); p.pan.value = M.pan; eqOut.connect(p); panned = p; }
+  B.post = gain(1);
+  const cm = M.chMix / 100;
+  panned.connect(gain(1 - cm * 0.4)).connect(B.post);
+  if (cm > 0){                            // chorus: two gently swaying short delays, left and right
+    for (const [base, side, ph] of [[0.017, -0.8, 0], [0.023, 0.8, 0.5]]){
+      const d = ctx.createDelay(0.1); d.delayTime.value = base;
+      const lfo = ctx.createOscillator(), lg = gain(0.0035 * M.chDepth / 100); lfo.frequency.value = M.chRate * (1 + ph * 0.3);
+      lfo.connect(lg); lg.connect(d.delayTime); lfo.start(0);
+      const wg = gain(cm * 0.7); panned.connect(d); d.connect(wg);
+      if (ctx.createStereoPanner){ const p = ctx.createStereoPanner(); p.pan.value = side; wg.connect(p); p.connect(B.post); } else wg.connect(B.post);
+    }
+  }
+  B.post.connect(B.master);
+  // delay send (the tape echo)
+  B.echo = gain(S.fx ? M.dlMix / 100 : 0); B.post.connect(B.echo);
+  B.dl = ctx.createDelay(4); B.dl.delayTime.value = Math.min(3.9, 60 / S.bpm * M.dlTime);
+  const fb = gain(M.dlFb / 100), tone = filt("lowpass", M.dlTone), thin = filt("highpass", 160);
+  B.echo.connect(B.dl); chain(B.dl, tone, thin, fb, B.dl); thin.connect(B.master);
+  // reverb (each sound sends its own amount: its "distance")
+  B.rev = ctx.createConvolver(); B.rev.buffer = impulse(ctx, M.rvSize);
+  chain(B.rev, filt("highpass", 120), filt("lowpass", M.rvTone), gain(0.9 * M.rvMix / 100), B.master);
   return B;
+}
+// Sweeten: a one-knob polish in the spirit of a "make it sound good" maximizer: three bands, each gently
+// compressed, a touch of warm saturation, and a tilt by mode (Warm, Bright, Punchy, Airy).
+function sweeten(ctx, input, amt, mode, gain, filt){
+  const out = gain(1), dry = gain(1 - amt * 0.5), wet = gain(1), sum = gain(1);
+  input.connect(dry); dry.connect(out);
+  const tilt = [[2, 0, -1], [0, 0, 3], [3, 1, 0], [0, -1, 2.5]][mode] || [0, 0, 0];
+  const bands = [[filt("lowpass", 200, 0.7)], [filt("highpass", 200, 0.7), filt("lowpass", 3500, 0.7)], [filt("highpass", 3500, 0.7)]];
+  bands.forEach((fs, k) => {
+    let n = input; for (const f of fs){ n.connect(f); n = f; }
+    const c = ctx.createDynamicsCompressor();
+    c.threshold.value = -20 - amt * 14; c.ratio.value = 2 + amt * 3; c.knee.value = 8;
+    c.attack.value = mode === 2 && k === 0 ? 0.02 : [0.01, 0.006, 0.003][k]; c.release.value = [0.2, 0.15, 0.1][k];
+    const mk = gain(dbg(amt * (tilt[k] - 6))); n.connect(c); c.connect(mk); mk.connect(sum);   // the compressor adds its own make-up gain
+  });
+  const sat = ctx.createWaveShaper(), curve = new Float32Array(2049), drive = 1 + amt * 2.5;
+  for (let i = 0; i < curve.length; i++){ const x = i / 1024 - 1; curve[i] = Math.tanh(x * drive) / Math.tanh(drive); }
+  sat.curve = curve; sat.oversample = "2x";
+  sum.connect(sat); sat.connect(wet); wet.gain.value = amt * 0.55; wet.connect(out);
+  return out;
 }
 // iPhone: one audio context for the whole visit (a new one made later, outside a tap, would stay silent),
 // the "playback" audio session so the ring/silent switch doesn't mute it, and a silent tick to wake it up.
@@ -431,7 +537,7 @@ function initAudio(){
   if (!bus) bus = makeBus(ac);
 }
 let soundErr = null;
-function setDelayTime(){ if (ac) bus.dl.delayTime.setTargetAtTime(Math.min(1.9, 60 / S.bpm * 0.75), ac.currentTime, 0.05); }
+function setDelayTime(){ if (ac && bus) bus.dl.delayTime.setTargetAtTime(Math.min(3.9, 60 / S.bpm * (S.mix || MIX0).dlTime), ac.currentTime, 0.05); }
 /* ---------- the four synth types ---------- */
 // Harmonic amplitudes of the classic waves (partial k = 1, 2, 3, ...).
 const waveAmp = (type, k) => type === "sine" ? (k === 1 ? 1 : 0) : type === "triangle" ? (k % 2 ? 1 / (k * k) : 0)
@@ -442,7 +548,7 @@ function partialsOf(P, f, cut){
   for (const [type, ratio, gain] of P.o) for (let k = 1; k <= 32; k++){
     const a = waveAmp(type, k); if (!a) continue;
     const m = ratio * k, hz = f * m; if (hz > 14000) break;
-    const amp = gain * a / Math.sqrt(1 + (hz / cut) ** 4);
+    const amp = gain * a / Math.sqrt(1 + (hz / cut) ** 6);
     if (amp > 0.002) parts.push([m, amp]);
   }
   return parts;
@@ -450,7 +556,7 @@ function partialsOf(P, f, cut){
 function waveFrom(ctx, list){            // list of [harmonic number, amplitude] -> PeriodicWave
   const n = Math.max(2, ...list.map(x => x[0])) + 1, re = new Float32Array(n), im = new Float32Array(n);
   for (const [h, a] of list) im[h] += a;
-  return ctx.createPeriodicWave(re, im);
+  return ctx.createPeriodicWave(re, im, { disableNormalization: true });   // keep the partials' real sizes (tiny overtones stay tiny)
 }
 const GRAIN_BASE = 261.63;   // granular source buffers are made at middle C
 const grainCache = new WeakMap();
@@ -493,14 +599,17 @@ function grainCloud(ctx, P, midi, len, keys, U){
   }
   m.set(key, buf); return buf;
 }
-const ENGINE_LEVEL = [1, 0.76, 1.14, 3.4];   // evens out the loudness of the four synth types
+const ENGINE_LEVEL = [1, 0.76, 1.14, 3.4];
+// Per-sound loudness trim in dB for each synth type (measured, so every sound plays at a similar loudness)
+const LEVELS = [[1.0,-1.0,1.0,0.5,3.5,1.0,0.0,-1.5,9.0,3.5,2.0,1.0,3.5,4.0,0.5,0.5,9.0,0.5,7.0,-0.5,-3.5,-3.5,-3.5,-2.5,-5.0,-2.0,-2.0,-6.0,0.0,0.0,-5.5,-2.0,-3.5,-3.0,9.0,-5.0,-4.5,1.5,1.5,-1.5,1.0,9.0,0.5,0.5,1.0,1.0,0.5,2.5,-1.0,4.0,-3.5,-3.0,-1.5,-3.0,-3.0,-7.0,-1.0,-4.5,4.5,0.5,1.5,6.0,3.5,9.0,3.5,9.0,9.0,9.0,3.5,1.5,7.5,-4.5,-6.0,-2.0,-4.0],[3.5,-1.0,-1.0,2.0,3.0,3.5,0.5,1.0,5.5,4.5,4.5,2.0,2.0,4.5,3.0,0.0,5.0,2.5,8.0,0.0,-1.5,-1.5,-1.0,0.0,-2.5,0.5,-0.5,-3.0,2.5,2.5,-3.0,-0.5,-1.0,-0.5,9.0,-3.0,-2.0,2.0,2.0,1.0,3.5,9.0,0.5,3.0,0.5,3.5,2.0,3.0,1.5,4.0,-1.5,-0.5,1.0,-0.5,-0.5,-4.5,1.5,-2.0,5.0,1.5,3.5,5.0,6.0,8.5,4.0,9.0,5.0,3.0,5.0,0.5,3.0,-2.5,-3.5,-0.5,-1.5],[-1.0,-3.5,-1.5,-1.5,-1.0,-1.0,-2.0,-3.0,-1.5,-1.0,-1.0,-2.0,-3.0,-1.0,-1.5,-2.5,-1.0,-2.0,0.5,-4.0,-3.0,-3.0,-2.5,-2.5,-4.0,-2.0,-2.0,-7.5,-6.0,0.0,-5.0,-2.5,-3.0,-3.0,0.0,-4.0,-3.0,-1.5,1.5,-0.5,2.0,3.5,-3.0,-2.0,-2.0,-1.5,-2.0,-2.0,-3.0,-1.5,-3.0,-2.5,-1.5,-2.5,-3.0,-6.5,-1.0,-7.0,2.5,0.5,1.5,2.5,4.0,0.5,1.0,5.0,0.0,-0.5,-0.5,-3.5,-3.0,-6.0,-6.5,-5.5,-6.0],[-3.5,-3.0,-3.0,-3.5,-5.0,-5.5,-4.0,-3.5,-3.5,-5.0,-6.5,-4.5,-3.5,-4.5,-5.5,-6.5,-2.5,-4.0,-4.5,-4.5,-3.0,-2.0,-2.0,-2.5,-4.0,-0.5,-1.5,-2.5,-4.0,1.5,-3.5,-0.5,-2.5,0.0,3.5,-3.5,-2.5,1.0,2.0,1.5,5.0,6.5,-3.5,-4.0,-4.5,-5.5,-4.5,-3.5,-3.5,-5.5,-2.5,-1.5,0.5,-1.5,-1.5,-4.5,0.0,-5.5,3.0,2.0,4.5,6.0,5.5,2.5,2.0,9.0,-1.5,0.0,-4.0,-1.5,-3.5,-5.0,-5.0,-5.5,-4.5]];   // evens out the loudness of the four synth types
 function voice(B, n, t, dur){
-  const ctx = B.ctx, P = SOUNDS[S.inst] || SOUNDS[0], E = S.engine | 0;
-  const f = 440 * 2 ** ((n.p - 69) / 12), v = (n.v / 127) * 0.22 * P.g * ENGINE_LEVEL[E];
-  const out = ctx.createGain(); out.connect(B.master); out.connect(B.echo);
+  const ctx = B.ctx, E = S.engine | 0; let P = SOUNDS[S.inst] || SOUNDS[0];
+  const f = 440 * 2 ** ((n.p - 69) / 12), v = (n.v / 127) * 0.22 * P.g * ENGINE_LEVEL[E] * 10 ** (((LEVELS[E] || [])[S.inst] || 0) / 20);
+  const out = ctx.createGain(); out.connect(B.track);
   const rs = ctx.createGain(); rs.gain.value = P.rv; out.connect(rs); rs.connect(B.rev);
   const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.Q.value = E === 0 ? (P.q || 0.7) : 0.7;
-  const kt = Math.min(2.2, (f / 262) ** 0.35), cutMul = E === 0 ? 1 : E === 2 ? 2.6 : 1.8, c0 = Math.min(16000, P.c * kt * cutMul);
+  // brightness follows the note a little, but high notes stay soft (no shrill top end)
+  const kt = Math.min(1.35, (f / 262) ** 0.2) * (f > 600 ? (600 / f) ** 0.35 : 1), cutMul = E === 0 ? 1 : E === 2 ? 1.5 : 1.2, c0 = Math.min(6500, P.c * kt * cutMul);
   lp.frequency.setValueAtTime(c0, t);
   if (P.ce) lp.frequency.exponentialRampToValueAtTime(Math.max(60, P.ce * kt * cutMul), t + P.d);
   lp.connect(out);
@@ -515,7 +624,8 @@ function voice(B, n, t, dur){
   let dest = lp;
   if (P.trem){ const tr = ctx.createOscillator(), tg = ctx.createGain(), am = ctx.createGain(); tr.frequency.value = P.trem[0]; tg.gain.value = P.trem[1] * 0.5;
     am.gain.value = 1 - P.trem[1] * 0.5; tr.connect(tg); tg.connect(am.gain); am.connect(lp); oscs.push(tr); dest = am; }
-  const U = P.u || 1, keys = P.s < 0.3;
+  const MX = S.mix || MIX0, U = MX.uni > 0 ? MX.uni : (P.u || 1), keys = P.s < 0.3;
+  P = MX.uni > 0 ? Object.assign({}, P, { dt: MX.det }) : P;
   const spread = k => U > 1 ? (k / (U - 1) - 0.5) * 2 * P.dt : 0;
   const osc = (freq, det, wave) => { const o = ctx.createOscillator(); if (wave instanceof PeriodicWave) o.setPeriodicWave(wave); else o.type = wave;
     o.frequency.value = freq; o.detune.value = det; if (vib) vib.vg.connect(o.detune); oscs.push(o); return o; };
@@ -550,7 +660,7 @@ function voice(B, n, t, dur){
   } else if (E === 2){                   // FM: a sine carrier and modulators set from the preset's waves and brightness
     const main = P.o[0][0], ratio = P.fm ? P.fm[0] : main === "square" ? 2 : 1;
     const bright = Math.max(0.25, Math.min(3.5, P.c / 900));
-    const idx = P.fm ? P.fm[1] * 1.5 : main === "sawtooth" ? 1.6 * bright : main === "square" ? 1.1 * bright : main === "triangle" ? 0.6 * bright : 0.35 * bright;
+    const idx = 0.75 * (P.fm ? P.fm[1] * 1.5 : main === "sawtooth" ? 1.6 * bright : main === "square" ? 1.1 * bright : main === "triangle" ? 0.6 * bright : 0.35 * bright);
     for (let k = 0; k < U; k++){
       const car = osc(f, spread(k), "sine"), m1 = osc(f * ratio, spread(k), "sine"), mg = ctx.createGain();
       if (keys){ mg.gain.setValueAtTime(f * idx, t); mg.gain.setTargetAtTime(f * idx * 0.12, t, (P.fm ? P.fm[2] : P.d) / 3); }
@@ -594,7 +704,6 @@ function liveFrame(){
 }
 function livePlay(){
   try { initAudio(); } catch (e) { $("msg").textContent = "Sound couldn't start: " + (e && e.message ? e.message : e); return; }
-  setDelayTime(); bus.echo.gain.value = S.fx ? 0.32 : 0; bus.master.gain.value = 0.5;
   if (playing) return;
   playing = true; startTime = ac.currentTime + 0.12; nextIdx = 0; loopN = 0; soundErr = null;
   $("play").classList.add("on"); $("play").setAttribute("aria-pressed", "true");
@@ -621,7 +730,7 @@ let curItem = null, curSeg = null, nextSeg = null;
 const cache = new Map();
 const CREATION = ["key","scale","progText","style","sig","bpm","inst","engine","dens","range","vary","fx","seed","name","bars"];
 const snap = () => { const o = {}; for (const k of CREATION) o[k] = S[k]; return o; };
-const keyOf = st => JSON.stringify(CREATION.filter(k => k !== "name").map(k => st[k]));
+const keyOf = st => JSON.stringify([CREATION.filter(k => k !== "name").map(k => st[k]), S.mix]);
 const rand32 = () => (Math.random() * 2 ** 32) >>> 0;
 function withState(st, fn){ const keep = S; S = Object.assign({}, keep, st); try { return fn(); } finally { S = keep; } }
 function wavBlob(ch){
@@ -633,6 +742,13 @@ function wavBlob(ch){
   return new Blob([b], { type: "audio/wav" });
 }
 const SILENT = URL.createObjectURL(wavBlob([new Float32Array(2205), new Float32Array(2205)]));
+// The last word on peaks: after a loop's echo tail is laid over its start (or the previous creation's tail over this
+// one), peaks are softly held under the limiter's ceiling (or just under full scale with the limiter off).
+function softLimit(ch){
+  const M = S.mix || MIX0, c = M.lmOn ? dbg(M.lmCeil) : 0.99, k = c * 0.85;
+  for (const d of ch) for (let i = 0; i < d.length; i++){ const x = d[i], a = Math.abs(x); if (a > k) d[i] = Math.sign(x) * (k + (c - k) * Math.tanh((a - k) / (c - k))); }
+  return ch;
+}
 // One creation, rendered: raw0 = the loop as heard from silence, loop = the same with its own echo tail wrapped
 // onto the start (a seamless loop), tail = what rings on after the loop's end.
 function renderItem(st){
@@ -648,7 +764,7 @@ function renderItem(st){
     const buf = await off.startRendering(), T = TAIL * SR;
     const raw = [buf.getChannelData(0), buf.getChannelData(1)];
     const raw0 = raw.map(c => c.slice(0, Ls)), tail = raw.map(c => c.slice(Ls, Ls + T));
-    const loop = raw.map(c => { const o = c.slice(0, Ls); for (let i = 0; i < T; i++) o[i % Ls] += c[Ls + i]; return o; });
+    const loop = softLimit(raw.map(c => { const o = c.slice(0, Ls); for (let i = 0; i < T; i++) o[i % Ls] += c[Ls + i]; return o; }));
     return { key: k, L: Ls, sec: Ls / SR, raw0, loop, tail, url: URL.createObjectURL(wavBlob(loop)) };
   })();
   cache.set(k, pr); pr.catch(() => cache.delete(k));
@@ -671,7 +787,7 @@ function makeSegment(it, prev, reps, fade){
     if (prev && !fade) for (let i = 0; i < prev.tail[c].length && i < n; i++) o[i] += prev.tail[c][i];
     for (let r = 1; r < reps; r++) o.set(it.loop[c], r * it.L);
     return o; });
-  if (fade) fadeEnd(chans);
+  softLimit(chans); if (fade) fadeEnd(chans);
   return { chans, sec: n / SR, url: URL.createObjectURL(wavBlob(chans)) };
 }
 function fadedLoopUrl(it){                 // a loop that fades out at its end, then starts again
@@ -700,12 +816,13 @@ function goLive(){                         // this browser can't play the render
 }
 // While a creation is being prepared, it plays live straight away; the prepared audio then takes over seamlessly.
 let bridging = false;
-function bridgeStart(){
+function bridgeStart(pos){
   bridgeStop();
   try { initAudio(); } catch (e) { return false; }
   bridging = true; switching = true; AE.pause(); switching = false;
-  setDelayTime(); bus.echo.gain.value = S.fx ? 0.32 : 0; bus.master.gain.value = 0.5;
-  startTime = ac.currentTime + 0.06; nextIdx = 0; loopN = 0; soundErr = null;
+  const spb = 60 / S.bpm, p0 = (pos || 0) % (clip.total * spb);
+  startTime = ac.currentTime + 0.06 - p0; loopN = 0; soundErr = null;
+  nextIdx = clip.notes.findIndex(n => n.t * spb >= p0 - 1e-6); if (nextIdx < 0){ nextIdx = 0; loopN = 1; }
   clearInterval(timer); timer = setInterval(() => { try { schedule(); } catch (e) {} }, 50); schedule();
   return true;
 }
@@ -718,7 +835,7 @@ function bridgeStop(){
 async function startHere(pos, prevItem, bridge){
   const tk = ++token, st = snap(), cached = cache.has(keyOf(st));
   let bridged = false;
-  if (!cached && bridge) bridged = bridgeStart(); else if (!cached) $("msg").textContent = "Preparing " + S.name + "…";
+  if (!cached && bridge) bridged = bridgeStart(pos); else if (!cached) $("msg").textContent = "Preparing " + S.name + "…";
   else bridgeStop();
   let it;
   try { it = await renderItem(st); } catch (e) { if (tk === token){ $("msg").textContent = "Sound problem: " + (e && e.message ? e.message : e); stop(); } return; }
@@ -775,7 +892,7 @@ function stop(){
 function restartIfPlaying(){
   if (useLive){ if (playing){ liveStop(); setTimeout(livePlay, 60); } return; }
   if (!playing || paused || fading) return;
-  clearTimeout(rt); rt = setTimeout(() => startHere(AE.currentTime || 0, null), 350);
+  clearTimeout(rt); rt = setTimeout(() => startHere(bridging && ac ? bridgePos() : AE.currentTime || 0, null, true), 250);   // heard live at once
 }
 AE.addEventListener("ended", () => {
   if (switching || useLive) return;
@@ -816,7 +933,7 @@ function rolledState(base, keepSound){
   st.progText = r() < 0.55 || !fits.length ? walkProgression(r, minor, sc) : fits[ri(r, fits.length)];
   st.style = [0,0,0,1,2,3][ri(r, 6)];
   st.bpm = 84 + ri(r, 17); st.sig = 4;
-  if (!keepSound) st.inst = ri(r, SOUNDS.length - 4);
+  if (!keepSound) st.inst = ri(r, SOUNDS.length);
   st.dens = Math.round((0.45 + r() * 0.4) * 20) / 20; st.range = Math.round((0.6 + r() * 0.4) * 10) / 10; st.seed = rand32();
   st.name = withState(st, newName);
   return st;
@@ -970,8 +1087,51 @@ $("bpm").onchange = () => setBpm($("bpm").value);
 $("bpmDn").onclick = () => setBpm(S.bpm - 2); $("bpmUp").onclick = () => setBpm(S.bpm + 2);
 $("dens").oninput = () => { S.dens = +$("dens").value; rebuild(true); restartIfPlaying(); };
 $("range").oninput = () => { S.range = +$("range").value; rebuild(true); restartIfPlaying(); };
-const setFx = on => { S.fx = on; syncUI(); if (bus) bus.echo.gain.value = on ? 0.32 : 0; save(); restartIfPlaying(); };
-$("fxOn").onclick = () => setFx(true); $("fxOff").onclick = () => setFx(false);
+
+/* ---------- mixer controls ---------- */
+const MIXUI = [
+  ["Instrument track", null, [["lvl","Level",-24,6,0.5,"dB"],["pan","Pan",-1,1,0.05,"pan"],["lo","Low (220 Hz)",-12,12,0.5,"dB"],
+    ["mid","Mid",-12,12,0.5,"dB"],["midF","Mid frequency",200,5000,10,"Hz"],["hi","High (5.5 kHz)",-12,12,0.5,"dB"]]],
+  ["Unison", null, [["uni","Voices",0,7,1,"uni"],["det","Detune",0,50,1,"ct"]]],
+  ["Chorus", null, [["chMix","Mix",0,100,1,"%"],["chRate","Rate",0.1,3,0.05,"Hz"],["chDepth","Depth",0,100,1,"%"]]],
+  ["Delay", "fx", [["dlMix","Mix",0,100,1,"%"],["dlTime","Time",[[0.25,"1/16"],[0.5,"1/8"],[0.75,"Dotted 1/8"],[1,"1/4"],[1.5,"Dotted 1/4"],[2,"1/2"]]],
+    ["dlFb","Feedback",0,90,1,"%"],["dlTone","Tone",500,8000,50,"Hz"]]],
+  ["Reverb", null, [["rvMix","Mix",0,200,1,"%"],["rvSize","Size",1,8,0.1,"s"],["rvTone","Tone",800,10000,50,"Hz"]]],
+  ["Master: Sweeten", null, [["sw","Amount",0,100,1,"%"],["swMode","Mode",[[0,"A · Warm"],[1,"B · Bright"],[2,"C · Punchy"],[3,"D · Airy"]]]]],
+  ["Master: Compressor", "cpOn", [["cpTh","Threshold",-40,0,1,"dB"],["cpRatio","Ratio",1,20,0.5,":1"]]],
+  ["Master: Limiter", "lmOn", [["lmCeil","Ceiling",-12,0,0.5,"dB"],["mst","Master level",-24,6,0.5,"dB"]]],
+];
+const fmtMix = (v, u) => u === "dB" ? (v > 0 ? "+" : "") + v + " dB" : u === "pan" ? (Math.abs(v) < 0.01 ? "Centre" : (v < 0 ? "L " : "R ") + Math.round(Math.abs(v) * 100))
+  : u === "uni" ? (v ? v + (v === 1 ? " voice" : " voices") : "Preset's own") : u === "ct" ? v + " cents" : u === "Hz" ? (v >= 1000 ? (v / 1000).toFixed(1) + " kHz" : v + " Hz")
+  : u === "%" ? v + "%" : u === "s" ? v + " s" : u === ":1" ? v + ":1" : String(v);
+function mixChanged(){ save(); setDelayTime(); restartIfPlaying(); }
+function buildMixer(){
+  let h = '<div class="mixgrid">';
+  for (const [title, tog, ctrls] of MIXUI){
+    h += `<div class="strip"><h3>${title}${tog ? `<button data-tog="${tog}" aria-pressed="false">On</button>` : ""}</h3>`;
+    for (const c of ctrls){
+      const [k, label] = c;
+      if (Array.isArray(c[2])) h += `<div><label for="mx_${k}">${label}</label><select id="mx_${k}">${c[2].map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select></div>`;
+      else h += `<div><div class="row"><label for="mx_${k}">${label}</label><span class="val" id="mxv_${k}"></span></div><input id="mx_${k}" type="range" min="${c[2]}" max="${c[3]}" step="${c[4]}"></div>`;
+    }
+    h += "</div>";
+  }
+  h += '</div><button id="mixReset">Reset mixer</button>';
+  $("mixer").innerHTML = h;
+  for (const [, , ctrls] of MIXUI) for (const c of ctrls){
+    const k = c[0], el = $("mx_" + k);
+    const upd = () => { S.mix[k] = +el.value; if (!Array.isArray(c[2])) $("mxv_" + k).textContent = fmtMix(S.mix[k], c[5]); mixChanged(); };
+    if (Array.isArray(c[2])) el.onchange = upd; else el.oninput = upd;
+  }
+  document.querySelectorAll("[data-tog]").forEach(b => b.onclick = () => {
+    const k = b.dataset.tog; if (k === "fx") S.fx = !S.fx; else S.mix[k] = !S.mix[k]; syncMixer(); mixChanged(); });
+  $("mixReset").onclick = () => { S.mix = Object.assign({}, MIX0); S.fx = true; syncMixer(); mixChanged(); };
+}
+function syncMixer(){
+  if (!S.mix || !$("mx_lvl")) return;
+  for (const [, , ctrls] of MIXUI) for (const c of ctrls){ const k = c[0]; $("mx_" + k).value = S.mix[k]; if (!Array.isArray(c[2])) $("mxv_" + k).textContent = fmtMix(S.mix[k], c[5]); }
+  document.querySelectorAll("[data-tog]").forEach(b => { const on = b.dataset.tog === "fx" ? S.fx : !!S.mix[b.dataset.tog]; b.setAttribute("aria-pressed", on); b.textContent = on ? "On" : "Off"; });
+}
 
 function start(data){
   let saved = data && data.seed ? data : null;
@@ -985,8 +1145,9 @@ function start(data){
   if (![0,2,4,6,8,12,16].includes(S.bars)) S.bars = 0;
   if (!(S.reps >= 1 && S.reps <= 4) || !saved?.v5) S.reps = 1;   // each creation plays through once (earlier versions played it twice)
   S.endless = !!S.endless; S.fadeEnd = !!S.fadeEnd;
+  S.mix = Object.assign({}, MIX0, S.mix && typeof S.mix === "object" ? S.mix : {});
   S.v3 = 1; S.v4 = 1; S.v5 = 1; if (!(S.scale >= 0 && S.scale < SCALES.length)) S.scale = 7; if (!(S.style >= 0 && S.style < STYLES.length)) S.style = 0;
-  syncUI(); rebuild(true);
+  buildMixer(); syncUI(); rebuild(true);
   try { const h = JSON.parse(localStorage.getItem("rogueEchoHist") || "null");
     if (h && Array.isArray(h.hist) && h.hist.length && h.hist.every(x => x && typeof x.seed === "number")){ hist = h.hist; hi = Math.max(0, Math.min(hist.length - 1, h.hi | 0)); } } catch (e) {}
   if (!hist.length){ hist = [snap()]; hi = 0; }
