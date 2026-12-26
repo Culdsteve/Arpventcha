@@ -26,7 +26,7 @@ function ksBuffer(ctx, P, midi, len){
   const g = pk > 0 ? 0.9 / pk : 1, F = Math.min(N, Math.floor(sr * 0.03));
   for (let i = 0; i < N; i++) y[i] *= g * (i >= N - F ? (N - i) / F : 1);
   m.set(key, buf);
-  if (m.size > 600) m.delete(m.keys().next().value);
+  if (m.size > 100) m.delete(m.keys().next().value);   // a small cache: a phone has little memory to spare
   return buf;
 }
 const noiseCache = new WeakMap();

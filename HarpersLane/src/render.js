@@ -1,11 +1,14 @@
 // A whole song, rendered: the notes in short pieces (a few at a time, so a phone never holds too much at once), then one
 // pass for the delay, reverb and master chain over the whole. Returns the song's channels plus what rings on after its end.
-const PIECE = 6, AT_ONCE = 3;   // seconds of note starts per piece; pieces rendering together
+const PIECE = 6, AT_ONCE = 2;   // seconds of note starts per piece; pieces rendering together
 async function renderSong(st, lead = 0){
   await sfPrepare(st).catch(() => false);
   let spb, total, N, cl;
   withState(st, () => { cl = generate(); spb = 60 / S.bpm; total = cl.total * spb; N = Math.ceil((lead + total + TAIL) * SR); });
-  const dry = [0, 1, 2, 3].map(() => new Float32Array(N)), starts = [];
+  // the master pass's two inputs (the dry mix and the reverb send) are filled straight from the pieces: no extra copies
+  let out, ins;
+  withState(st, () => { out = new OfflineAudioContext(2, N, SR); ins = [out.createBuffer(2, N, SR), out.createBuffer(2, N, SR)]; });
+  const dry = [ins[0].getChannelData(0), ins[0].getChannelData(1), ins[1].getChannelData(0), ins[1].getChannelData(1)], starts = [];
   for (let c0 = 0; c0 < total; c0 += PIECE) starts.push(c0);
   const piece = async c0 => {
     let off, i0;
@@ -23,13 +26,12 @@ async function renderSong(st, lead = 0){
   };
   let next = 0;
   await Promise.all(Array.from({ length: AT_ONCE }, async () => { while (next < starts.length) await piece(starts[next++]); }));
-  let out;
   withState(st, () => {
-    out = new OfflineAudioContext(2, N, SR); const B = makeBus(out, "master");
-    const src = (a, b) => { const bb = out.createBuffer(2, N, SR); bb.copyToChannel(a, 0); bb.copyToChannel(b, 1); const s = out.createBufferSource(); s.buffer = bb; s.start(0); return s; };
-    src(dry[0], dry[1]).connect(B.post); src(dry[2], dry[3]).connect(B.rev);
+    const B = makeBus(out, "master");
+    const src = bb => { const s = out.createBufferSource(); s.buffer = bb; s.start(0); return s; };
+    src(ins[0]).connect(B.post); src(ins[1]).connect(B.rev);
   });
-  dry.length = 0;
+  dry.length = 0; ins = null;
   const buf = await out.startRendering();
   return { chans: [buf.getChannelData(0), buf.getChannelData(1)], L: Math.round(total * SR) };
 }
@@ -42,7 +44,7 @@ function renderItem(st){
   if (cache.has(k)) return cache.get(k);
   const pr = (async () => {
     const { chans, L: Ls } = await renderSong(st), T = TAIL * SR;
-    const it = { key: k, L: Ls, sec: Ls / SR, raw0: chans.map(c => c.slice(0, Ls)), tail: chans.map(c => c.slice(Ls, Ls + T)) };
+    const it = { key: k, L: Ls, sec: Ls / SR, raw0: chans.map(c => c.subarray(0, Ls)), tail: chans.map(c => c.subarray(Ls, Ls + T)) };   // views of the render, not copies
     it.url = URL.createObjectURL(wavBlob(loopChans(it)));
     return it;
   })();

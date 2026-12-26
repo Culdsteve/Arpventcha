@@ -5,7 +5,7 @@ const STYLE_SHORT = ["Street", "Lively", "Gentle", "Wandering"];
 // How far the middle sections travel from home. The file goes from B to F minor: a tritone.
 const JOURNEYS = [["A tritone away (as in the file)", 6], ["Up a minor 3rd", 3], ["Down a minor 3rd", -3], ["Up a major 3rd", 4],
   ["Down a major 3rd", -4], ["Up a 4th", 5], ["Down a step", -2], ["Stays home", 0]];
-const LENGTHS = ["Full song (up to 2 minutes)", "About 1 minute", "About 30 seconds", "16 bars", "8 bars"];
+const LENGTHS = ["All seven sections (up to 1 minute)", "About 45 seconds", "About 30 seconds", "16 bars", "8 bars"];
 const PARTS = ["Flute", "Harp", "Strings", "Bass"];
 const PART_COLOR = ["#f3cf72", "#5fd0c0", "#c49be8", "#6f9bf0"];
 const ENGINES = ["Classic", "Additive", "FM", "Granular", "String model", "SoundFont"];
@@ -40,7 +40,7 @@ const SECTIONS = {
             alt: ["0m|10M|8M|10M|0m|10M|8M 10M|0m|0m", "0m 5M|0m 5M|8M 10M|0m|0m 5M|0m 5M|8M 7M|7M|0m", "0m|3M|10M|5M|0m|3M|8M 10M|7M|0m"] },
 };
 // Which sections, from which bar, for how many bars: the file's own form, and shorter cuts of it
-const MAX_SEC = 120;
+const MAX_SEC = 60, PLAN_SEC = [60, 45];   // no song runs past a minute
 const PLANS = [
   [["theme",0,8],["turn",0,4],["full",0,12],["rise",0,3],["hush",0,4],["call",0,6],["ret",0,9]],
   [["theme",0,8],["turn",2,2],["full",0,8],["rise",1,2],["call",2,4],["ret",0,6]],
@@ -49,6 +49,19 @@ const PLANS = [
   [["theme",0,8]],
 ];
 
+// Shortens a plan to fit its time: the longest section loses a bar each round (the theme keeps 8, the return at least
+// 4, the others 2); if that's not enough, middle sections drop out. The song keeps its order and its ending.
+function fitPlan(plan, sec, bpb){
+  const p = plan.map(x => x.slice()), maxBars = Math.max(1, Math.floor(sec * S.bpm / 60 / bpb)), bars = () => p.reduce((a, x) => a + x[2], 0);
+  const min = i => i === 0 ? Math.min(8, p[0][2]) : i === p.length - 1 ? 4 : 2;   // the 8-bar theme stays whole
+  while (bars() > maxBars){
+    let best = -1; p.forEach((x, i) => { if (x[2] > min(i) && (best < 0 || x[2] > p[best][2] || (x[2] === p[best][2] && min(i) === 2))) best = i; });
+    if (best >= 0){ p[best][2]--; continue; }
+    if (p.length > 2){ p.splice(p.length - 2, 1); continue; }
+    break;
+  }
+  return p;
+}
 /* ---------- sounds ----------
    o: oscillators [wave, ratio, gain]; u: unison voices; dt: detune cents; a/d/s/r: envelope (s); c: filter cutoff Hz,
    ce: cutoff after the decay; q; fm: [ratio, index, decay s]; vib: [rate Hz, cents]; trem: [rate, depth]; rv: reverb send;
@@ -153,9 +166,7 @@ function generate(){
   const bpb = S.sig === 3 ? 3 : 4, SL = 4, barSl = bpb * SL, half = 8;   // 16th-note slots
   const style = S.style | 0, vary = Math.min(1, S.vary + (style === 3 ? 0.3 : 0));
   const home = S.key, far = (S.key + JOURNEYS[S.jour][1] + 12) % 12;
-  let li = Math.max(0, Math.min(PLANS.length - 1, S.len | 0));   // no song runs past two minutes: slow tempos take a shorter cut
-  while (li < PLANS.length - 1 && PLANS[li].reduce((a, x) => a + x[2], 0) * bpb * 60 / S.bpm > MAX_SEC) li++;
-  const plan = PLANS[li];
+  const plan = fitPlan(PLANS[Math.max(0, Math.min(PLANS.length - 1, S.len | 0))], Math.min(MAX_SEC, PLAN_SEC[S.len | 0] || MAX_SEC), bpb);
   // ---- chords bar by bar
   const bars = [], secs = [];
   const themeMode = vary < 0.2 ? "maj" : pickW(rc, [["maj", 0.6], ["lyd", 0.2 + vary * 0.2], ["mix", 0.2 + vary * 0.2]]);
