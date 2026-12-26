@@ -83,7 +83,7 @@ function start(data){
   if (!(S.key >= 0 && S.key < 12)) S.key = 11;
   if (!(S.jour >= 0 && S.jour < JOURNEYS.length)) S.jour = 0;
   if (!(S.style >= 0 && S.style < STYLES.length)) S.style = 0;
-  if (!(S.len >= 0 && S.len < PLANS.length)) S.len = 0;
+  if (!(S.len >= 0 && S.len < LENGTHS.length)) S.len = 0;
   if (![3, 4].includes(S.sig)) S.sig = 4;
   if (!(S.reps >= 1 && S.reps <= 4)) S.reps = 1;
   if (typeof S.cseed !== "number") S.cseed = 777;

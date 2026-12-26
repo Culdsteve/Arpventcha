@@ -1,67 +1,102 @@
 const $ = id => document.getElementById(id);
 const KEYS = ["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"];
-const STYLES = ["Street song (follows the file)", "Lively market", "Gentle evening", "Wandering"];
+const STYLES = ["Street song", "Lively market", "Gentle evening", "Wandering"];
 const STYLE_SHORT = ["Street", "Lively", "Gentle", "Wandering"];
 // How far the middle sections travel from home. The file goes from B to F minor: a tritone.
 const JOURNEYS = [["A tritone away (as in the file)", 6], ["Up a minor 3rd", 3], ["Down a minor 3rd", -3], ["Up a major 3rd", 4],
   ["Down a major 3rd", -4], ["Up a 4th", 5], ["Down a step", -2], ["Stays home", 0]];
-const LENGTHS = ["All seven sections (up to 1 minute)", "About 45 seconds", "About 30 seconds", "16 bars", "8 bars"];
+const LENGTHS = ["About 1½ minutes (intro, themes, ending)", "About 1 minute", "About 30 seconds", "16 bars (loops)", "8 bars (loops)"];
 const PARTS = ["Flute", "Harp", "Strings", "Bass"];
 const PART_COLOR = ["#f3cf72", "#5fd0c0", "#c49be8", "#6f9bf0"];
 const ENGINES = ["Classic", "Additive", "FM", "Granular", "String model", "SoundFont"];
 const MODES = { maj: [0,2,4,5,7,9,11], lyd: [0,2,4,6,7,9,11], mix: [0,2,4,5,7,9,10], min: [0,2,3,5,7,8,10], dor: [0,2,3,5,7,9,10], hmin: [0,2,3,5,7,8,11] };
 const RELATED = { min: ["dor", "hmin"], dor: ["min", "hmin"], maj: ["mix", "lyd"], mix: ["maj", "lyd"], lyd: ["maj", "mix"] };
 
-/* ---------- the song form, taken from the flute MIDI (46 bars at ~115 bpm) ----------
-   Chords are written against the section's key: semitones above it + M (major) or m (minor).
-   Bars are split by |, a bar with two chords changes halfway. "home" is the home key, "far" the journey key.
-   Each section says how the four parts play there, as in the file:
-   fl: flute (0 rests, 1 a few long notes, 2 melody, 3 busiest with a second flute, "call" repeated-note calls)
+/* ---------- the song form ----------
+   A song is built like the file and like a real tune: an intro, a main THEME (8 bars) that comes back several times
+   with the same melody and chords, a contrasting SECOND THEME in the far key, a short bridge (Hush, Call or Rise, from
+   the file), the theme once more in full, and an ending. Which sections, how many and in what order change from song
+   to song; each song is about a minute and a half.
+   Chords are written against the section's key: semitones above it + M (major) or m (minor). Bars are split by |,
+   a bar with two chords changes halfway.
+   fl: flute (0 rests, 2 melody, 3 melody with a second flute, "call" repeated-note calls, "tag" an echo of the theme)
    hp: harp, st: strings, bs: bass, dyn: loudness. */
-const SECTIONS = {
-  theme:  { name: "Theme", at: "home", mode: "maj", fl: 1, hp: "arp", st: "late", bs: "walk", dyn: 0.82,
-            file: "8M|3M|7m|5M|0M|0M|0M|7M",
-            alt: ["0M|5M|9m|7M|0M|5M|2m|7M", "9m|5M|0M|7M|5M|0M|2m 7M|7M", "8M|10M|0M|0M|8M|10M|5M|7M", "5M|0M|7M|9m|5M|0M|2m|7M", "8M|3M|5M|0M|8M|10M|5M 7M|7M"] },
-  turn:   { name: "Turn", at: "far", mode: "min", fl: 2, hp: "arp", st: "pad", bs: "run", dyn: 0.9,
-            file: "0m 8M|5m 3M|3M 10M|10m",
-            alt: ["0m 10M|8M 7M|5m 3M|10M", "0m 5m|8M 3M|10M|10M", "0m|8M 3M|5m 10M|10M"] },
-  full:   { name: "Full street", at: "far", mode: "min", fl: 3, hp: "arp", st: "stab", bs: "late", dyn: 1,
-            file: "8M 0m|5m 8M|5m|8M 0m|0m 5M|0m 5M|8M 5m|0m|8M 5m|0m 8M|0m 5M|0m 5m",
-            alt: ["0m|8M|5m|10M|0m|8M|3M|10M|0m 5M|0m 5M|8M 10M|0m", "0m 3M|8M 10M|0m 3M|5m 7M|0m 3M|8M 10M|8M 10M|0m|5m 10M|3M 8M|5m 7M|0m",
-                  "8M|0m|5m|0m|8M|0m|5m 10M|0m|8M 10M|0m 8M|5m 10M|0m"] },
-  rise:   { name: "Rise", at: "far", mode: "min", fl: 2, hp: "roll", st: "pad", bs: "run", dyn: 1,
-            file: "5m 10M|10M 10m|10M 7m", alt: ["8M 10M|8M 10M|7M", "5m|10M|7M", "3M 10M|8M 10M|7M"] },
-  hush:   { name: "Hush", at: "far", mode: "min", fl: 0, hp: "sparse", st: "pad", bs: "pedal", dyn: 0.62, pedal: 7,
-            file: "0m 7m|0m|0m 7m|0m", alt: ["0m 8M|0m|0m 8M|7M", "0m|5m|0m|7M"] },
-  call:   { name: "Call", at: "home", mode: "maj", fl: "call", hp: "arp", st: "pad", bs: "lateWalk", dyn: 0.82, cresc: 1,
-            file: "2m|2m 7M|7M|7M 2m|2m 7M|7M", alt: ["5M 7M|5M 7M|9m|7M|5M 7M|7M", "2m 7M|4m 9m|2m 7M|7M|2m 7M|7M"] },
-  ret:    { name: "Return", at: "home", mode: "dor", fl: 2, hp: "arp", st: "pad", bs: "walk", dyn: 0.95, last: 1,
-            file: "0m|8M 0m|0m|0m 5M|5M|0m|0m 5M|5M|0m",
-            alt: ["0m|10M|8M|10M|0m|10M|8M 10M|0m|0m", "0m 5M|0m 5M|8M 10M|0m|0m 5M|0m 5M|8M 7M|7M|0m", "0m|3M|10M|5M|0m|3M|8M 10M|7M|0m"] },
+const BANK = {
+  // main themes (home key). The first is the file's own Theme; the rest are the kinds of progressions such scores use:
+  // modal I-bVII-IV, the I-bVI-bVII-I lift, the IV-V-iii-vi "royal road", canon-like steps, ...
+  A: ["8M|3M|7m|5M|0M|0M|0M|7M", "0M|5M|9m|7M|0M|5M|2m 7M|0M", "0M|7M|9m|5M|0M|7M|5M 7M|0M", "9m|5M|0M|7M|9m|5M|2m 7M|0M",
+      "0M|10M|5M|0M|0M|10M|5M 7M|0M", "0M|4m|5M|7M|0M|4m|5M 7M|0M", "0M|8M|10M|0M|0M|8M|10M 7M|0M", "5M|7M|4m|9m|2m|7M|0M|0M",
+      "0M|2m|5M 7M|0M|0M|2m|5M 7M|0M", "0M 7M|9m 4m|5M 0M|2m 7M|0M 7M|9m 4m|5M 7M|0M", "0M|0M|5M|0M|10M|5M|7M|0M",
+      "0M|9m|2m|7M|0M|9m|5M 7M|0M", "5M|0M|5M|0M|2m|9m|5M 7M|0M", "0M|5M|0M|7M|9m|5M|2m 7M|0M", "8M|10M|0M|0M|8M|10M|5M 7M|0M",
+      "0M|3M|5M|0M|0M|3M|5M 7M|0M"],
+  // second themes (far key, minor). The first two are the file's Full street; then Andalusian, circle-of-4ths, ...
+  B: ["8M 0m|5m 8M|5m|8M 0m|0m 5M|0m 5M|8M 5m|0m", "0m 8M|5m 3M|3M 10M|10m|0m 8M|5m 3M|8M 10M|0m",
+      "0m|8M|5m|10M|0m|8M|3M|7M", "0m|10M|8M|7M|0m|10M|8M 10M|0m", "0m|5m|10M|3M|8M|5m|7M|7M",
+      "0m 3M|10M 5m|0m 3M|8M 7M|0m 3M|10M 5m|8M 10M|0m", "0m|0m|8M|8M|5m|5m|7M|7M", "5m|10M|3M|8M|5m|7M|0m|7M",
+      "0m|3M|8M|10M|0m|3M|5m 7M|0m", "0m 10M|8M 10M|0m 10M|8M 7M|0m 10M|8M 10M|5m 7M|0m", "8M|10M|0m|0m|8M|10M|7M|7M"],
+  hush: ["0m 7m|0m|0m 7m|0m", "0m 8M|0m|0m 8M|7M", "0m|5m|0m|7M", "0m|8M|0m|8M"],
+  call: ["2m|2m 7M|7M|7M 2m|2m 7M|7M", "5M 7M|5M 7M|9m|7M|5M 7M|7M", "2m 7M|4m 9m|2m 7M|7M|2m 7M|7M", "5M|7M|5M|7M|5M 7M|7M"],
+  rise: ["5m 10M|10M 10m|10M 7m|7M", "8M 10M|8M 10M|7M|7M", "5m|10M|7M|7M", "3M 10M|8M 10M|5m 7M|7M"],
+  // intros and endings: the last bars are used (intros lead into the theme, endings land home)
+  intro: ["0M|5M|0M|7M", "0M|0M|0M|0M", "5M|0M|5M|7M", "0M|10M|5M|7M", "8M|10M|8M|10M", "0M|4m|5M|7M", "0M|5M|0M|5M"],
+  outro: ["8M|10M|0M", "5M|7M|0M", "5M|5M 7M|0M", "0M|5M|0M", "2m|7M|0M", "8M|8M 10M|0M", "10M|5M|0M", "5M|10M|0M"],
 };
-// Which sections, from which bar, for how many bars: the file's own form, and shorter cuts of it
-const MAX_SEC = 60, PLAN_SEC = [60, 45];   // no song runs past a minute
-const PLANS = [
-  [["theme",0,8],["turn",0,4],["full",0,12],["rise",0,3],["hush",0,4],["call",0,6],["ret",0,9]],
-  [["theme",0,8],["turn",2,2],["full",0,8],["rise",1,2],["call",2,4],["ret",0,6]],
-  [["theme",0,8],["call",4,2],["ret",0,4]],
-  [["theme",0,8],["ret",0,8]],
-  [["theme",0,8]],
-];
-
-// Shortens a plan to fit its time: the longest section loses a bar each round (the theme keeps 8, the return at least
-// 4, the others 2); if that's not enough, middle sections drop out. The song keeps its order and its ending.
-function fitPlan(plan, sec, bpb){
-  const p = plan.map(x => x.slice()), maxBars = Math.max(1, Math.floor(sec * S.bpm / 60 / bpb)), bars = () => p.reduce((a, x) => a + x[2], 0);
-  const min = i => i === 0 ? Math.min(8, p[0][2]) : i === p.length - 1 ? 4 : 2;   // the 8-bar theme stays whole
+const KINDS = {
+  intro: { name: "Intro", at: "home", mode: "maj", fl: 0, hp: "arp", st: "none", bs: "none", dyn: 0.7 },
+  A:     { name: "Theme", at: "home", mode: "maj", fl: 2, hp: "arp", st: "late", bs: "walk", dyn: 0.84, mel: "A" },
+  A2:    { name: "Theme", at: "home", mode: "maj", fl: 2, hp: "arp", st: "pad", bs: "walk", dyn: 0.88, mel: "A" },
+  B:     { name: "Second theme", at: "far", mode: "min", fl: 2, hp: "arp", st: "stab", bs: "late", dyn: 0.95, mel: "B", gliss: 1 },
+  hush:  { name: "Hush", at: "far", mode: "min", fl: 0, hp: "sparse", st: "pad", bs: "pedal", dyn: 0.62, pedal: 7 },
+  call:  { name: "Call", at: "home", mode: "maj", fl: "call", hp: "arp", st: "pad", bs: "lateWalk", dyn: 0.82, cresc: 1 },
+  rise:  { name: "Rise", at: "far", mode: "min", fl: 2, hp: "roll", st: "pad", bs: "run", dyn: 0.95, mel: "C" },
+  Af:    { name: "Theme, full", at: "home", mode: "maj", fl: 3, hp: "arp", st: "stab", bs: "walk", dyn: 1, mel: "A", gliss: 1 },
+  outro: { name: "Ending", at: "home", mode: "maj", fl: "tag", hp: "arp", st: "pad", bs: "half", dyn: 0.8, end: 1 },
+};
+const MAX_SEC = 95, PLAN_SEC = [90, 60, 30];   // the length menu: about 1½ minutes, 1 minute, 30 seconds, then 16 and 8 bars
+// Picks the song's form and fits it to its time (fewer sections at slow tempos, an extra one at fast tempos).
+function buildForm(rc, lenIdx, bpb){
+  const lastBars = (txt, n) => txt.split("|").slice(-n).join("|");
+  if (lenIdx === 3) return [["A", 8], ["Af", 8]];                // 16 and 8 bars: the theme alone, loops cleanly
+  if (lenIdx === 4) return [["A", 8]];
+  const maxBars = Math.max(8, Math.floor((PLAN_SEC[lenIdx] || 90) * S.bpm / 60 / bpb));
+  const street = (S.style | 0) === 0, bridge = pickW(rc, [["hush", street ? 1.2 : 1], ["call", street ? 1.2 : 0.8], ["rise", 1]]);
+  const T = pickW(rc, [
+    [["intro", "A", "B", "A2", bridge, "Af", "outro"], 3],
+    [["intro", "A", "A2", "B", "Af", "outro"], 2],
+    [["intro", "A", "B", bridge, "Af", "outro"], 1.5],
+    [["intro", "A", "B", "A2", "B", "Af", "outro"], 1.2],
+    [["intro", "A", bridge, "A2", "B", "Af", "outro"], 1],
+  ]).slice();
+  const len = { intro: 2 + ri(rc, 3), outro: 2 + ri(rc, 2), A: 8, A2: 8, Af: 8, B: 8, hush: 4, call: 4 + 2 * ri(rc, 2), rise: 4 };
+  const bars = () => T.reduce((a, k) => a + len[k], 0);
+  if (lenIdx === 2){ T.length = 0; T.push("intro", "A", "outro"); len.intro = 1 + ri(rc, 2); len.outro = 2; }
+  // too long: shorter intro and ending, then the bridge and theme repeats drop out (the second theme stays), then themes halve
+  const count = k => T.filter(x => x === k).length, body = () => T.filter(x => x !== "intro" && x !== "outro").length;
+  const dropOne = () => {
+    for (const k of [bridge, "A2", "B"]){ const i = T.lastIndexOf(k); if (i > 0 && (k !== "B" || count("B") > 1 || body() > 2) && body() > 2){
+      const t2 = T.slice(); t2.splice(i, 1); if (t2.some((x, j) => x === "B" && t2[j + 1] === "B")) continue;   // never two second themes in a row
+      T.splice(i, 1); return true; } }
+    return false; };
   while (bars() > maxBars){
-    let best = -1; p.forEach((x, i) => { if (x[2] > min(i) && (best < 0 || x[2] > p[best][2] || (x[2] === p[best][2] && min(i) === 2))) best = i; });
-    if (best >= 0){ p[best][2]--; continue; }
-    if (p.length > 2){ p.splice(p.length - 2, 1); continue; }
+    if (len.intro > 2){ len.intro--; continue; }
+    if (len.outro > 2){ len.outro--; continue; }
+    if (dropOne()) continue;
+    if (len.intro > 1){ len.intro--; continue; }
+    if (len.A > 4){ len.A = len.A2 = len.Af = len.B = 4; continue; }
+    if (T.includes("intro")){ T.splice(T.indexOf("intro"), 1); continue; }
     break;
   }
-  return p;
+  // room to spare (fast tempos, 3/4): more rounds of the second theme and the theme, then a bridge, before the full theme
+  if (lenIdx <= 1){
+    let add = 0;
+    while (bars() + len.B <= maxBars && add < 4){ const i = T.indexOf("Af"), k = T[i - 1] === "B" ? "A2" : "B";   // never two of the same in a row
+      T.splice(i, 0, k); add++; }
+    if (!T.includes(bridge) && bars() + len[bridge] <= maxBars) T.splice(T.indexOf("Af"), 0, bridge);
+    while (bars() + 1 <= maxBars && len.intro < 4){ len.intro++; }
+  }
+  return T.map(k => [k, len[k]]);
 }
+
 /* ---------- sounds ----------
    o: oscillators [wave, ratio, gain]; u: unison voices; dt: detune cents; a/d/s/r: envelope (s); c: filter cutoff Hz,
    ce: cutoff after the decay; q; fm: [ratio, index, decay s]; vib: [rate Hz, cents]; trem: [rate, depth]; rv: reverb send;
@@ -166,28 +201,39 @@ function generate(){
   const bpb = S.sig === 3 ? 3 : 4, SL = 4, barSl = bpb * SL, half = 8;   // 16th-note slots
   const style = S.style | 0, vary = Math.min(1, S.vary + (style === 3 ? 0.3 : 0));
   const home = S.key, far = (S.key + JOURNEYS[S.jour][1] + 12) % 12;
-  const plan = fitPlan(PLANS[Math.max(0, Math.min(PLANS.length - 1, S.len | 0))], Math.min(MAX_SEC, PLAN_SEC[S.len | 0] || MAX_SEC), bpb);
-  // ---- chords bar by bar
-  const bars = [], secs = [];
+  const lenIdx = Math.max(0, Math.min(LENGTHS.length - 1, S.len | 0)), form = buildForm(rc, lenIdx, bpb);
+  const hasEnd = form[form.length - 1][0] === "outro";
+  // ---- chords: one progression per kind of section, so every return of the theme has the same chords
   const themeMode = vary < 0.2 ? "maj" : pickW(rc, [["maj", 0.6], ["lyd", 0.2 + vary * 0.2], ["mix", 0.2 + vary * 0.2]]);
-  for (const [sk, from, nb] of plan){
-    const sec = SECTIONS[sk], key = sec.at === "home" ? home : far;
-    const useFile = rc() >= vary * 0.75;
-    let prog = parseProg(useFile ? sec.file : sec.alt[ri(rc, sec.alt.length)]);
-    prog = prog.map(bar => bar.map(([s, q]) => {              // a few chords swap to their relatives
-      if (rc() < vary * 0.12) return q === "M" ? [(s + 9) % 12, "m"] : [(s + 3) % 12, "M"];
+  const street = style === 0, progs = {};
+  const choose = fam => { const bank = BANK[fam], fileW = street ? 3 : 1;
+    let txt = bank[pickW(rc, bank.map((_, i) => [i, (fam === "A" && i === 0) || (fam === "B" && i < 2) ? fileW * (1.2 - vary) : 1]))];
+    let prog = parseProg(txt);
+    prog = prog.map((bar, bi) => bar.map(([s, q]) => {     // with more Variation a few chords swap to their relatives
+      if (bi < prog.length - 1 && rc() < vary * 0.1) return q === "M" ? [(s + 9) % 12, "m"] : [(s + 3) % 12, "M"];
       return [s, q];
     }));
-    const mode = sk === "theme" ? themeMode : sec.mode;
-    secs.push({ sk, name: sec.name, bar0: bars.length, n: nb });
+    return prog; };
+  const famOf = k => k === "A2" || k === "Af" ? "A" : k;
+  const bars = [], secs = [];
+  for (const [k, nb] of form){
+    const fam = famOf(k), def = Object.assign({}, KINDS[k]), key = def.at === "home" ? home : far;
+    if (!progs[fam]) progs[fam] = choose(fam);
+    let prog = progs[fam];
+    if (fam === "intro" || fam === "outro") prog = prog.slice(-nb);
+    if (k === "intro"){ if (rc() < 0.45) def.st = "pad"; if (rc() < 0.4) def.bs = "half"; if (rc() < 0.3) def.hp = "roll"; }
+    if (k === "outro" && rc() < 0.3) def.fl = 0;           // sometimes the harp and strings finish alone
+    if (k === "B" && street && rc() < 0.6) def.fl = 3;      // the file's Full street: the busiest flute, with a second flute
+    const mode = famOf(k) === "A" || k === "intro" || k === "outro" ? themeMode : def.mode;
+    secs.push({ sk: k, name: def.name, bar0: bars.length, n: nb, def });
     for (let b = 0; b < nb; b++){
-      const src = prog[(from + b) % prog.length];
+      const src = prog[b % prog.length];
       const ch = src.map(([s, q], i) => ({ root: (key + s) % 12, q, at: src.length > 1 ? (i ? half : 0) : 0, len: src.length > 1 ? (i ? barSl - half : half) : barSl }));
-      bars.push({ sk, sec, key, mode, ch, inSec: b, secLen: nb, secIdx: secs.length - 1, pedal: sec.pedal != null ? (key + sec.pedal) % 12 : null });
+      bars.push({ sk: k, sec: def, key, mode, ch, inSec: b, secLen: nb, secIdx: secs.length - 1, pedal: def.pedal != null ? (key + def.pedal) % 12 : null });
     }
   }
   const last = bars[bars.length - 1];
-  if (plan.length > 1){ const k = last.key; last.ch = [{ root: k, q: last.mode === "maj" ? "M" : "m", at: 0, len: barSl }]; }   // ends at home
+  if (hasEnd){ const k = last.key; last.ch = [{ root: k, q: last.mode === "maj" || last.mode === "lyd" || last.mode === "mix" ? "M" : "m", at: 0, len: barSl }]; }   // ends at home
   const nb = bars.length, total = nb * bpb, notes = [];
   const chordAt = slot => { const b = bars[Math.min(nb - 1, Math.floor(slot / barSl))], o = slot % barSl; let c = b.ch[0]; for (const x of b.ch) if (o >= x.at) c = x; return { b, c }; };
   // a scale for each chord: the section's mode if the chord belongs to it, else the chord's own (Ionian / Dorian)
@@ -213,7 +259,7 @@ function generate(){
     if (mode === "lateWalk") m = b.inSec < 1 ? "none" : "walk";
     if (gentle && (m === "walk" || m === "run")) m = "half";
     if (lively && m === "half") m = "walk";
-    if (bi === nb - 1 && plan.length > 1) m = "end";
+    if (bi === nb - 1 && hasEnd) m = "end";
     for (const c of b.ch){
       const s0 = bi * barSl + c.at, steps = c.len / 2;     // 8th notes
       const rootPc = b.pedal != null ? b.pedal : c.root;
@@ -262,7 +308,7 @@ function generate(){
   const harpFig = pickW(r, [[[0,1,2,3,4,3,2,1], 1.2], [[0,2,1,3,2,4,3,1], 1], [[0,1,2,3,2,4,3,2], 0.8], [[0,2,4,2,3,1,2,1], 0.6]]);
   for (let bi = 0; bi < nb; bi++){
     const b = bars[bi], dyn = dynAt(b); let m = b.sec.hp;
-    if (bi === nb - 1 && plan.length > 1) m = "roll";
+    if (bi === nb - 1 && hasEnd) m = "roll";
     for (const c of b.ch){
       const s0 = bi * barSl + c.at, t = pcs(c.root, c.q);
       let low = 48; while (low % 12 !== c.root) low++;
@@ -275,7 +321,7 @@ function generate(){
         const p = tones[fig[j % fig.length]];
         add(1, s0 + i, step * 2.5, p, ((i % 8 === 0 ? 66 : 54) + ri(r, 7) - 3) * dyn);
       }
-      if (vary > 0.3 && b.inSec === 0 && c.at === 0 && bi > 0 && (b.sk === "full" || b.sk === "ret") && r() < 0.7){   // a harp glissando into the section
+      if (vary > 0.3 && b.inSec === 0 && c.at === 0 && bi > 0 && b.sec.gliss && r() < 0.7){   // a harp glissando into the section
         const sc = scaleOf(b, c); let p = tones[2] + 12; const run = [];
         for (let i = 0; i < 8; i++){ p--; while (!sc.includes(((p % 12) + 12) % 12)) p--; run.unshift(p); }
         run.forEach((q, i) => add(1, s0 - 4 + i * 0.5, 1, q, 40 + i * 3));
@@ -302,16 +348,14 @@ function generate(){
     const steps = []; for (let i = 0; i < 40; i++) steps.push(pickW(r, STEPS));
     return { cells: out, steps };
   };
-  let prevMel = 81, lastNote = null;
+  let prevMel = 74 + ri(r, 9), lastNote = null;   // each song's melody starts somewhere new
   const melNotes = [];
   const inScale = (p, sc) => sc.includes(((p % 12) + 12) % 12);
   const stepIn = (p, n, sc) => { let q = p; const dir = Math.sign(n); for (let i = 0; i < Math.abs(n); i++){ q += dir; while (!inScale(q, sc)) q += dir; } return q; };
   const snapChord = (p, c) => { const t = pcs(c.root, c.q); let best = p, bd = 99; for (let q = p - 4; q <= p + 4; q++) if (t.includes(((q % 12) + 12) % 12) && Math.abs(q - p) < bd){ bd = Math.abs(q - p); best = q; } return best; };
   const LO = 72, HI = 93;
-  for (const sec of secs){
-    const s = SECTIONS[sec.sk]; let lvl = s.fl;
-    if (lvl === 0) { lastNote = null; continue; }
-    if (gentle && lvl === 3) lvl = 2;
+  // one section's melody, written into `out`
+  const writeMelody = (sec, lvl, out) => {
     const phBars = 2, phBeats = phBars * bpb;
     const nPh = Math.ceil(sec.n / phBars);
     let A = null, Bm = null;
@@ -353,15 +397,53 @@ function generate(){
         const strong = e.slot % 8 === 0 || e.len >= 4;
         if (strong) p = snapChord(p, c);
         if (!inScale(p, sc)) p = stepIn(p, 1, sc);
-        if (i === real.length - 1 && finalPh){ const t = pcs(c.root, c.q); const targets = sec.sk === "ret" || bars[sec.bar0 + sec.n - 1] === last ? [t[0]] : [t[0], t[1]];
+        if (i === real.length - 1 && finalPh){ const t = pcs(c.root, c.q); const targets = sec.def.mel === "A" || bars[sec.bar0 + sec.n - 1] === last ? [t[0]] : [t[0], t[1]];
           let best = p, bd = 99; for (let q = p - 12; q <= p + 12; q++) if (q >= LO && q <= HI && targets.includes(((q % 12) + 12) % 12) && Math.abs(q - p) < bd){ bd = Math.abs(q - p); best = q; } p = best; }
         while (p > HI + 1) p -= 12; while (p < LO - 2) p += 12;
         const accent = e.slot % barSl === 0 ? 8 : e.slot % 4 === 0 ? 3 : -3;
         const v = (64 + accent + Math.min(10, e.len) + ri(r, 7) - 3) * dynAt(b);
-        melNotes.push({ slot: e.slot, len: Math.min(e.len, nb * barSl - e.slot), p, v, sc, c, lvl });
+        out.push({ slot: e.slot, len: Math.min(e.len, nb * barSl - e.slot), p, v, sc, c, lvl, x: r() });
       });
       prevMel = p;
     }
+  };
+  // every section: the theme's melody is written the first time and played again note for note when the theme returns
+  const melCache = {};
+  for (const sec of secs){
+    let lvl = sec.def.fl;
+    if (lvl === 0){ lastNote = null; continue; }
+    if (gentle && lvl === 3) lvl = 2;
+    const base = sec.bar0 * barSl, dyn = dynAt(bars[sec.bar0]);
+    if (lvl === "tag"){                                    // the ending echoes the theme's first bar, then holds home
+      const A = melCache.A, endSlot = (sec.bar0 + sec.n - 1) * barSl;
+      if (A && sec.n >= 2){
+        for (const m of A.notes) if (m.off < barSl && base + m.off < endSlot){
+          const { b, c } = chordAt(base + m.off), sc = scaleOf(b, c);
+          let p = m.p; if (m.off % 8 === 0 || m.len >= 4) p = snapChord(p, c); if (!inScale(p, sc)) p = stepIn(p, 1, sc);
+          melNotes.push({ slot: base + m.off, len: Math.min(m.len, endSlot - base - m.off), p, v: m.v * 0.92, sc, c, lvl: 2, x: m.x });
+        }
+      }
+      const { b, c } = chordAt(endSlot), t = pcs(c.root, c.q); let best = 79, bd = 99;
+      for (let q = LO; q <= HI; q++) if (q % 12 === t[0] && Math.abs(q - prevMel) < bd){ bd = Math.abs(q - prevMel); best = q; }
+      melNotes.push({ slot: endSlot, len: barSl, p: best, v: 66 * dynAt(b), sc: scaleOf(b, c), c, lvl: 2, x: 1 });
+      continue;
+    }
+    const id = sec.def.mel;
+    if (id && melCache[id] && melCache[id].n === sec.n){
+      const M = melCache[id];
+      for (const m of M.notes){ const { b, c } = chordAt(base + m.off);
+        melNotes.push({ slot: base + m.off, len: m.len, p: m.p, v: m.v * dyn / M.dyn, sc: scaleOf(b, c), c, lvl, x: m.x }); }
+      prevMel = M.notes.length ? M.notes[M.notes.length - 1].p : prevMel;
+      continue;
+    }
+    const out = []; writeMelody(sec, lvl, out); melNotes.push(...out);
+    if (id) melCache[id] = { n: sec.n, dyn, notes: out.map(m => ({ off: m.slot - base, len: m.len, p: m.p, v: m.v, x: m.x })) };
+  }
+  // a pickup into the first theme: two quick notes climbing to its first note
+  const firstA = secs.find(x => x.def.mel === "A"), firstN = firstA && melNotes.find(m => m.slot === firstA.bar0 * barSl);
+  if (firstA && firstA.bar0 > 0 && firstN && r() < 0.6){
+    const { b, c } = chordAt(firstN.slot - 1), sc = scaleOf(b, c);
+    melNotes.push({ slot: firstN.slot - 4, len: 2, p: stepIn(firstN.p, -2, sc), v: 58, sc, c, lvl: 2, x: 1 }, { slot: firstN.slot - 2, len: 2, p: stepIn(firstN.p, -1, sc), v: 62, sc, c, lvl: 2, x: 1 });
   }
   // ornaments and the second flute, then legato marks
   const orn = S.orn * (lively ? 1.25 : gentle ? 0.6 : 1);
@@ -369,7 +451,7 @@ function generate(){
   for (let i = 0; i < melNotes.length; i++){
     const m = melNotes[i], nx = melNotes[i + 1], len = nx ? Math.min(m.len, nx.slot - m.slot) : m.len;
     const up = stepIn(m.p, 1, m.sc), dn = stepIn(m.p, -1, m.sc);
-    const x = r();
+    const x = m.x;                                         // the same ornaments every time a melody returns
     if (len >= 8 && x < 0.16 * orn){                       // trill: 32nds with the note above, then the note
       const tl = Math.min(len - 2, 3 + ri(r, 3)); let k = 0;
       for (let q = 0; q < tl; q += 0.5, k++) add(0, m.slot + q, 0.5, k % 2 ? up : m.p, m.v - (k % 2 ? 8 : 4), { o: 1, leg: k ? 1 : 0 });
