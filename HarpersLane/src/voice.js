@@ -77,11 +77,11 @@ function voice(B, n, t, dur){
     } else vg.gain.value = P.vib[1]; }
   if (wind){                             // breath noise: a chiff on tongued notes, a soft hiss under the tone
     const ns = ctx.createBufferSource(); ns.buffer = noiseBuf(ctx); ns.loop = true;
-    const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = Math.min(7000, f * 1.8); bp.Q.value = 0.9;
-    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 400;
-    const bg = ctx.createGain(), br = P.br * v, b1 = t + Math.max(dur, 0.03);
+    const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = Math.max(2400, Math.min(7000, f * 3)); bp.Q.value = 0.7;   // breath is airy hiss: kept high, so low notes never get a drum-like knock
+    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1500;
+    const bg = ctx.createGain(), br = P.br * v * (smp ? 0.5 * smp.buf.rms / 0.7 : 1), b1 = t + Math.max(dur, 0.03);   // a recording already breathes: just a touch more, matched to its loudness
     bg.gain.setValueAtTime(0, t);
-    if (!leg && !n.o){ bg.gain.linearRampToValueAtTime(br * 2.2, t + 0.012); bg.gain.setTargetAtTime(br * 0.45, t + 0.016, 0.04); }
+    if (!leg && !n.o){ bg.gain.linearRampToValueAtTime(br * 1.3, t + 0.022); bg.gain.setTargetAtTime(br * 0.45, t + 0.026, 0.05); }   // a soft "t" of air, not a click
     else bg.gain.linearRampToValueAtTime(br * 0.45, t + 0.04);
     bg.gain.cancelAndHoldAtTime ? bg.gain.cancelAndHoldAtTime(b1) : bg.gain.setValueAtTime(br * 0.45, b1);
     bg.gain.setTargetAtTime(0, b1, 0.03);
@@ -95,8 +95,8 @@ function voice(B, n, t, dur){
   P = MX.uni > 0 && !wind ? Object.assign({}, P, { dt: MX.det }) : P;
   const spread = k => U > 1 ? (k / (U - 1) - 0.5) * 2 * P.dt : 0;
   // a woodwind scoops up into a tongued note, and slides from the last note when it's played legato
-  const scoop = !wind || n.o ? 0 : leg ? Math.max(-500, Math.min(500, (n.leg - n.p) * 100)) : -P.sc * (0.6 + 0.4 * n.v / 127);
-  const bend = (param, det) => { if (!scoop) return; param.setValueAtTime(det + scoop, t); param.linearRampToValueAtTime(det, t + (leg ? 0.045 : 0.07)); };
+  const scoop = !wind || n.o ? 0 : leg ? Math.max(-80, Math.min(80, (n.leg - n.p) * 40)) : -P.sc * (0.6 + 0.4 * n.v / 127);
+  const bend = (param, det) => { if (!scoop) return; param.setValueAtTime(det + scoop, t); param.linearRampToValueAtTime(det, t + (leg ? 0.03 : 0.07)); };   // a slur only hints at the last note: a big fast slide sounds like a tom drum
   const osc = (freq, det, wave) => { const o = ctx.createOscillator(); if (wave instanceof PeriodicWave) o.setPeriodicWave(wave); else o.type = wave;
     o.frequency.value = freq; o.detune.value = det; bend(o.detune, det); if (vib) vib.vg.connect(o.detune); oscs.push(o); return o; };
   const path = E === 4 && wind ? 1 : E;  // on the String model, woodwinds play as additive air columns
@@ -105,9 +105,10 @@ function voice(B, n, t, dur){
     lp.frequency.cancelScheduledValues(t); lp.frequency.setValueAtTime(Math.min(9000, Math.max(3200, P.c * 2.4) * kt * velB), t);
     const sustain = wind || (!plucky && P.s >= 0.3), sb = smp.buf, hold = t + Math.max(dur, 0.02);
     for (let k = 0; k < U; k++){
-      const s0 = ctx.createBufferSource(); s0.buffer = sb; s0.playbackRate.value = 2 ** ((midi - smp.a) / 12);
+      const rate = 2 ** ((midi - smp.a) / 12), loops = sustain && sb.duration < dur * rate + 0.4;
+      const s0 = ctx.createBufferSource(); s0.buffer = loops ? sfLoopBuf(sb) : sb; s0.playbackRate.value = rate;
       if (s0.detune){ const det = spread(k); s0.detune.value = det; bend(s0.detune, det); if (vib) vib.vg.connect(s0.detune); }
-      if (sustain && sb.duration < dur * s0.playbackRate.value + 0.4){ s0.loop = true; s0.loopStart = sb.duration * 0.45; s0.loopEnd = sb.duration * 0.85; }
+      if (loops){ s0.loop = true; s0.loopStart = s0.buffer.lpA; s0.loopEnd = s0.buffer.lpB; }
       const g = ctx.createGain(); g.gain.value = 1 / U; s0.connect(g); g.connect(dest);
       s0.start(t + k * 0.006); s0.stop(end);
     }

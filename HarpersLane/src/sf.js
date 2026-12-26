@@ -46,6 +46,8 @@ function sfDecode(gm, data, a){
         const m = sfDec.createBuffer(1, buf.length, buf.sampleRate), o = m.getChannelData(0), L = buf.getChannelData(0), R = buf.getChannelData(1);
         for (let i = 0; i < o.length; i++) o[i] = (L[i] + R[i]) * 0.5;
         buf = m; }
+      const x = buf.getChannelData(0), i0 = Math.min(x.length - 1, Math.floor(buf.sampleRate * 0.3)), i1 = Math.min(x.length, Math.floor(buf.sampleRate * 1.3));
+      let q = 0; for (let i = i0; i < i1; i++) q += x[i] * x[i]; buf.rms = Math.sqrt(q / Math.max(1, i1 - i0)) || 0.1;   // how loud the recording plays, for the breath
       sfBuf.set(key, buf); return buf; });
 }
 const sfPitch = (P, p) => { let m = p + 12 * (P.oct || 0); if (m > 100) m -= 12; if (m < 26) m += 12; return m; };
@@ -76,4 +78,14 @@ function sfGet(gm, midi){
   const a = sfAnchor(d, midi); if (a == null) return null;
   const buf = sfBuf.get(gm + "|" + a);
   return buf ? { buf, a } : null;
+}
+// a long note holds by looping the middle of the recording; the loop's end is crossfaded into its start so it never clicks
+const sfLoops = new WeakMap();
+function sfLoopBuf(buf){
+  if (sfLoops.has(buf)) return sfLoops.get(buf);
+  const sr = buf.sampleRate, n = buf.length, A = Math.floor(n * 0.4), Bn = Math.floor(n * 0.85), X = Math.min(Math.floor(sr * 0.25), A, Math.floor((Bn - A) / 2));
+  const o = sfDec.createBuffer(1, n, sr), d = o.getChannelData(0); d.set(buf.getChannelData(0));
+  for (let i = 0; i < X; i++){ const w = i / X, a = Math.sqrt(1 - w), b = Math.sqrt(w); d[Bn - X + i] = d[Bn - X + i] * a + d[A - X + i] * b; }
+  o.lpA = A / sr; o.lpB = Bn / sr;
+  sfLoops.set(buf, o); return o;
 }
