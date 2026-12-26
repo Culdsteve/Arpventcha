@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1417">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Harper's Lane">
+<title>Harper's Lane</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="claude:search" content="Harper's Lane is a flute and harp song generator that runs in the browser. Roll the dice for a full town-street song in the style of an orchestral fantasy RPG: a flute melody with woodwind expression over harp arpeggios, strings and bass, with sections that change key and bring instruments in and out. Mixer with EQ, chorus, delay, reverb, compressor and limiter; save MIDI and MP3.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c1417;--panel:#132026;--panel2:#1a2b33;--line:#2e4a55;--ink:#eef3ee;--dim:#a9c0bd;--ember:#e0a93a;--ember2:#f3cf72;--blood:#e0434c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 60% at 50% 0%,#16303a 0%,var(--bg) 60%) fixed,var(--bg);color:var(--ink);font:17px/1.45 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+main{max-width:1100px;margin:0 auto;padding:14px max(16px,3vw) 40px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+h1{font:700 clamp(32px,7vw,48px)/1.05 Cinzel,serif;margin:0;color:var(--ember2);text-shadow:0 2px 0 #000,0 0 24px rgba(243,207,114,.35)}
+.sub{color:var(--dim);margin:2px 0 0}
+#name{font:600 clamp(19px,4.2vw,26px)/1.15 Cinzel,serif;color:var(--ink);margin:0;text-align:right}
+#meta{color:var(--dim);font-size:15px;text-align:right}
+.roll{position:relative;background:#081014;border:2px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:inset 0 0 40px rgba(0,0,0,.7),0 8px 30px rgba(0,0,0,.5)}
+canvas{display:block;width:100%;height:clamp(240px,42vh,430px)}
+.transport{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+#dice,#both{grid-column:span 2}
+#endless[aria-pressed=true],#fade[aria-pressed=true]{background:linear-gradient(#f3cf72,#c98d22);color:#14100a;border-color:#f3cf72}
+#count{color:var(--dim);font-size:14px;text-align:right}
+.mixgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+.strip{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.strip h3{font:700 16px/1.2 Cinzel,serif;color:var(--ember2);margin:2px 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.strip h3 button{min-height:36px;font-size:14px;padding:0 12px;font-family:inherit}
+.strip h3 button[aria-pressed=true]{background:linear-gradient(#f3cf72,#c98d22);color:#14100a;border-color:#f3cf72}
+.strip .row label{margin:0}
+.strip input[type=range]{height:36px}
+.strip select{min-height:42px;font-size:16px}
+#mixReset{min-height:44px;font-size:16px;margin-top:12px;padding:0 16px}
+button,select,input{font:inherit;color:var(--ink)}
+button{min-height:56px;border-radius:12px;border:1px solid var(--line);background:linear-gradient(#21363f,#15242b);font-weight:700;font-size:19px;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(1px)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--ember2);outline-offset:2px}
+#play.on{background:linear-gradient(#f3cf72,#c98d22);color:#14100a;border-color:#f3cf72}
+#dice{background:linear-gradient(#f3cf72,#b8801c);color:#14100a;border-color:#f3cf72;font-family:Cinzel,serif;font-size:20px}
+#save,#mp3,#both{background:linear-gradient(#1f3a40,#162a30)}
+button:disabled{opacity:.55}
+.ico{display:inline-block;vertical-align:-3px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px 14px}
+label{display:block;font-weight:700;color:var(--dim);font-size:15px;margin-bottom:5px}
+select,input[type=number]{width:100%;min-height:50px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:0 12px;font-size:18px}
+input[type=range]{width:100%;height:44px;accent-color:var(--ember)}
+.bpm{display:grid;grid-template-columns:56px 1fr 56px;gap:8px}
+.bpm button{min-height:50px;font-size:24px}
+.bpm input{text-align:center}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.val{color:var(--ember2);font-weight:700}
+.toggle{display:flex;gap:8px}
+.toggle button{flex:1;min-height:50px;font-size:17px}
+.toggle button[aria-pressed=true]{background:linear-gradient(#f3cf72,#c98d22);color:#14100a;border-color:#f3cf72}
+.parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}.part{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.part h3{font:700 16px/1.2 Cinzel,serif;margin:2px 0 8px;display:flex;align-items:center;gap:8px}.part h3 i{width:12px;height:12px;border-radius:3px;display:inline-block}.part .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.how{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;margin:12px 0 6px}
+.how span{text-align:center;padding:8px 0;border-radius:6px;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden}
+.how .n{background:#e0a93a;color:#14100a}.how .e{background:#f3cf72;color:#14100a}.how .p{background:#16262d;color:var(--dim);border:1px dashed var(--line)}
+p.note{color:var(--dim);margin:6px 0 0;font-size:15px}
+#msg{min-height:1.4em;color:var(--ember2);font-weight:700;margin:4px 0 10px}
+h2{font:700 22px/1.1 Cinzel,serif;color:var(--ember2);margin:22px 0 10px}
+a{color:var(--ember2)}
+@media(max-width:560px){.transport{grid-template-columns:1fr 1fr}#dice,#both{grid-column:1/-1}#name,#meta,#count{text-align:left}header{align-items:flex-start}}
+@media(prefers-reduced-motion:reduce){button:active{transform:none}}
+</style>
+<body>
+<main>
+<header>
+  <div><h1>Harper's Lane</h1><p class="sub">Flute, harp and strings songs for a busy town street</p></div>
+  <div><p id="name">Rolling…</p><div id="meta"></div><div id="count"></div></div>
+</header>
+
+<div class="roll"><canvas id="cv" aria-label="Piano roll of the current song"></canvas></div>
+
+<div class="transport">
+  <button id="play" aria-pressed="false"><svg class="ico" width="20" height="20" viewBox="0 0 20 20"><path d="M5 3l12 7-12 7z" fill="currentColor"/></svg> Play</button>
+  <button id="stop"><svg class="ico" width="18" height="18" viewBox="0 0 18 18"><rect x="2" y="2" width="14" height="14" rx="2" fill="currentColor"/></svg> Stop</button>
+  <button id="prev" aria-label="Previous creation">◀ Previous</button>
+  <button id="next" aria-label="Next creation">Next ▶</button>
+  <button id="dice">Roll the dice</button>
+  <button id="fade" aria-pressed="false">Fade out</button>
+  <button id="endless" aria-pressed="false">∞ Endless</button>
+  <button id="save">Save MIDI</button>
+  <button id="mp3">Save MP3</button>
+  <button id="both">Save MIDI + MP3</button>
+</div>
+<div id="msg" role="status"></div>
+
+<div class="panel">
+  <div class="grid">
+    <div><label for="style">Style</label><select id="style"></select></div>
+    <div><label for="key">Home key</label><select id="key"></select></div>
+    <div><label for="jour">Key journey (middle sections)</label><select id="jour"></select></div>
+    <div><label for="len">Song length</label><select id="len"></select></div>
+    <div><label for="reps">Endless: each creation plays</label><select id="reps"><option value="1">Once</option><option value="2">2 times</option><option value="3">3 times</option><option value="4">4 times</option></select></div>
+    <div><label for="sig">Time signature</label><select id="sig"><option value="4">4/4</option><option value="3">3/4</option></select></div>
+    <div><label for="bpm">Tempo (bpm)</label><div class="bpm"><button id="bpmDn" aria-label="Slower">−</button><input id="bpm" type="number" min="60" max="160" value="115" inputmode="numeric"><button id="bpmUp" aria-label="Faster">+</button></div></div>
+    <div><div class="row"><label for="vary">Variation</label><span class="val" id="varyV"></span></div><input id="vary" type="range" min="0" max="1" step="0.05" value="0.5"></div>
+    <div><div class="row"><label for="dens">Flute activity</label><span class="val" id="densV"></span></div><input id="dens" type="range" min="0" max="1" step="0.05" value="0.6"></div>
+    <div><div class="row"><label for="orn">Flute ornaments</label><span class="val" id="ornV"></span></div><input id="orn" type="range" min="0" max="1" step="0.05" value="0.5"></div>
+    <div><label>New chords, same everything else</label><button id="newChords" style="width:100%;min-height:50px">New chords</button></div>
+    <div><label>New notes, same settings</label><button id="again" style="width:100%;min-height:50px">New song</button></div>
+  </div>
+</div>
+
+<h2>Instruments</h2>
+<div class="panel"><div class="parts" id="parts"></div>
+  <div class="toggle" style="margin-top:12px"><button id="rndFlute">Random flute</button><button id="rndAll">Shuffle all sounds</button></div></div>
+
+<h2>Mixer</h2>
+<div class="panel" id="mixer"></div>
+<p class="note">Changes are heard straight away. The mixer applies to every creation, Endless and saved MP3s.</p>
+
+<h2>How every song is built</h2>
+<p class="note">Modelled on a flute MIDI transcription of a town-street theme from an orchestral fantasy RPG score: about 115 bpm, 46 bars in seven sections. Each section changes key and brings the instruments in and out the way the file does.</p>
+<div class="how" aria-hidden="true" style="grid-template-columns:repeat(46,minmax(0,1fr));font-size:12px">
+<span class="n" style="grid-column:span 8">Theme</span><span class="e" style="grid-column:span 4">Turn</span><span class="n" style="grid-column:span 12">Full street</span><span class="e" style="grid-column:span 3">Rise</span><span class="p" style="grid-column:span 4">Hush</span><span class="e" style="grid-column:span 6">Call</span><span class="n" style="grid-column:span 9">Return</span></div>
+<p class="note"><b>Theme</b>: the flute sings a few long notes over flowing harp and a bouncing bass while the chords climb through bright keys and land home. <b>Turn</b>: the bass runs and the music slides to a far key (a tritone away, as in the file). <b>Full street</b>: strings play chords on every beat, the bass drops out and then returns, and the flute is at its busiest, with a second flute in harmony. <b>Rise</b>: a running bass builds up. <b>Hush</b>: the flute rests over a quiet pedal note. <b>Call</b>: the flute calls with repeated notes over a two-chord vamp that leads home. <b>Return</b>: back home in a Dorian minor, everyone plays, and it ends on the home chord.</p>
+<p class="note">All notes sit on a 16th-note grid. Melodies are built from short motifs that repeat, answer and move with the chords. The flute plays with woodwind expression: a breathy start, a small scoop up into the note, legato slides, a swell on long notes, and vibrato that starts a moment after the note. Ornaments add grace notes, mordents and trills. Variation and New chords change the chords while keeping the file's form.</p>
+<p class="note"><b>SoundFont</b> (the synth type every part starts on) plays real recorded instruments from the free General MIDI FluidR3 SoundFont: each sound uses its instrument (flute, harp, strings, contrabass…) with the same breath, scoop, vibrato and softening on top. The samples load the first time you play a sound, then work offline. Songs never run past two minutes; slow tempos take a shorter cut of the song.</p>
+
+<h2>Full app</h2>
+<p class="note">Add this page to your Home Screen (Share, then Add to Home Screen) to use it like an app, even offline. It keeps playing with the screen off, with play, pause, previous and next on the lock screen. Endless keeps making new songs; Previous and Next step back and forth through everything you have made.</p>
+</main>
+
+<script>
+{
