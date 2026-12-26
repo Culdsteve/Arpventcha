@@ -29,7 +29,7 @@ h1{font:700 clamp(32px,7vw,48px)/1.05 Cinzel,serif;margin:0;color:var(--ember2);
 .roll{position:relative;background:#081014;border:2px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:inset 0 0 40px rgba(0,0,0,.7),0 8px 30px rgba(0,0,0,.5)}
 canvas{display:block;width:100%;height:clamp(240px,42vh,430px)}
 .transport{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
-#dice,#both{grid-column:span 2}
+#dice{grid-column:span 2}
 #endless[aria-pressed=true],#fade[aria-pressed=true]{background:linear-gradient(#f3cf72,#c98d22);color:#14100a;border-color:#f3cf72}
 #count{color:var(--dim);font-size:14px;text-align:right}
 .mixgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
@@ -71,7 +71,7 @@ p.note{color:var(--dim);margin:6px 0 0;font-size:15px}
 #msg{min-height:1.4em;color:var(--ember2);font-weight:700;margin:4px 0 10px}
 h2{font:700 22px/1.1 Cinzel,serif;color:var(--ember2);margin:22px 0 10px}
 a{color:var(--ember2)}
-@media(max-width:560px){.transport{grid-template-columns:1fr 1fr}#dice,#both{grid-column:1/-1}#name,#meta,#count{text-align:left}header{align-items:flex-start}}
+@media(max-width:560px){.transport{grid-template-columns:1fr 1fr}#dice{grid-column:1/-1}#name,#meta,#count{text-align:left}header{align-items:flex-start}}
 @media(prefers-reduced-motion:reduce){button:active{transform:none}}
 </style>
 <body>
@@ -89,6 +89,7 @@ a{color:var(--ember2)}
   <button id="prev" aria-label="Previous creation">◀ Previous</button>
   <button id="next" aria-label="Next creation">Next ▶</button>
   <button id="dice">Roll the dice</button>
+  <button id="rndAll">Shuffle instruments</button>
   <button id="fade" aria-pressed="false">Fade out</button>
   <button id="endless" aria-pressed="false">∞ Endless</button>
   <button id="save">Save MIDI</button>
@@ -116,7 +117,7 @@ a{color:var(--ember2)}
 
 <h2>Instruments</h2>
 <div class="panel"><div class="parts" id="parts"></div>
-  <div class="toggle" style="margin-top:12px"><button id="rndFlute">Random flute</button><button id="rndAll">Shuffle all sounds</button></div></div>
+  <div class="toggle" style="margin-top:12px"><button id="rndFlute">Random flute</button></div></div>
 
 <h2>Mixer</h2>
 <div class="panel" id="mixer"></div>
