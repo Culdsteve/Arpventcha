@@ -3,7 +3,7 @@ function newName(){ const r = rng(S.seed ^ 0x5bd1e995); const a = W1[ri(r,W1.len
   return ri(r, 2) ? `${c} of the ${a} ${b}` : `${a} ${b} ${c}`; }
 function metaText(){
   const secs = clip.total * 60 / S.bpm, j = JOURNEYS[S.jour][1];
-  return `${KEYS[S.key]} home${j ? " · " + KEYS[clip.far] + " middle" : ""} · ${S.bpm} bpm · ${clip.bars} bars · ${secs >= 60 ? Math.floor(secs / 60) + ":" + String(Math.round(secs % 60)).padStart(2, "0") : Math.round(secs) + " s"}`;
+  return `${KEYS[S.key]} home${j ? " · " + KEYS[clip.far] + " middle" : ""} · ${clip.meter.split(" ")[0]} · ${clip.feel} · ${S.bpm} bpm · ${clip.bars} bars · ${secs >= 60 ? Math.floor(secs / 60) + ":" + String(Math.round(secs % 60)).padStart(2, "0") : Math.round(secs) + " s"}`;
 }
 function rebuild(keepName){
   clip = generate();
@@ -17,7 +17,7 @@ function syncUI(){
   for (const k of ["key","style","jour","len"]) $(k).value = S[k];
   for (let k = 0; k < 4; k++){ $("inst" + k).value = S.inst[k]; $("eng" + k).value = S.eng[k]; }
   $("vary").value = S.vary; $("varyV").textContent = Math.round(S.vary * 100) + "%";
-  $("sig").value = S.sig; $("bpm").value = S.bpm; $("dens").value = S.dens; $("orn").value = S.orn;
+  $("sig").value = S.sig; $("feel").value = S.feel | 0; $("bpm").value = S.bpm; $("dens").value = S.dens; $("orn").value = S.orn;
   syncMixer();
   $("reps").value = S.reps; $("endless").setAttribute("aria-pressed", !!S.endless); $("fade").setAttribute("aria-pressed", !!S.fadeEnd);
 }

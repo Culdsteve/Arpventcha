@@ -7,6 +7,18 @@ const JOURNEYS = [["A tritone away (as in the file)", 6], ["Up a minor 3rd", 3],
   ["Down a major 3rd", -4], ["Up a 4th", 5], ["Down a step", -2], ["Stays home", 0]];
 const LENGTHS = ["About 1½ minutes (intro, themes, ending)", "About 1 minute", "About 30 seconds", "16 bars (loops)", "8 bars (loops)"];
 const PARTS = ["Flute", "Harp", "Strings", "Bass"];
+// Time signatures: each bar is a row of beat groups in 16th notes (4 = a quarter, 6 = a dotted quarter); half = where a
+// bar's second chord starts; num/den for the MIDI file. Tempo (bpm) always counts quarter notes.
+const METERS = {
+  4: { n: "4/4", g: [4, 4, 4, 4], half: 8, num: 4, den: 2 },   3: { n: "3/4", g: [4, 4, 4], half: 8, num: 3, den: 2 },
+  2: { n: "2/4", g: [4, 4], half: 4, num: 2, den: 2 },         6: { n: "6/8", g: [6, 6], half: 6, num: 6, den: 3 },
+  9: { n: "9/8", g: [6, 6, 6], half: 12, num: 9, den: 3 },     12: { n: "12/8", g: [6, 6, 6, 6], half: 12, num: 12, den: 3 },
+  5: { n: "5/4 (3+2)", g: [4, 4, 4, 4, 4], half: 12, num: 5, den: 2 }, 7: { n: "7/8 (2+2+3)", g: [4, 4, 6], half: 8, num: 7, den: 3 },
+  10: { n: "5/8 (2+3)", g: [4, 6], half: 4, num: 5, den: 3 },  11: { n: "7/4 (4+3)", g: [4, 4, 4, 4, 4, 4, 4], half: 16, num: 7, den: 2 },
+};
+const METER_ORDER = [4, 3, 2, 6, 9, 12, 5, 7, 10, 11];
+// Rhythm feels: each picks how the melody moves and how harp, bass and strings play
+const FEELS = ["Lyrical (long notes)", "Flowing", "Dotted (lilting)", "Syncopated", "Dance"];
 const PART_COLOR = ["#f3cf72", "#5fd0c0", "#c49be8", "#6f9bf0"];
 const ENGINES = ["Classic", "Additive", "FM", "Granular", "String model", "SoundFont"];
 const MODES = { maj: [0,2,4,5,7,9,11], lyd: [0,2,4,6,7,9,11], mix: [0,2,4,5,7,9,10], min: [0,2,3,5,7,8,10], dor: [0,2,3,5,7,9,10], hmin: [0,2,3,5,7,8,11] };
@@ -178,7 +190,8 @@ const W2 = ["Street","Square","Lane","Bridge","Gate","Row","Fountain","Quarter",
 const W3 = ["Air","Reel","Dance","Song","Serenade","Promenade","Carol","Round","Pavane","Jig","Ballad","Morning","Stroll","Festival"];
 
 const fill = (id, arr) => $(id).innerHTML = arr.map((v,i) => `<option value="${i}">${v}</option>`).join("");
-fill("key", KEYS); fill("style", STYLES); fill("jour", JOURNEYS.map(j => j[0])); fill("len", LENGTHS);
+fill("key", KEYS); fill("style", STYLES); fill("jour", JOURNEYS.map(j => j[0])); fill("len", LENGTHS); fill("feel", ["Surprise me (every song different)", ...FEELS]);
+$("sig").innerHTML = METER_ORDER.map(k => `<option value="${k}">${METERS[k].n}</option>`).join("");
 const soundOptions = () => [...new Set(SOUNDS.map(x => x.cat))].map(cat => `<optgroup label="${cat}">` +
   SOUNDS.map((x, i) => x.cat === cat ? `<option value="${i}">${x.n}</option>` : "").join("") + "</optgroup>").join("");
 $("parts").innerHTML = PARTS.map((p, k) => `<div class="part"><h3><i style="background:${PART_COLOR[k]}"></i>${p}</h3><div class="two">
@@ -186,7 +199,7 @@ $("parts").innerHTML = PARTS.map((p, k) => `<div class="part"><h3><i style="back
   <div><label for="eng${k}">Synth type</label><select id="eng${k}">${ENGINES.map((e, i) => `<option value="${i}">${e}</option>`).join("")}</select></div></div></div>`).join("");
 
 let S = { key: 11, jour: 0, style: 0, len: 0, sig: 4, bpm: 115, inst: DEF_INST.slice(), eng: DEF_ENG.slice(), endless: false, reps: 1, fadeEnd: false,
-          mix: null, dens: 0.6, orn: 0.5, vary: 0.5, fx: true, seed: 12345, cseed: 777, name: "" };
+          mix: null, dens: 0.6, orn: 0.35, feel: 0, vary: 0.5, fx: true, seed: 12345, cseed: 777, name: "" };
 let clip = null;
 
 function rng(seed){ let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -198,8 +211,17 @@ const pcs = (root, q) => [root % 12, (root + (q === "m" ? 3 : 4)) % 12, (root + 
 /* ---------- the generator ---------- */
 function generate(){
   const r = rng(S.seed), rc = rng(S.cseed ^ 0x2545F491);
-  const bpb = S.sig === 3 ? 3 : 4, SL = 4, barSl = bpb * SL, half = 8;   // 16th-note slots
+  const MT = METERS[S.sig] || METERS[4], G = MT.g, SL = 4, barSl = G.reduce((a, x) => a + x, 0), bpb = barSl / SL, half = MT.half;   // 16th-note slots
+  const gStarts = G.map((_, i) => G.slice(0, i).reduce((a, x) => a + x, 0));   // where each beat group starts in a bar
+  const isGroupStart = o => gStarts.includes(((o % barSl) + barSl) % barSl);
   const style = S.style | 0, vary = Math.min(1, S.vary + (style === 3 ? 0.3 : 0));
+  // ---- the song's rhythm feel
+  const fi = S.feel > 0 ? Math.min(FEELS.length, S.feel) - 1
+           : pickW(r, [[0, 2 + (style === 2 ? 2 : 0)], [1, 2], [2, 1.6], [3, 1.2 + (style === 1 ? 1 : 0)], [4, 1.3 + (style === 1 ? 1.5 : 0)]]);
+  const FEEL = { fi,
+    bass: pickW(r, [[["half", 2], ["root5", 1.2]], [["walk8", 2], ["root5", 1.5]], [["lilt", 3], ["root5", 1]], [["sync", 3], ["walk8", 1]], [["root5", 3], ["lilt", 1]]][fi]),
+    harp: pickW(r, [[["broken", 2], ["arp8", 1.5]], [["arp8", 3], ["alberti", 1]], [["arp8", 2], ["alberti", 1.5], ["broken", 1]], [["alberti", 2], ["arp8", 1.5]], [["waltz", 3], ["alberti", 1]]][fi]),
+    str: pickW(r, [[["pad", 3], ["beats", 1]], [["beats", 2], ["pulse", 1]], [["after", 2], ["beats", 1.5]], [["after", 2], ["pulse", 1.5]], [["after", 3], ["beats", 1]]][fi]) };
   const home = S.key, far = (S.key + JOURNEYS[S.jour][1] + 12) % 12;
   const lenIdx = Math.max(0, Math.min(LENGTHS.length - 1, S.len | 0)), form = buildForm(rc, lenIdx, bpb);
   const hasEnd = form[form.length - 1][0] === "outro";
@@ -248,39 +270,53 @@ function generate(){
   const dynAt = b => b.sec.dyn * (b.sec.cresc ? 0.85 + 0.25 * b.inSec / Math.max(1, b.secLen - 1) : 1);
   const lively = style === 1, gentle = style === 2;
 
-  // ---- bass
+  // ---- bass: the song's bass feel, played on the meter's beat groups
   let prevBass = 40;
   const nearR = (pc, around) => { let best = 0, bd = 99; for (let p = 28; p <= 52; p++) if (p % 12 === pc && Math.abs(p - around) < bd){ bd = Math.abs(p - around); best = p; } return best; };
-  const bassPat = pickW(r, [[0, 1], [1, 1], [2, 0.6]]);
+  const groupsIn = (from, len) => { const g = []; gStarts.forEach((x, i) => { if (x >= from && x < from + len) g.push([x, Math.min(G[i], from + len - x)]); }); return g.length ? g : [[from, len]]; };
   for (let bi = 0; bi < nb; bi++){
-    const b = bars[bi], mode = b.sec.bs, dyn = dynAt(b);
-    let m = mode;
-    if (mode === "late") m = b.inSec < 4 ? "none" : "half";
-    if (mode === "lateWalk") m = b.inSec < 1 ? "none" : "walk";
+    const b = bars[bi], dyn = dynAt(b);
+    let m = b.sec.bs;
+    if (m === "late") m = b.inSec < 4 ? "none" : "half";
+    if (m === "lateWalk") m = b.inSec < 1 ? "none" : "walk";
     if (gentle && (m === "walk" || m === "run")) m = "half";
     if (lively && m === "half") m = "walk";
     if (bi === nb - 1 && hasEnd) m = "end";
+    if (m === "walk") m = FEEL.bass;
     for (const c of b.ch){
-      const s0 = bi * barSl + c.at, steps = c.len / 2;     // 8th notes
+      const s0 = bi * barSl + c.at;
       const rootPc = b.pedal != null ? b.pedal : c.root;
       const R = nearR(rootPc, Math.max(35, Math.min(45, prevBass))), F = R + 7 <= 52 ? R + 7 : R - 5, O = R + 12 <= 55 ? R + 12 : R;
       prevBass = R;
       if (m === "none") continue;
       if (m === "end"){ add(3, s0, c.len, R, 82 * dyn); add(3, s0, c.len, R - 12 >= 28 ? R - 12 : R, 60 * dyn); continue; }
-      if (m === "half"){ for (let i = 0; i < c.len; i += 8) add(3, s0 + i, 7, i % 16 ? F : R, (i ? 66 : 78) * dyn); continue; }
-      if (m === "pedal"){ const pat = [O, 0, R, 0, R, R, 0, R]; for (let i = 0; i < steps; i++) if (pat[i % 8]) add(3, s0 + i * 2, 1.7, pat[i % 8], (i % 4 ? 58 : 70) * dyn); continue; }
       const nextC = chordAt(s0 + c.len).c, nextR = nearR(b.pedal != null ? b.pedal : nextC.root, R);
-      const pats = [[R, O, F, O, R, O, F, O], [R, 0, O, F, R, 0, F, O], [R, F, O, F, R, F, O, F]];
-      for (let i = 0; i < steps; i++){
-        let p = pats[m === "run" ? 0 : bassPat][i % 8];
-        if (!p) continue;
-        if (m === "run" && i === steps - 1 && nextR !== R) p = nextR + (nextR > R ? -1 : 1) * (r() < 0.5 ? 1 : 2);   // leads into the next chord
-        add(3, s0 + i * 2, m === "run" ? 1.8 : 1.6, p, (i % 4 === 0 ? 80 : i % 2 ? 60 : 70) * dyn);
-      }
+      const grp = groupsIn(c.at, c.len), at = g => bi * barSl + g;
+      if (m === "pedal"){ const pat = [O, 0, R, 0, R, R, 0, R]; for (let i = 0; i < c.len / 2; i++) if (pat[i % 8]) add(3, s0 + i * 2, 1.7, pat[i % 8], (i % 4 ? 58 : 70) * dyn); continue; }
+      if (m === "half"){ const mid = grp.length >= 2 ? Math.floor(grp.length / 2) : -1;
+        grp.forEach(([g, l], i) => { if (i === 0) add(3, at(g), (mid > 0 ? grp[mid][0] - g : c.len) - 0.5, R, 78 * dyn); else if (i === mid) add(3, at(g), c.at + c.len - g - 0.5, F, 66 * dyn); }); continue; }
+      if (m === "root5"){ grp.forEach(([g, l], i) => add(3, at(g), l * 0.8, i === 0 ? R : i % 2 ? F : O, (i ? 64 : 80) * dyn)); continue; }
+      if (m === "lilt"){ grp.forEach(([g, l], i) => { const a = i % 2 ? F : R, bq = i % 2 ? O : F;   // long-short in every beat: quarter + eighth, or dotted eighth + 16th
+          if (l >= 6){ add(3, at(g), 3.6, a, (i ? 68 : 80) * dyn); add(3, at(g) + 4, 1.7, bq, 58 * dyn); }
+          else if (l >= 4){ add(3, at(g), 2.7, a, (i ? 68 : 80) * dyn); add(3, at(g) + 3, 0.9, bq, 56 * dyn); }
+          else add(3, at(g), l * 0.8, a, 70 * dyn); }); continue; }
+      if (m === "sync"){                                   // 3 + 3 + 2 (or the eighth before the beat), leading into the next chord
+        const pos = []; for (let o = 0; o < c.len; o += 8){ pos.push(o); if (o + 3 < c.len) pos.push(o + 3); if (o + 6 < c.len) pos.push(o + 6); }
+        pos.forEach((o, i) => { const lastOne = i === pos.length - 1; let p = i === 0 ? R : i % 3 === 1 ? F : O;
+          if (lastOne && nextR !== R && i > 0) p = nextR + (nextR > R ? -1 : 1) * 2;
+          add(3, s0 + o, Math.min(2.8, (pos[i + 1] ?? c.len) - o - 0.2), p, (i === 0 ? 80 : 64) * dyn); }); continue; }
+      // walk8 / run: eighth notes (three to a group in compound time), a run leads into the next chord
+      const pats4 = [R, O, F, O], pats6 = [R, F, O];
+      let i = 0;
+      for (const [g, l] of grp){ const pat = l >= 6 ? pats6 : pats4;
+        for (let o = 0; o < l; o += 2, i++){
+          let p = pat[(o / 2) % pat.length]; const lastOne = g + o + 2 >= c.at + c.len;
+          if ((m === "run" || lastOne && r() < 0.5) && lastOne && nextR !== R) p = nextR + (nextR > R ? -1 : 1) * (r() < 0.5 ? 1 : 2);
+          add(3, at(g) + o, m === "run" ? 1.8 : 1.6, p, (o === 0 ? (g === c.at ? 80 : 70) : 58) * dyn); } }
     }
   }
 
-  // ---- strings: voice-led chords
+  // ---- strings: voice-led chords, in the song's pattern
   let voicing = null;
   const voiceChord = (c) => {
     const t = pcs(c.root, c.q), cands = [];
@@ -295,31 +331,41 @@ function generate(){
   for (let bi = 0; bi < nb; bi++){
     const b = bars[bi], dyn = dynAt(b); let m = b.sec.st;
     if (m === "late") m = b.inSec < 4 ? "none" : "pad";
-    if (gentle && m === "stab") m = "pad";
+    if (m === "stab") m = gentle ? "pad" : FEEL.str;
     for (const c of b.ch){
-      const v = voiceChord(c); voicing = v; const s0 = bi * barSl + c.at;
+      const v = voiceChord(c); voicing = v; const s0 = bi * barSl + c.at, grp = groupsIn(c.at, c.len), n = lively ? 4 : 3;
       if (m === "none") continue;
-      if (m === "stab"){ for (let i = 0; i < c.len; i += 4) for (const p of v.slice(0, lively ? 4 : 3)) add(2, s0 + i, 3, p, ([72, 56, 64, 56][(i / 4) % 4]) * dyn); }
+      if (m === "beats") grp.forEach(([g, l], i) => { for (const p of v.slice(0, n)) add(2, bi * barSl + g, Math.min(l - 1, 4), p, (i ? 58 : 70) * dyn); });
+      else if (m === "after"){                              // the "pah" after the bass's "oom"
+        const hits = grp.length > 1 ? grp.slice(1).map(([g, l]) => [g, l]) : [[c.at + (grp[0][1] >= 6 ? 2 : 2), 2]];
+        if (grp.length > 1 && grp.every(([, l]) => l === 4) && grp.length === 2) hits.unshift([c.at + 2, 2]);
+        for (const [g, l] of hits) for (const p of v.slice(0, n)) add(2, bi * barSl + g, Math.min(l, 3) - 0.4, p, 60 * dyn);
+      }
+      else if (m === "pulse"){ for (let o = 0; o < c.len; o += 2) for (const p of v.slice(0, 3)) add(2, s0 + o, 1.6, p, (isGroupStart(c.at + o) ? 58 : 46) * dyn); }
       else for (const p of v.slice(0, 3)) add(2, s0, c.len - 0.2, p, 54 * dyn);
     }
   }
 
-  // ---- harp
+  // ---- harp: the song's pattern
   const harpFig = pickW(r, [[[0,1,2,3,4,3,2,1], 1.2], [[0,2,1,3,2,4,3,1], 1], [[0,1,2,3,2,4,3,2], 0.8], [[0,2,4,2,3,1,2,1], 0.6]]);
   for (let bi = 0; bi < nb; bi++){
     const b = bars[bi], dyn = dynAt(b); let m = b.sec.hp;
     if (bi === nb - 1 && hasEnd) m = "roll";
     for (const c of b.ch){
-      const s0 = bi * barSl + c.at, t = pcs(c.root, c.q);
+      const s0 = bi * barSl + c.at, grp = groupsIn(c.at, c.len);
       let low = 48; while (low % 12 !== c.root) low++;
       const tones = [low, low + 7, low + 12, low + 12 + (c.q === "m" ? 3 : 4), low + 19, low + 24];
-      if (m === "roll"){ tones.slice(0, 5).forEach((p, i) => add(1, s0 + i * 0.5, c.len - i * 0.5, p, (64 - i * 2) * dyn)); continue; }
+      if (m === "roll"){ grp.forEach(([g], gi) => { if (gi && grp.length > 2 && gi % 2) return; tones.slice(0, 5).forEach((p, i) => add(1, bi * barSl + g + i * 0.5, (gi ? grp[gi][1] : c.len) - i * 0.5, p, (64 - i * 2 - (gi ? 8 : 0)) * dyn)); }); continue; }
       if (m === "sparse"){ add(1, s0, c.len, tones[0], 50 * dyn); add(1, s0, c.len, tones[1], 46 * dyn); if (c.len >= 12) add(1, s0 + 8, c.len - 8, tones[3], 44 * dyn); continue; }
-      const step = gentle ? 4 : lively && b.sk !== "theme" ? 1 : 2;
-      const fig = step === 1 ? [0,1,2,3,4,5,4,3,2,3,4,5,4,3,2,1] : harpFig;
-      for (let i = 0, j = 0; i < c.len; i += step, j++){
-        const p = tones[fig[j % fig.length]];
-        add(1, s0 + i, step * 2.5, p, ((i % 8 === 0 ? 66 : 54) + ri(r, 7) - 3) * dyn);
+      let pat = gentle && FEEL.harp === "arp8" ? "broken" : FEEL.harp;
+      if (pat === "waltz"){                                // a low note on the first beat, the chord on the others
+        grp.forEach(([g, l], i) => { if (i === 0) add(1, bi * barSl + g, l * 1.5, tones[0], 66 * dyn); else [tones[2], tones[3], tones[4]].forEach((p, j) => add(1, bi * barSl + g + j * 0.25, l * 0.9, p, (52 - j * 2) * dyn)); });
+        if (grp.length === 1) [tones[2], tones[3]].forEach(p => add(1, s0 + Math.min(4, c.len / 2), 2, p, 50 * dyn));
+      } else if (pat === "broken"){                         // quarter notes (quarter + eighth in compound time)
+        let j = 0; for (const [g, l] of grp){ add(1, bi * barSl + g, l * 2, tones[harpFig[j++ % 8] % 5], (g === c.at ? 64 : 54) * dyn); if (l >= 6) add(1, bi * barSl + g + 4, 3, tones[harpFig[j++ % 8] % 5], 50 * dyn); }
+      } else {                                             // eighths (arp8), or the Alberti low-high-middle-high
+        const fig = pat === "alberti" ? [0, 3, 2, 3] : lively && b.sk !== "A" ? [0,1,2,3,4,5,4,3,2,3,4,5,4,3,2,1] : harpFig, step = lively && pat === "arp8" && b.sk !== "A" ? 1 : 2;
+        for (let i = 0, j = 0; i < c.len; i += step, j++) add(1, s0 + i, step * 2.5, tones[fig[j % fig.length]], ((isGroupStart(c.at + i) ? 66 : 54) + ri(r, 7) - 3) * dyn);
       }
       if (vary > 0.3 && b.inSec === 0 && c.at === 0 && bi > 0 && b.sec.gliss && r() < 0.7){   // a harp glissando into the section
         const sc = scaleOf(b, c); let p = tones[2] + 12; const run = [];
@@ -330,20 +376,34 @@ function generate(){
   }
 
   // ---- flute: motif-built melodies on the 16th grid, with ornaments
-  const CELLS = [                                   // one beat each: [slot, length] notes; h = hold; x = rest
-    { p: [[0,4]], w: [4, 3, 5] }, { p: [[0,2],[2,2]], w: [4, 4.5, 2] }, { p: [[0,3],[3,1]], w: [2.2, 2.5, 1] },
-    { p: [[0,1],[1,1],[2,2]], w: [1.2, 2.5, 0.2] }, { p: [[0,2],[2,1],[3,1]], w: [1.5, 2.5, 0.3] }, { p: [[0,1],[1,1],[2,1],[3,1]], w: [0.3, 1.4, 0] },
-    { h: 1, w: [3, 1.6, 5] }, { x: 1, w: [0.9, 0.5, 1.4] }, { p: [[2,2]], w: [0.7, 0.9, 0.5] } ];
+  // rhythm cells, one beat group each: [slot, length] notes in 16ths; h = hold the last note; x = rest; tie = an
+  // eighth on the off-beat held over into the next beat. w: weights for the five feels.
+  const CELL4 = [
+    { p: [[0,4]], w: [4, 4, 3, 2.5, 3], first: 3 },  { p: [[0,2],[2,2]], w: [1, 2.6, 1.4, 1.4, 2.6], first: 2 },
+    { p: [[0,3],[3,1]], w: [0.3, 0.6, 4, 0.5, 1.4], first: 1.5 }, { p: [[0,2],[2,1],[3,1]], w: [0, 0.2, 0.4, 0.2, 0.8], busy: 1 },
+    { p: [[0,1],[1,1],[2,2]], w: [0, 0.2, 0.2, 0.2, 0.6], busy: 1 }, { p: [[2,2]], w: [0.4, 0.5, 0.5, 2.5, 0.6], first: 1 },
+    { p: [[0,1],[1,3]], w: [0, 0.1, 0.9, 0.7, 0.3] }, { tie: 1, w: [0, 0.2, 0.2, 2.4, 0.3] },
+    { h: 1, w: [5, 2.4, 2, 1.8, 1.3] }, { x: 1, w: [1.1, 0.6, 0.7, 0.9, 0.7] } ];
+  const CELL6 = [
+    { p: [[0,6]], w: [4, 3, 2, 2, 2], first: 3 }, { p: [[0,4],[4,2]], w: [2, 3, 2, 1.5, 4], first: 3 },
+    { p: [[0,2],[2,2],[4,2]], w: [0.5, 2.2, 0.8, 0.8, 2.2], first: 1.5 }, { p: [[0,3],[3,1],[4,2]], w: [0.3, 0.7, 3.5, 0.5, 1.4], first: 1.5 },
+    { p: [[0,2],[2,4]], w: [0.4, 1, 0.8, 2.5, 1], first: 1 }, { p: [[2,4]], w: [0.3, 0.4, 0.4, 2, 0.5], first: 1 },
+    { p: [[0,2],[2,1],[3,1],[4,2]], w: [0, 0.2, 0.3, 0.2, 0.6], busy: 1 },
+    { h: 1, w: [5, 2.4, 2, 1.8, 1.3] }, { x: 1, w: [1.1, 0.6, 0.7, 0.9, 0.7] } ];
+  const longCell = g => ({ p: [[0, g]] });
   const STEPS = [[0, 0.1], [1, 0.25], [-1, 0.27], [2, 0.12], [-2, 0.11], [3, 0.05], [-3, 0.05], [4, 0.04], [-4, 0.03], [5, 0.02]];
-  const sty = Math.min(2, style === 3 ? 0 : style);
-  const makeMotif = (lvl, beats, endHold) => {
-    const out = [], d = S.dens * (lvl >= 3 ? 1.25 : lvl === 1 ? 0.45 : 0.9);
-    for (let bt = 0; bt < beats; bt++){
+  const phraseGroups = nBars => { const g = []; for (let i = 0; i < nBars; i++) g.push(...G); return g; };
+  const makeMotif = (lvl, groups, endHold, mf = fi) => {
+    const out = [], d = S.dens * (lvl >= 3 ? 1.2 : 0.9) * (gentle ? 0.7 : lively ? 1.2 : 1), n = groups.length;
+    let forceOff = false;
+    for (let i = 0; i < n; i++){
+      const g = groups[i], set = g >= 6 ? CELL6 : CELL4;
       let cell;
-      if (bt >= beats - endHold) cell = bt === beats - endHold ? { p: [[0,4]] } : { h: 1 };
-      else if (bt === 0) cell = pickW(r, [[CELLS[0], 3], [CELLS[1], 3], [CELLS[2], 2], [CELLS[8], 1]]);
-      else cell = pickW(r, CELLS.map((c, i) => [c, c.w[sty] * (i >= 3 && i <= 5 ? 0.3 + d * 1.4 : c.h || i === 0 ? 1.6 - d : 1)]));
-      out.push(cell);
+      if (i >= n - endHold) cell = i === n - endHold ? longCell(g) : { h: 1 };
+      else if (forceOff) cell = { p: [[2, g - 2]] };
+      else if (i === 0) cell = pickW(r, set.filter(c => c.first).map(c => [c, c.first * (c.w[mf] + 0.3)]));
+      else cell = pickW(r, set.map(c => [c, c.w[mf] * (c.busy ? 0.2 + d * 1.6 : c.h ? 1.5 - d * 0.6 : 1) + 0.01]));
+      forceOff = !!cell.tie; out.push(cell);
     }
     const steps = []; for (let i = 0; i < 40; i++) steps.push(pickW(r, STEPS));
     return { cells: out, steps };
@@ -355,37 +415,44 @@ function generate(){
   const snapChord = (p, c) => { const t = pcs(c.root, c.q); let best = p, bd = 99; for (let q = p - 4; q <= p + 4; q++) if (t.includes(((q % 12) + 12) % 12) && Math.abs(q - p) < bd){ bd = Math.abs(q - p); best = q; } return best; };
   const LO = 72, HI = 93;
   // one section's melody, written into `out`
+  const contrast = () => { const o = [0, 1, 2, 3, 4].filter(x => x !== fi); return o[ri(r, o.length)]; };
+  const melFeel = { A: fi, B: contrast(), C: contrast() };   // the second theme moves differently from the main one
   const writeMelody = (sec, lvl, out) => {
-    const phBars = 2, phBeats = phBars * bpb;
+    const mf = melFeel[sec.def.mel] ?? fi;
+    const phBars = bpb <= 2.5 ? 4 : 2;                 // short bars (2/4, 5/8): 4-bar phrases
     const nPh = Math.ceil(sec.n / phBars);
     let A = null, Bm = null;
     for (let ph = 0; ph < nPh; ph++){
       const bar0 = sec.bar0 + ph * phBars, barsHere = Math.min(phBars, sec.bar0 + sec.n - bar0);
-      const beats = barsHere * bpb, finalPh = ph === nPh - 1;
+      const groups = phraseGroups(barsHere), beats = groups.length, finalPh = ph === nPh - 1;
       let motif;
       if (lvl === "call"){                                // repeated-note calls, as in the file's bridge
-        const cells = [{ p: [[0,2],[2,2]] }, { p: [[0,4]] }, { h: 1 }, { x: 1 }, { p: [[0,2],[2,2]] }, { p: [[0,2],[2,2]] }, { p: [[0,4]] }, { h: 1 }];
-        motif = { cells: cells.slice(0, beats), steps: [0, 0, 0, 0, 0, 0, r() < 0.5 ? 4 : 3, -1, 0, -2] };
+        const fig = g => g >= 6 ? { p: [[0,4],[4,2]] } : { p: [[0,2],[2,2]] }, kinds = ["f", "l", "h", "x", "f", "f", "l", "h"];
+        const cells = groups.map((g, i) => ({ f: fig(g), l: longCell(g), h: { h: 1 }, x: { x: 1 } })[kinds[i % 8]]);
+        motif = { cells, steps: [0, 0, 0, 0, 0, 0, r() < 0.5 ? 4 : 3, -1, 0, -2] };
         if (ph % 2) motif.steps = [0, 0, 0, 2, -1, 0, -2, 0, -1, 0];
       } else {
         const form = ph % 4;                               // A A' B A''
-        if (!A || form === 0 && ph >= 4 && r() < vary) A = makeMotif(lvl, beats, 1 + ri(r, lvl === 1 ? 3 : 2));
-        if (form === 2){ Bm = makeMotif(lvl, beats, 1 + ri(r, 2)); motif = Bm; }
+        if (!A || form === 0 && ph >= 4 && r() < vary) A = makeMotif(lvl, groups, 1 + ri(r, 2), mf);
+        if (form === 2){ Bm = makeMotif(lvl, groups, 1 + ri(r, 2), mf); motif = Bm; }
         else { motif = { cells: A.cells.slice(0, beats), steps: A.steps.slice() };
           if (form === 1 || form === 3){ const k = 3 + ri(r, 4); motif.steps[k] = pickW(r, STEPS); motif.steps[k + 1] = pickW(r, STEPS); } }
-        if (motif.cells.length < beats) motif = makeMotif(lvl, beats, 1);
+        if (motif.cells.length < beats) motif = makeMotif(lvl, groups, 1, mf);
       }
-      if (finalPh && beats >= 3){ const c = motif.cells.slice(); c[beats - 1] = { h: 1 }; if (c[beats - 2]?.h || c[beats - 2]?.x) c[beats - 2] = { p: [[0,4]] }; motif = { cells: c, steps: motif.steps }; }
+      if (finalPh && beats >= 3){ const c = motif.cells.slice(); c[beats - 1] = { h: 1 }; if (c[beats - 2]?.h || c[beats - 2]?.x || c[beats - 2]?.tie) c[beats - 2] = longCell(groups[beats - 2]); motif = { cells: c, steps: motif.steps }; }
       // phrase start: a chord tone near the section's arc (rises in the middle, settles at the end)
       const arc = 79 + Math.round(4 * Math.sin(Math.PI * (ph + 0.5) / nPh)) + (lvl >= 3 ? 3 : 0) + (lvl === 1 ? -1 : 0);
       const startSlot = bar0 * barSl;
       let { b, c } = chordAt(startSlot);
       let p = snapChord(Math.round((prevMel + arc) / 2), c), si = 0;
       const events = [];
-      motif.cells.forEach((cell, bt) => {
-        if (cell.h){ const le = events[events.length - 1]; if (le) le.len += 4; return; }
+      let off = 0;
+      motif.cells.forEach((cell, gi) => {
+        const g = groups[gi] || 4, here = startSlot + off; off += g;
+        if (cell.h){ const le = events[events.length - 1]; if (le) le.len += g; return; }
         if (cell.x){ events.push(null); return; }
-        for (const [o, l] of cell.p) events.push({ slot: startSlot + bt * 4 + o, len: l });
+        if (cell.tie){ events.push({ slot: here + 2, len: g }); return; }    // held over into the next beat
+        for (const [o, l] of cell.p) events.push({ slot: here + o, len: l });
       });
       const real = events.filter(Boolean);
       real.forEach((e, i) => {
@@ -394,13 +461,13 @@ function generate(){
         if (i > 0) p = stepIn(p, motif.steps[si++ % motif.steps.length], sc);
         if (p > HI){ p = stepIn(p, -2 - ri(r, 3), sc); motif.steps = motif.steps.map(x => -Math.abs(x) * (r() < 0.6 ? 1 : -1)); }
         if (p < LO){ p = stepIn(p, 2 + ri(r, 3), sc); }
-        const strong = e.slot % 8 === 0 || e.len >= 4;
+        const strong = isGroupStart(e.slot) || e.len >= 4;
         if (strong) p = snapChord(p, c);
         if (!inScale(p, sc)) p = stepIn(p, 1, sc);
         if (i === real.length - 1 && finalPh){ const t = pcs(c.root, c.q); const targets = sec.def.mel === "A" || bars[sec.bar0 + sec.n - 1] === last ? [t[0]] : [t[0], t[1]];
           let best = p, bd = 99; for (let q = p - 12; q <= p + 12; q++) if (q >= LO && q <= HI && targets.includes(((q % 12) + 12) % 12) && Math.abs(q - p) < bd){ bd = Math.abs(q - p); best = q; } p = best; }
         while (p > HI + 1) p -= 12; while (p < LO - 2) p += 12;
-        const accent = e.slot % barSl === 0 ? 8 : e.slot % 4 === 0 ? 3 : -3;
+        const accent = e.slot % barSl === 0 ? 8 : isGroupStart(e.slot) ? 3 : -3;
         const v = (64 + accent + Math.min(10, e.len) + ri(r, 7) - 3) * dynAt(b);
         out.push({ slot: e.slot, len: Math.min(e.len, nb * barSl - e.slot), p, v, sc, c, lvl, x: r() });
       });
@@ -452,13 +519,13 @@ function generate(){
     const m = melNotes[i], nx = melNotes[i + 1], len = nx ? Math.min(m.len, nx.slot - m.slot) : m.len;
     const up = stepIn(m.p, 1, m.sc), dn = stepIn(m.p, -1, m.sc);
     const x = m.x;                                         // the same ornaments every time a melody returns
-    if (len >= 8 && x < 0.16 * orn){                       // trill: 32nds with the note above, then the note
-      const tl = Math.min(len - 2, 3 + ri(r, 3)); let k = 0;
-      for (let q = 0; q < tl; q += 0.5, k++) add(0, m.slot + q, 0.5, k % 2 ? up : m.p, m.v - (k % 2 ? 8 : 4), { o: 1, leg: k ? 1 : 0 });
+    if (len >= 12 && x < 0.05 * orn){                      // trill on a long note: 16ths with the note above, then the note
+      const tl = Math.min(len - 4, 4); let k = 0;
+      for (let q = 0; q < tl; q += 1, k++) add(0, m.slot + q, 1, k % 2 ? up : m.p, m.v - (k % 2 ? 8 : 4), { o: 1, leg: k ? 1 : 0 });
       add(0, m.slot + tl, len - tl, m.p, m.v - 2, { leg: 1 });
-    } else if (len >= 4 && x < 0.34 * orn){               // grace note from above
+    } else if (len >= 6 && x < 0.16 * orn){               // grace note from above
       add(0, m.slot, 0.5, up, m.v - 6, { o: 1 }); add(0, m.slot + 0.5, len - 0.5, m.p, m.v, { leg: 1 });
-    } else if (len >= 4 && m.slot % 8 === 0 && x < 0.44 * orn){   // mordent: note, the one below, note
+    } else if (len >= 8 && isGroupStart(m.slot) && x < 0.24 * orn){   // mordent: note, the one below, note
       add(0, m.slot, 0.5, m.p, m.v, { o: 1 }); add(0, m.slot + 0.5, 0.5, dn, m.v - 8, { o: 1, leg: 1 }); add(0, m.slot + 1, len - 1, m.p, m.v - 2, { leg: 1 });
     } else add(0, m.slot, len * (len <= 2 ? 0.85 : 0.96), m.p, m.v);
     if ((m.lvl === 3 || (lively && m.lvl === 2)) && len >= 2){   // a second flute a 3rd or 6th below on the longer notes
@@ -479,5 +546,5 @@ function generate(){
       if (ns[j].p === ns[i].p){ ns[i].d = Math.max(0.06, ns[j].t - ns[i].t - 0.01); break; }
   }
   const chordName = c => KEYS[c.root] + (c.q === "m" ? "m" : "");
-  return { notes, bars: nb, bpb, total, secs, barChords: bars.map(b => b.ch.map(chordName).join(" ")), home, far };
+  return { notes, bars: nb, bpb, total, secs, meter: MT.n, feel: FEELS[fi].split(" ")[0], barChords: bars.map(b => b.ch.map(chordName).join(" ")), home, far };
 }

@@ -11,7 +11,7 @@ helpers = rep(helpers, 'const j = pos | 0, fr = pos - j,', 'const j = pos | 0; i
 helpers = rep(helpers, '  m.set(key, buf); return buf;\n}', '  m.set(key, buf); if (m.size > 60) m.delete(m.keys().next().value);   // a small cache: a phone has little memory to spare\n  return buf;\n}')
 play = rep(play, '" (" + ENGINES[S.engine] + ")"', '" (" + PARTS[n.k] + ", " + ENGINES[S.eng[n.k]] + ")"')
 play = rep(play, 'const CREATION = ["key","scale","progText","style","sig","bpm","inst","engine","dens","range","vary","fx","seed","name","bars"];',
-                 'const CREATION = ["key","jour","style","sig","bpm","inst","eng","dens","orn","vary","fx","seed","cseed","name"];')
+                 'const CREATION = ["key","jour","style","sig","feel","bpm","inst","eng","dens","orn","vary","fx","seed","cseed","name"];')
 play = rep(play, 'const keyOf = st => JSON.stringify([CREATION.filter(k => k !== "name").map(k => st[k]), S.mix]);', 'const keyOf = st => JSON.stringify([CREATION.filter(k => k !== "name").map(k => st[k]), S.mix, S.len]);   // song length is one setting for every song')
 play = rep(play, '"rogueEchoHist"', '"harpersLaneHist"')
 play = rep(play, '"rogueEcho"', '"harpersLane"')
@@ -26,11 +26,16 @@ play = play[:a] + '''function rolledState(base, keepSound){
   st.jour = r() < 0.4 ? 0 : 1 + ri(r, JOURNEYS.length - 2);
   st.style = [0, 0, 0, 1, 2, 3][ri(r, 6)];
   st.bpm = st.style === 1 ? 116 + ri(r, 13) : st.style === 2 ? 92 + ri(r, 13) : 106 + ri(r, 17);
+  // a time signature for every new song (tempo counts quarter notes, so compound and odd meters get their own range)
+  st.sig = pickW(r, [[4, 3], [3, 2], [6, 2], [12, 1], [9, 0.8], [2, 0.7], [5, 0.6], [7, 0.6], [10, 0.4], [11, 0.4]]);
+  if ([6, 9, 12].includes(st.sig)) st.bpm = Math.min(160, st.style === 2 ? 120 + ri(r, 16) : 132 + ri(r, 25));
+  else if ([7, 10].includes(st.sig)) st.bpm = 120 + ri(r, 31);
+  else if (st.sig === 2) st.bpm = 88 + ri(r, 30);
   if (!keepSound){
     st.inst = [0, 1, 2, 3].map(k => { const ids = SOUNDS.map((x, i) => PART_CATS[k].includes(x.cat) ? i : -1).filter(i => i >= 0); return k === 0 && r() < 0.35 ? DEF_INST[0] : ids[ri(r, ids.length)]; });
     st.eng = (base.eng || DEF_ENG).slice();   // new sounds, played by the synth types you have chosen (SoundFont unless changed)
   } else { st.inst = (base.inst || DEF_INST).slice(); st.eng = (base.eng || DEF_ENG).slice(); }
-  st.dens = Math.round((0.45 + r() * 0.4) * 20) / 20; st.orn = Math.round((0.3 + r() * 0.5) * 20) / 20; st.vary = Math.round((0.3 + r() * 0.5) * 20) / 20;
+  st.dens = Math.round((0.3 + r() * 0.6) * 20) / 20; st.orn = Math.round((0.1 + r() * 0.45) * 20) / 20; st.vary = Math.round((0.3 + r() * 0.5) * 20) / 20;
   st.seed = rand32(); st.cseed = rand32();
   st.name = withState(st, newName);
   return st;
@@ -41,7 +46,7 @@ play = rep(play, 'artist: "Rogue Echo"', "artist: \"Harper's Lane\"")
 # multi-track MIDI
 a = play.index('function midiBytes(){'); b = play.index('let dl = null;')
 play = play[:a] + '''function midiBytes(){
-  const tpq = 480, us = Math.round(60000000 / S.bpm), num = S.sig, den = 2;
+  const tpq = 480, us = Math.round(60000000 / S.bpm), MTR = METERS[S.sig] || METERS[4], num = MTR.num, den = MTR.den;
   const chunk = bytes => [0x4d,0x54,0x72,0x6b, bytes.length >>> 24 & 255, bytes.length >> 16 & 255, bytes.length >> 8 & 255, bytes.length & 255, ...bytes];
   const txt = (type, s) => { const b = [...new TextEncoder().encode(s)]; return [0, 0xff, type, ...vlq(b.length), ...b]; };
   const tracks = [chunk([...txt(3, S.name), 0, 0xff, 0x51, 3, us >> 16 & 255, us >> 8 & 255, us & 255, 0, 0xff, 0x58, 4, num, den, 24, 8, 0, 0xff, 0x2f, 0])];

@@ -21,6 +21,7 @@ for (let k = 0; k < 4; k++){
   $("eng" + k).onchange = () => { S.eng = S.eng.slice(); S.eng[k] = +$("eng" + k).value; save(); restartIfPlaying(); };
 }
 $("sig").onchange = () => { S.sig = +$("sig").value; rebuild(true); restartIfPlaying(); };
+$("feel").onchange = () => { S.feel = +$("feel").value; rebuild(true); restartIfPlaying(); };
 const setBpm = v => { S.bpm = Math.max(60, Math.min(160, Math.round(+v || 115))); $("bpm").value = S.bpm; setDelayTime(); rebuild(true); restartIfPlaying(); };
 $("bpm").onchange = () => setBpm($("bpm").value);
 $("bpmDn").onclick = () => setBpm(S.bpm - 2); $("bpmUp").onclick = () => setBpm(S.bpm + 2);
@@ -84,7 +85,8 @@ function start(data){
   if (!(S.jour >= 0 && S.jour < JOURNEYS.length)) S.jour = 0;
   if (!(S.style >= 0 && S.style < STYLES.length)) S.style = 0;
   if (!(S.len >= 0 && S.len < LENGTHS.length)) S.len = 0;
-  if (![3, 4].includes(S.sig)) S.sig = 4;
+  if (!METERS[S.sig]) S.sig = 4;
+  if (!(S.feel >= 0 && S.feel <= FEELS.length)) S.feel = 0;
   if (!(S.reps >= 1 && S.reps <= 4)) S.reps = 1;
   if (typeof S.cseed !== "number") S.cseed = 777;
   S.endless = !!S.endless; S.fadeEnd = !!S.fadeEnd;
