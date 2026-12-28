@@ -119,7 +119,7 @@ a{color:var(--ember2)}
 
 <h2>Instruments</h2>
 <div class="panel"><div class="parts" id="parts"></div>
-  <div class="toggle" style="margin-top:12px"><button id="rndLead">Random trumpet</button></div></div>
+  <div class="toggle" style="margin-top:12px"><button id="rndLead">Random melody instrument</button></div></div>
 
 <h2>Mixer</h2>
 <div class="panel" id="mixer"></div>
@@ -333,6 +333,11 @@ const SOUNDS = [
 ];
 const PART_CATS = [["Trumpets & lead horns", "Lead strings, reeds & voices"], ["Horns & brass", "Choir & organ"], ["Strings"], ["Low brass & basses"], ["Timpani & field drums"]];
 const NP = PARTS.length;
+// the instruments that take the melody when a new song is rolled: a third trumpets, a third horns and brass, a third strings
+const LEAD_POOL = [["Royal Trumpet", 3], ["Herald's Trumpet", 2], ["Twin Trumpets", 1.5], ["Distant Tower Trumpet", 1.2], ["Muted Trumpet", 0.6], ["Brass Section Lead", 1.5], ["Highland War Pipes", 0.6],
+  ["Heroic French Horn", 3], ["French Horns", 2.5], ["Noble Trombone", 1.5], ["Royal Brass Ensemble", 1.5], ["Trumpet Section", 1], ["Brass Section", 1],
+  ["Violin Section Lead", 3], ["Solo Violin", 2], ["Heroic Cellos", 2], ["Battle Strings", 1.5], ["Warm String Section", 1], ["Violins", 1], ["Cello Section", 1],
+  ["Castle Oboe", 0.6], ["Knights' Choir", 0.5]];
 const byName = nm => SOUNDS.findIndex(x => x.n === nm);
 const DEF_INST = [byName("Royal Trumpet"), byName("French Horns"), byName("Battle Strings"), byName("Tuba"), byName("Concert Timpani")];
 const DEF_ENG = [5, 5, 5, 5, 5];   // recorded SoundFont instruments for every part
@@ -1109,7 +1114,8 @@ function voice(B, n, t, dur){
   const midi = sfPitch(P, n.p), smp = E === 5 ? sfGet(P.gm | 0, midi) : null;
   if (E === 5 && !smp) E = 0;            // samples not here (offline the first time): the Classic synth plays instead
   const f = 440 * 2 ** ((midi - 69) / 12), wind = !!P.wind, plucky = !wind && (P.pluck || P.s < 0.3);
-  const v = (n.v / 127) * 0.22 * P.g * PART_GAIN[n.k] * (E === 5 ? SF_PART[n.k] : 1) * ENGINE_LEVEL[E] * 10 ** (((LEVELS[E] || [])[idx] || 0) / 20);
+  const xl = n.k === 0 && P.cat === "Horns & brass" ? 0.3 : 1;   // the chord brass, set for chords, is softened when it takes the melody
+  const v = xl * (n.v / 127) * 0.22 * P.g * PART_GAIN[n.k] * (E === 5 ? SF_PART[n.k] : 1) * ENGINE_LEVEL[E] * 10 ** (((LEVELS[E] || [])[idx] || 0) / 20);
   const post = ctx.createGain(); post.connect(B.tracks[n.k]);
   const rs = ctx.createGain(); rs.gain.value = P.rv; post.connect(rs); rs.connect(B.revs[n.k]);
   const out = ctx.createGain(); out.connect(post);
@@ -1643,7 +1649,8 @@ function rolledState(base, keepSound){
   else if ([7, 10].includes(st.sig)) st.bpm = 120 + ri(r, 31);
   else if (st.sig === 2) st.bpm = 96 + ri(r, 25);
   if (!keepSound){
-    st.inst = PARTS.map((_, k) => { const ids = SOUNDS.map((x, i) => PART_CATS[k].includes(x.cat) ? i : -1).filter(i => i >= 0); return r() < (k === 0 ? 0.45 : 0.3) ? DEF_INST[k] : ids[ri(r, ids.length)]; });
+    st.inst = PARTS.map((_, k) => { const ids = SOUNDS.map((x, i) => PART_CATS[k].includes(x.cat) ? i : -1).filter(i => i >= 0); if (k === 0) return pickW(r, LEAD_POOL.map(([nm, w]) => [byName(nm), w]).filter(([i]) => i >= 0 && i !== base.inst?.[0]));   // a new melody instrument for every song
+      return r() < 0.3 ? DEF_INST[k] : ids[ri(r, ids.length)]; });
     st.eng = (base.eng || DEF_ENG).slice();   // new sounds, played by the synth types you have chosen (SoundFont unless changed)
   } else { st.inst = (base.inst || DEF_INST).slice(); st.eng = (base.eng || DEF_ENG).slice(); }
   st.dens = Math.round((0.3 + r() * 0.6) * 20) / 20; st.orn = Math.round((0.1 + r() * 0.4) * 20) / 20; st.vary = Math.round((0.3 + r() * 0.5) * 20) / 20;
@@ -1793,7 +1800,8 @@ $("endless").onclick = () => { S.endless = !S.endless; $("endless").setAttribute
   if (playing && !paused && !fading && !useLive) startHere(AE.currentTime || 0, null); };
 $("reps").onchange = () => { S.reps = +$("reps").value; nextSeg = null; save(); if (playing && S.endless) prefetch(); };
 $("save").onclick = saveMidi; $("mp3").onclick = saveMp3; $("both").onclick = saveBoth;
-const randomFor = (k, not) => { const ids = SOUNDS.map((x, i) => PART_CATS[k].includes(x.cat) ? i : -1).filter(i => i >= 0 && i !== not); return ids[Math.floor(Math.random() * ids.length)]; };
+const randomFor = (k, not) => { if (k === 0){ const p = LEAD_POOL.map(([nm, w]) => [byName(nm), w]).filter(([i]) => i >= 0 && i !== not); return pickW(Math.random, p); }
+  const ids = SOUNDS.map((x, i) => PART_CATS[k].includes(x.cat) ? i : -1).filter(i => i >= 0 && i !== not); return ids[Math.floor(Math.random() * ids.length)]; };
 $("rndLead").onclick = () => { S.inst[0] = randomFor(0, S.inst[0]); S.inst = S.inst.slice(); syncUI(); save(); restartIfPlaying(); };
 $("rndAll").onclick = () => { S.inst = PARTS.map((_, k) => randomFor(k, S.inst[k])); syncUI(); save(); restartIfPlaying(); };
 $("again").onclick = () => newCreation(Object.assign(snap(), { seed: rand32(), name: "" }));
@@ -1884,6 +1892,46 @@ function start(data){
 }
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 document.addEventListener("touchend", () => { if (ac && ac.state !== "running" && playing){ const p = ac.resume(); if (p && p.catch) p.catch(() => {}); } }, { passive: true });
+// Disc Radio: this app can also be a station of the radio (the radio loads it in a hidden frame and asks it for songs).
+window.__R = (() => {
+  const isRE = typeof renderSong !== "function";
+  async function full(st){
+    if (!isRE) return await renderSong(st);
+    let off, Ls;                                 // a Rogue Echo creation: one pass of its loop from silence, with its echo tail
+    withState(st, () => { const cl = generate(), spb = 60 / S.bpm; Ls = Math.max(1, Math.round(cl.total * spb * SR));
+      off = new OfflineAudioContext(2, Ls + TAIL * SR, SR); const B = makeBus(off); for (const n of cl.notes) voice(B, n, n.t * spb, n.d * spb); });
+    const buf = await off.startRendering(), T = TAIL * SR, raw = [buf.getChannelData(0), buf.getChannelData(1)];
+    // a loop is short: on the radio it plays through 2 to 4 times (about a minute and a half), its echoes carried over each repeat
+    const reps = Math.max(2, Math.min(4, Math.round(85 * SR / Ls))), n = Ls * reps;
+    const chans = raw.map(c => { const o = new Float32Array(n + T); for (let r = 0; r < reps; r++) o.set(c.subarray(0, Ls), r * Ls);
+      for (let r = 0; r < reps; r++) for (let i = 0; i < T; i++) o[(r + 1) * Ls + i] += c[Ls + i]; return o; });
+    return { chans, L: n, reps };
+  }
+  const info = st => withState(st, () => { const keep = clip; clip = generate();
+    try {
+      const reps = isRE ? Math.max(2, Math.min(4, Math.round(85 / (clip.total * 60 / S.bpm)))) : 1, secs = clip.total * 60 / S.bpm * reps;
+      const notes = []; for (let r = 0; r < reps; r++) for (const n of clip.notes) notes.push([n.k | 0, n.t + r * clip.total, n.d, n.p, n.dr ? 1 : 0]);
+      const meta = typeof metaText === "function" ? metaText() : `${KEYS[S.key]} ${typeof SCALES !== "undefined" ? SCALES[S.scale][0] : ""} · ${S.bpm} bpm · ${STYLES[S.style]} · ${Math.floor(secs / 60)}:${String(Math.round(secs % 60)).padStart(2, "0")}`;
+      return { name: S.name, meta, style: STYLES[S.style] || "", midi: midiBytes(), file: fileName("mid").replace(/\.mid$/, ""), total: clip.total * reps, bpm: S.bpm, notes, colors: typeof PART_COLOR !== "undefined" ? PART_COLOR : null };
+    } finally { clip = keep; } });
+  return {
+    roll(){ if (!isRE) S.len = 0; return rolledState(snap(), false); },
+    // the song, rendered once: faded at its end (fade) or with its last notes ringing out, at the radio's loudness
+    async render(st, fade){
+      const { chans, L } = await full(st), n = fade ? L : chans[0].length;
+      const out = [chans[0].slice(0, n), chans[1].slice(0, n)];
+      let ss = 0; for (const c of out) for (let i = 0; i < L; i += 4) ss += c[i] * c[i];
+      const rms = 10 * Math.log10(ss / (2 * L / 4) + 1e-12), g = 10 ** (Math.max(-12, Math.min(12, -17 - rms)) / 20);
+      for (const c of out) for (let i = 0; i < c.length; i++) c[i] *= g;
+      softLimit(out); if (fade) fadeEnd(out);
+      return Object.assign(info(st), { blob: wavBlob(out), sec: n / SR });
+    },
+    // while the first song renders, the radio hears it live from here
+    liveStart(st){ try { Object.assign(S, st); if (!isRE) S.len = 0; clip = generate(); if (!bridgeStart(0)) return false; return !!ac && ac.state === "running"; } catch (e) { return false; } },
+    livePos: () => bridgePos(),
+    liveStop: () => bridgeStop(),
+  };
+})();
 if ("serviceWorker" in navigator && location.protocol === "https:" && !window.claude) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 </script>

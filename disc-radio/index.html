@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Disc Radio">
+<title>Disc Radio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{color-scheme:dark;--bg:#0d0b14;--panel:#17141f;--panel2:#211c2c;--line:#3a3249;--ink:#f3eefa;--dim:#b9b0c9;--acc:#ffcf6e;--st:#ffcf6e}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:radial-gradient(120% 70% at 50% 0%,#2a1f3d 0%,var(--bg) 62%) fixed,var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:16px 16px 40px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+h1{margin:0;font:800 clamp(30px,7vw,44px)/1.05 system-ui,sans-serif;letter-spacing:.02em;background:linear-gradient(90deg,#ffcf6e,#ff8a6a,#b49cff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{margin:2px 0 0;color:var(--dim);font-size:15px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+label{display:block;font-weight:700;color:var(--dim);font-size:15px;margin-bottom:6px}
+select{width:100%;min-height:54px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:inherit;font-size:18px;padding:0 12px}
+.now{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;margin-top:14px}
+.disc{width:clamp(110px,30vw,160px);aspect-ratio:1;border-radius:50%;position:relative;
+  background:repeating-radial-gradient(circle at 50% 50%,#121018 0 2px,#1c1826 2px 4px);box-shadow:0 6px 24px rgba(0,0,0,.6),inset 0 0 0 2px #2b2538}
+.disc::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 30deg,transparent 0 10%,rgba(255,255,255,.08) 14%,transparent 20% 60%,rgba(255,255,255,.06) 64%,transparent 70%)}
+.label{position:absolute;inset:32%;border-radius:50%;background:var(--st);box-shadow:inset 0 0 0 3px rgba(0,0,0,.25);display:grid;place-items:center}
+.label::after{content:"";width:12%;aspect-ratio:1;border-radius:50%;background:var(--bg)}
+.spin{animation:spin 2.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--st);color:#120e18;font-weight:800;font-size:14px}
+#name{font:700 clamp(20px,5vw,28px)/1.15 system-ui,sans-serif;margin:6px 0 2px;overflow-wrap:anywhere}
+#meta{color:var(--dim);font-size:14px}
+.bar{height:8px;border-radius:4px;background:var(--panel2);margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--st)}
+.times{display:flex;justify-content:space-between;color:var(--dim);font-size:13px;margin-top:3px;font-variant-numeric:tabular-nums}
+.transport{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px;margin-top:14px}
+button{min-height:58px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(#2a2337,#1b1724);color:var(--ink);font:inherit;font-weight:800;font-size:19px;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.45}
+button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#play{background:linear-gradient(#ffd77f,#f0a93e);color:#1b1206;border-color:#ffd77f;font-size:22px}
+#play.on{background:linear-gradient(#3a3150,#2a2338);color:var(--ink);border-color:var(--line)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+button[aria-pressed="true"]{border-color:var(--acc);box-shadow:inset 0 0 0 2px var(--acc)}
+#msg{min-height:1.4em;color:var(--acc);font-weight:700;margin:12px 0 4px}
+#next{color:var(--dim);font-size:15px;margin-top:2px}
+canvas{display:block;width:100%;height:150px;border-radius:12px;background:var(--panel2);margin-top:14px}
+.stations{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px;margin-top:10px}
+.stations div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:14px;color:var(--dim)}
+.stations b{display:block;color:var(--ink);font-size:15px}
+.stations i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+p.note{color:var(--dim);font-size:15px;margin:10px 0 0}
+a{color:var(--acc)}
+#engines{position:fixed;left:0;bottom:0;width:2px;height:2px;overflow:hidden;opacity:0;pointer-events:none}
+#engines iframe{width:400px;height:300px;border:0}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <svg width="54" height="54" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#17141f" stroke="#3a3249" stroke-width="2"/><circle cx="32" cy="32" r="22" fill="none" stroke="#2b2538" stroke-width="6"/><circle cx="32" cy="32" r="11" fill="#ffcf6e"/><circle cx="32" cy="32" r="3" fill="#0d0b14"/></svg>
+  <div><h1>Disc Radio</h1><p class="sub">Endless music from four generators: royal battle, flute &amp; harp, dungeon echoes and tavern tunes</p></div>
+</header>
+
+<div class="panel">
+  <label for="station">Station</label>
+  <select id="station">
+    <option value="random">Random: a new style after every song</option>
+  </select>
+
+  <div class="now">
+    <div class="disc" id="disc"><div class="label"></div></div>
+    <div>
+      <span class="badge" id="badge">Disc Radio</span>
+      <div id="name">Press Play</div>
+      <div id="meta">Every song is new, written and played right here on your device.</div>
+    </div>
+  </div>
+  <div class="bar"><i id="prog"></i></div>
+  <div class="times"><span id="tNow">0:00</span><span id="tLen"></span></div>
+
+  <div class="transport">
+    <button id="prev" aria-label="Previous song">◀◀</button>
+    <button id="play" aria-pressed="false">▶ Play</button>
+    <button id="skip" aria-label="Next song">▶▶</button>
+  </div>
+  <div class="row2">
+    <button id="endless" aria-pressed="true">∞ Endless</button>
+    <button id="fade" aria-pressed="true">Fade out</button>
+  </div>
+  <div class="row2">
+    <button id="saveMidi">Save MIDI</button>
+    <button id="saveMp3">Save MP3</button>
+  </div>
+  <div id="msg" role="status"></div>
+  <div id="next"></div>
+  <canvas id="cv" aria-label="Piano roll of the song playing"></canvas>
+</div>
+
+<h2 style="font-size:20px;margin:22px 0 6px">The stations</h2>
+<div class="stations" id="stList"></div>
+<p class="note"><b>Random</b> picks a different station for every song, so the style changes each time. Choose one station to hear only that style. <b>Endless</b> goes on to a new song when one ends; <b>Fade out</b> eases each song down at its end (off: the last chord rings out). Both are on to start with. The next song is composed while this one plays.</p>
+<p class="note">Add this page to your Home Screen (Share, then Add to Home Screen) to use it like an app. It keeps playing with the screen off, with play, pause, previous and next on the lock screen. Each station is also its own app: <span id="links"></span>.</p>
+</main>
+<div id="engines" aria-hidden="true"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const STATIONS = [
+  { id: "erb", name: "Epic Royal Battle", url: "../epic-royal-battle/", color: "#f0b24a", desc: "Royal fanfares and battle music: trumpets, horns, strings, timpani" },
+  { id: "hl",  name: "Harper's Lane", url: "../harpers-lane/", color: "#7fd0b0", desc: "Gentle flute and harp tunes" },
+  { id: "re",  name: "Rogue Echo", url: "../rogue-echo/", color: "#a08cff", desc: "Dungeon echo loops on soft pads and distant pianos" },
+  { id: "tav", name: "Tavern", url: "../tavern/", color: "#ff8a4c", desc: "Jigs, reels and drinking songs: fiddle, whistle, accordion, lute, frame drum" },
+];
+const byId = id => STATIONS.find(s => s.id === id);
+$("station").innerHTML += STATIONS.map(s => `<option value="${s.id}">${s.name}</option>`).join("");
+$("stList").innerHTML = STATIONS.map(s => `<div><b><i style="background:${s.color}"></i>${s.name}</b>${s.desc}</div>`).join("");
+$("links").innerHTML = STATIONS.map(s => `<a href="${s.url}">${s.name}</a>`).join(", ");
+
+let saved = {}; try { saved = JSON.parse(localStorage.getItem("discRadio") || "{}") || {}; } catch (e) {}
+const P = { station: byId(saved.station) || saved.station === "random" ? saved.station : "random", endless: saved.endless !== false, fade: saved.fade !== false };
+const save = () => { try { localStorage.setItem("discRadio", JSON.stringify(P)); } catch (e) {} };
+$("station").value = P.station;
+const fmt = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const msg = t => $("msg").textContent = t || "";
+
+/* ---------- the stations' engines: each generator runs in a hidden frame and renders songs on request ---------- */
+const frames = new Map();               // station id -> { el, ready: Promise of the station's __R }
+function engine(id){
+  if (frames.has(id)) return frames.get(id).ready;
+  const el = document.createElement("iframe");
+  el.setAttribute("allow", "autoplay"); el.setAttribute("tabindex", "-1"); el.title = byId(id).name;
+  const ready = new Promise((ok, no) => {
+    let tries = 0;
+    el.onload = () => { const look = () => { const R = el.contentWindow && el.contentWindow.__R; if (R) ok(R); else if (++tries > 150) no(new Error(byId(id).name + " didn't start")); else setTimeout(look, 100); }; look(); };
+    el.onerror = () => no(new Error(byId(id).name + " didn't load"));
+  });
+  el.src = byId(id).url + "?radio=1";
+  $("engines").appendChild(el);
+  const f = { el, ready, R: null }; ready.then(R => f.R = R).catch(() => {}); frames.set(id, f);
+  ready.catch(() => dropEngine(id));
+  return ready;
+}
+function dropEngine(id){ const f = frames.get(id); if (!f) return; frames.delete(id); try { f.R && f.R.liveStop(); } catch (e) {} f.el.src = "about:blank"; f.el.remove(); }
+function tidyEngines(){                  // a phone has little memory: only the engines still needed stay loaded
+  const keep = new Set([job && job.sid, live && live.sid, handoff].filter(Boolean));
+  for (const id of [...frames.keys()]) if (!keep.has(id)) dropEngine(id);
+}
+
+/* ---------- songs: each is rendered once into a file that the one audio element plays ---------- */
+const SR = 44100;
+function wav(n){ const b = new ArrayBuffer(44 + n * 4), v = new DataView(b), w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+  v.setUint32(24, SR, true); v.setUint32(28, SR * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true); return b; }
+const SILENT = URL.createObjectURL(new Blob([wav(4410)], { type: "audio/wav" }));
+const AE = new Audio(); AE.preload = "auto"; AE.setAttribute("playsinline", ""); AE.setAttribute("webkit-playsinline", "");
+let handoff = null;                      // the station whose live play is handing over to the file
+let job = null;                          // the song being composed: { sid, fade, stt, rec, promise }
+let live = null;                         // the station playing live while its song renders: { sid, job }
+let hist = [], hi = -1, playing = false, waiting = false, switching = false;
+const cur = () => hist[hi];
+
+function pickStation(){
+  if (P.station !== "random") return P.station;
+  const last = cur() ? cur().sid : null, opts = STATIONS.map(s => s.id).filter(id => id !== last);
+  return opts[Math.floor(Math.random() * opts.length)];
+}
+function compose(sid){                   // starts composing the next song on a station
+  const j = { sid, fade: P.fade, stt: null, rec: null, err: null };
+  j.promise = (async () => {
+    const R = await engine(sid);
+    j.stt = JSON.parse(JSON.stringify(R.roll()));   // copies: nothing of the station's frame is kept, so a closed frame frees its memory
+    const info = await R.render(j.stt, j.fade);
+    const rec = { sid, name: info.name, meta: info.meta, style: info.style, file: info.file, sec: info.sec, total: info.total, bpm: info.bpm,
+      notes: JSON.parse(JSON.stringify(info.notes)), colors: info.colors ? Array.from(info.colors) : null, midi: new Uint8Array(info.midi), blob: new Blob([info.blob], { type: "audio/wav" }) };
+    rec.url = URL.createObjectURL(rec.blob);
+    j.rec = rec; return rec;
+  })();
+  j.promise.catch(e => { j.err = e; });
+  return j;
+}
+function wantNext(){                     // the next song, composed while this one plays
+  if (job && !job.err && (P.station === "random" ? job.sid !== (cur() && cur().sid) || STATIONS.length === 1 : job.sid === P.station) && job.fade === P.fade) return job;
+  const j = job = compose(pickStation()); showNext(); tidyEngines();
+  j.promise.then(() => { if (job === j){ showNext(); tidyEngines(); } }, e => { if (job !== j) return;
+    job = null; showNext(); if (playing || waiting) msg("Couldn't compose on " + byId(j.sid).name + " (" + e.message + "). Trying another station…");
+    setTimeout(() => { if (waiting) go(false); else if (playing) wantNext(); }, 1500); });
+  return j;
+}
+function showNext(){
+  const j = job; if (!j){ $("next").textContent = ""; return; }
+  $("next").textContent = "Up next: " + byId(j.sid).name + (j.rec ? " · " + j.rec.name : " · composing…");
+}
+
+function setSrc(url, loop, pos){
+  switching = true; AE.loop = !!loop; AE.src = url;
+  const go = () => { try { if (pos) AE.currentTime = pos; } catch (e) {} const p = AE.play(); switching = false; if (p && p.catch) p.catch(e => { if (e.name === "NotAllowedError"){ playing = false; ui(); msg("Tap Play to start."); } }); };
+  if (pos) AE.addEventListener("loadedmetadata", go, { once: true }); else go();
+  if (pos) AE.load();
+}
+function startRec(rec, pos){
+  waiting = false;
+  const lv = live; live = null;          // live play goes on until the file is heard, so there is no gap
+  if (lv){ handoff = lv.sid; let done = false;
+    const end = () => { if (done) return; done = true; const f = frames.get(lv.sid); try { f && f.R && f.R.liveStop(); } catch (e) {} if (handoff === lv.sid){ handoff = null; tidyEngines(); } };
+    AE.addEventListener("playing", () => setTimeout(end, 60), { once: true }); setTimeout(end, 2500); }
+  // keep three songs' audio (the one before, this one, the next is in the job); older ones keep their notes only
+  if (hist[hi] !== rec){ hist = hist.slice(0, hi + 1); hist.push(rec); hi = hist.length - 1; }
+  hist.forEach((r, i) => { if (i < hi - 1 && r.url){ URL.revokeObjectURL(r.url); r.url = null; r.blob = null; } });
+  if (hist.length > 30){ hist.shift(); hi--; }
+  setSrc(rec.url, false, pos || 0);
+  playing = true; msg(""); ui(); media(); draw();
+  if (job && job.rec === rec) job = null;
+  wantNext();
+}
+function stopLive(){ if (!live) return; const f = frames.get(live.sid); try { f && f.R && f.R.liveStop(); } catch (e) {} live = null; }
+
+// go on to the next song: straight away if it's ready, else live from its station (when the user tapped), else after it's composed
+function go(gesture){
+  const j = wantNext();
+  if (j.rec){ startRec(j.rec); return; }
+  waiting = true; playing = true; ui();
+  msg("Composing " + (j.stt && j.stt.name ? "“" + j.stt.name + "” on " : "the next song on ") + byId(j.sid).name + "…");
+  const f = frames.get(j.sid);
+  if (gesture && f && f.R && j.stt && !live){
+    try { if (f.R.liveStart(j.stt)){ live = { sid: j.sid, job: j, t0: performance.now() }; showLive(j); } else f.R.liveStop(); } catch (e) {}
+  }
+  if (!live) setSrc(SILENT, true);       // keeps the audio running (and the lock screen alive) while the song is made
+  j.promise.then(rec => {
+    if (!waiting || job !== j && !(live && live.job === j)) return;
+    let pos = 0; if (live && live.job === j){ try { pos = frames.get(j.sid).R.livePos(); } catch (e) { pos = 0; } pos += 0.15; if (pos > rec.sec - 1) pos = 0; }
+    startRec(rec, pos);
+  }, () => {});
+}
+function showLive(j){                    // the song is heard live while its file is made: show it already
+  $("name").textContent = j.stt.name || "…"; $("badge").textContent = byId(j.sid).name;
+  document.documentElement.style.setProperty("--st", byId(j.sid).color); $("meta").textContent = "Playing live while it's recorded…";
+  msg("");
+}
+
+/* ---------- transport ---------- */
+function unlock(){ if (AE.__u) return; AE.__u = true; AE.src = SILENT; AE.loop = false; const p = AE.play(); if (p && p.catch) p.catch(() => {}); }
+function play(){
+  unlock();
+  if (cur() && !waiting && AE.src && AE.src !== SILENT && AE.paused && !AE.ended){ playing = true; AE.play().catch(() => {}); ui(); return; }
+  if (waiting){ playing = true; ui(); return; }
+  go(true);
+}
+function pause(){ playing = false; waiting = false; stopLive(); AE.pause(); ui(); msg(""); }
+function skip(){ unlock(); stopLive(); waiting = false; AE.pause(); go(true); }
+function back(){
+  unlock();
+  if (cur() && AE.currentTime > 4 && !waiting){ AE.currentTime = 0; if (!playing){ playing = true; AE.play().catch(() => {}); ui(); } return; }
+  const r = hist[hi - 1]; if (!r || !r.url){ if (cur()){ AE.currentTime = 0; } msg(r ? "That song's audio is no longer kept." : ""); return; }
+  stopLive(); waiting = false; hi--; setSrc(r.url, false, 0); playing = true; ui(); media(); draw();
+}
+AE.addEventListener("ended", () => {
+  if (switching || AE.loop || AE.src === SILENT) return;
+  if (!P.endless){ playing = false; ui(); msg("The end. Press Play for another song."); hi = hist.length - 1; return; }
+  if (hi < hist.length - 1 && hist[hi + 1].url){ hi++; setSrc(cur().url, false, 0); ui(); media(); draw(); return; }   // after Previous: play on through the history
+  go(false);
+});
+AE.addEventListener("pause", () => { if (!switching && AE.paused && !AE.ended && playing && !waiting && !AE.loop){ playing = false; ui(); } });
+AE.addEventListener("play", () => { if (!playing && !switching){ playing = true; ui(); } });
+
+$("play").onclick = () => playing ? pause() : play();
+$("skip").onclick = skip;
+$("prev").onclick = back;
+$("endless").onclick = () => { P.endless = !P.endless; save(); ui(); };
+$("fade").onclick = () => { P.fade = !P.fade; save(); ui(); wantNext(); };
+$("station").onchange = () => {
+  P.station = $("station").value; save();
+  const j = wantNext();
+  if (playing || waiting){ if (P.station !== "random" && (!cur() || cur().sid !== P.station)) skip(); }
+  else msg(P.station === "random" ? "Random: every song a new style." : "Next up: " + byId(P.station).name + ".");
+};
+
+function ui(){
+  const r = waiting ? null : cur();
+  $("play").textContent = playing ? "❚❚ Pause" : "▶ Play"; $("play").classList.toggle("on", playing); $("play").setAttribute("aria-pressed", playing);
+  $("endless").setAttribute("aria-pressed", P.endless); $("fade").setAttribute("aria-pressed", P.fade);
+  $("disc").classList.toggle("spin", playing);
+  if (r){ document.documentElement.style.setProperty("--st", byId(r.sid).color); $("badge").textContent = byId(r.sid).name + (r.style ? " · " + r.style : "");
+    $("name").textContent = r.name; $("meta").textContent = r.meta; $("tLen").textContent = fmt(r.sec); }
+  $("prev").disabled = !(cur()); $("saveMidi").disabled = $("saveMp3").disabled = !r;
+}
+function media(){
+  if (!("mediaSession" in navigator) || !cur()) return;
+  const r = cur(), st = byId(r.sid);
+  try { navigator.mediaSession.metadata = new MediaMetadata({ title: r.name, artist: "Disc Radio · " + st.name, album: r.style || st.desc,
+    artwork: [{ src: "icon-512.png", sizes: "512x512", type: "image/png" }, { src: "icon-192.png", sizes: "192x192", type: "image/png" }] }); } catch (e) {}
+}
+if ("mediaSession" in navigator){
+  const h = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} };
+  h("play", play); h("pause", pause); h("nexttrack", skip); h("previoustrack", back);
+}
+
+/* ---------- the piano roll and the clock ---------- */
+const cv = $("cv"), g2 = cv.getContext("2d");
+function draw(){
+  const r = waiting ? null : cur(), dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  g2.setTransform(dpr, 0, 0, dpr, 0, 0); g2.clearRect(0, 0, W, H);
+  if (!r || !r.notes.length) return;
+  const ps = r.notes.filter(n => !n[4]).map(n => n[3]), lo = Math.min(...ps) - 2, hi2 = Math.max(...ps) + 2, songSec = r.total * 60 / r.bpm;
+  const X = t => 6 + (t * 60 / r.bpm) / Math.max(songSec, r.sec) * (W - 12), Y = p => 6 + (1 - (p - lo) / Math.max(1, hi2 - lo)) * (H - 22);
+  for (const [k, t, d, p, dr] of r.notes){
+    g2.fillStyle = (r.colors && r.colors[k]) || byId(r.sid).color; g2.globalAlpha = dr ? 0.4 : 0.85;
+    if (dr) g2.fillRect(X(t), H - 12, 1.5, 6); else g2.fillRect(X(t), Y(p) - 1.5, Math.max(1.5, X(t + d) - X(t) - 0.5), 3);
+  }
+  g2.globalAlpha = 1;
+  const x = 6 + (AE.currentTime || 0) / Math.max(songSec, r.sec) * (W - 12);
+  g2.fillStyle = "#fff"; g2.fillRect(x - 0.75, 0, 1.5, H);
+}
+let lastDraw = 0;
+function tick(){
+  const r = cur();
+  if (r && !waiting){ $("tNow").textContent = fmt(AE.currentTime); $("prog").style.width = Math.min(100, AE.currentTime / r.sec * 100) + "%"; }
+  else if (live && live.job.stt){ const f = frames.get(live.sid); let p = 0; try { p = f.R.livePos(); } catch (e) {} $("tNow").textContent = fmt(p); $("prog").style.width = "0%"; }
+  const now = performance.now(); if (now - lastDraw > 120 && !document.hidden){ lastDraw = now; draw(); }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+addEventListener("resize", draw);
+
+/* ---------- saving ---------- */
+const homeScreenIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && (navigator.standalone || matchMedia("(display-mode: standalone)").matches);
+let pending = null;
+async function deliver(name, blob){
+  const fl = [new File([blob], name, { type: blob.type || "application/octet-stream" })];
+  if (homeScreenIOS() && navigator.canShare && navigator.canShare({ files: fl })){
+    try { await navigator.share({ files: fl }); return "Choose Save to Files to keep it."; }
+    catch (e){ if (e && e.name === "AbortError") return "Not saved."; pending = fl; return "Ready: tap Save MP3 again to save it."; }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 8000);
+  return "Saved " + name + " to your downloads.";
+}
+$("saveMidi").onclick = async () => { const r = cur(); if (!r) return; msg(await deliver(r.file + ".mid", new Blob([r.midi], { type: "audio/midi" }))); };
+function loadLame(){
+  if (window.lamejs) return Promise.resolve();
+  const load = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error("the MP3 encoder didn't load")); }; document.head.appendChild(s); });
+  return load("lame.min.js").catch(() => load("https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"));
+}
+$("saveMp3").onclick = async () => {
+  if (pending){ const fl = pending; pending = null; try { await navigator.share({ files: fl }); msg("Choose Save to Files to keep it."); } catch (e) { msg("Not saved."); } return; }
+  const r = cur(); if (!r) return;
+  if (!r.blob){ msg("That song's audio is no longer kept."); return; }
+  $("saveMp3").disabled = true; msg("Making the MP3…");
+  try {
+    await loadLame();
+    const pcm = new Int16Array(await r.blob.arrayBuffer(), 44), n = pcm.length / 2, L = new Int16Array(n), R = new Int16Array(n);
+    for (let i = 0; i < n; i++){ L[i] = pcm[2 * i]; R[i] = pcm[2 * i + 1]; }
+    const enc = new lamejs.Mp3Encoder(2, SR, 192), parts = [];
+    for (let i = 0; i < n; i += 1152){ const m = enc.encodeBuffer(L.subarray(i, i + 1152), R.subarray(i, i + 1152)); if (m.length) parts.push(new Uint8Array(m));
+      if (i % (1152 * 400) === 0) await new Promise(ok => setTimeout(ok, 0)); }
+    const e = enc.flush(); if (e.length) parts.push(new Uint8Array(e));
+    msg(await deliver(r.file + ".mp3", new Blob(parts, { type: "audio/mpeg" })));
+  } catch (e) { msg("Couldn't make the MP3: " + e.message); }
+  $("saveMp3").disabled = false;
+};
+
+ui();
+wantNext();                              // the first song is composed as soon as the page opens
+window.__radio = { get job(){ return job; }, get hist(){ return hist; }, get hi(){ return hi; }, get live(){ return live; }, get waiting(){ return waiting; }, get playing(){ return playing; }, AE, frames, P };
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
