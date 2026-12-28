@@ -1,0 +1,1 @@
+window.__T = { gen: () => generate(), get clip(){ return clip; }, makeBus: (c,m) => makeBus(c,m), voice: (B,n,t,d) => voice(B,n,t,d), set: v => Object.assign(S, v), get S(){ return S; }, render: () => renderSong(snap()) };
