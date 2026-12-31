@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs>
+<linearGradient id="sky" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#0b0716"/><stop offset=".6" stop-color="#3a0d45"/><stop offset="1" stop-color="#0b0716"/></linearGradient>
+<linearGradient id="sun" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffd36e"/><stop offset=".5" stop-color="#ff4fa3"/><stop offset="1" stop-color="#7d3cff"/></linearGradient>
+<clipPath id="c"><rect width="512" height="512" rx="96"/></clipPath></defs>
+<g clip-path="url(#c)"><rect width="512" height="512" fill="url(#sky)"/>
+<circle cx="256" cy="250" r="150" fill="url(#sun)"/>
+<g fill="#0b0716"><rect x="90" y="262" width="332" height="10"/><rect x="90" y="292" width="332" height="14"/><rect x="90" y="326" width="332" height="18"/><rect x="90" y="362" width="332" height="40"/></g>
+<g stroke="#3fd8ff" stroke-width="3" opacity=".8"><line x1="0" y1="400" x2="512" y2="400"/><line x1="0" y1="430" x2="512" y2="430"/><line x1="0" y1="470" x2="512" y2="470"/>
+<line x1="256" y1="400" x2="256" y2="512"/><line x1="200" y1="400" x2="120" y2="512"/><line x1="312" y1="400" x2="392" y2="512"/><line x1="144" y1="400" x2="-20" y2="512"/><line x1="368" y1="400" x2="532" y2="512"/></g>
+<path d="M150 130 v-36 M182 130 v-60 M214 130 v-44 M246 130 v-76 M278 130 v-52 M310 130 v-68 M342 130 v-40 M374 130 v-56" stroke="#ffffff" stroke-width="12" stroke-linecap="round" opacity=".9"/></g></svg>
